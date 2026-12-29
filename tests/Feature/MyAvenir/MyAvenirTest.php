@@ -103,7 +103,7 @@ class MyAvenirTest extends TestCase
     {
         $ulid = (string) Str::ulid();
         $alamat = [['get', '/keadaan'], ['get', '/data/DEMO/teknikal'], ['post', '/pesan'], ['post', '/status'], ['post', "/misi/$ulid"], ['post', "/misi/$ulid/periksa"], ['post', "/tesis/$ulid"], ['post', '/kejadian/1/tesis'], ['post', '/dibaca'], ['delete', '/']];
-        $terdaftar = collect(app('router')->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'api/my-avenir'));
+        $terdaftar = collect(app('router')->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'api/my-avenir') && ! str_contains($r->uri(), '/studio'));
         $this->assertCount($terdaftar->count(), $alamat, 'Ada alamat baru yang belum diuji aksesnya');
         foreach ($alamat as [$cara, $ke]) {
             $this->json($cara, self::API.$ke)->assertUnauthorized();

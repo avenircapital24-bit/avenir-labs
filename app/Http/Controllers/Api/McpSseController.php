@@ -1065,6 +1065,78 @@ class McpSseController extends Controller
             return ['status' => 'error', 'message' => "Klausa '{$matchedKeyword}' dilarang. Seluruh operasi MCP bersifat Read-Only."];
         }
 
+        // 4b. Daftar BOLEH: alat ini hanya untuk audit integritas data pasar/emiten.
+        //     Nama tabel & view yang TIDAK diizinkan diambil dari katalog database, lalu
+        //     query ditolak bila salah satunya muncul sebagai kata (komentar sudah dibuang).
+        //     Nama tabel MySQL tak bisa disamarkan, jadi pencocokan teks cukup — alias,
+        //     kurung, koma, query jawab-indeks, dan view ikut tertutup; tabel baru otomatis
+        //     tertutup. Lapis utama tetap akun DB read-only berhak hanya ke tabel ini (DBA).
+        $tabelDiizinkan = [
+            'master_stocks', 'stock_prices', 'emiten_financials', 'emiten_bank_metrics',
+            'broker_summaries', 'brokers', 'foreign_flow_daily', 'industry_financial_ratios',
+            'idx_financial_reports', 'exchange_rates',
+        ];
+        $awalanDiizinkan = ['fs_', 'macro_', 'market_', 'sector_', 'ownership_'];
+        // Dikecualikan walau berawalan di atas: data kerja internal, skor milik situs, atau PII.
+        $kecuali = [
+            'ownership_manual_inputs', 'fs_review_events', 'fs_source_documents', 'fs_fill_items',
+            'market_stance_daily', 'market_outcome', 'sector_bias_daily',
+        ];
+        $bolehTabel = function (string $n) use ($tabelDiizinkan, $awalanDiizinkan, $kecuali): bool {
+            $n = strtolower($n);
+            if (in_array($n, $kecuali, true)) {
+                return false;
+            }
+            if (in_array($n, $tabelDiizinkan, true)) {
+                return true;
+            }
+            foreach ($awalanDiizinkan as $aw) {
+                if (str_starts_with($n, $aw)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        // Katalog tabel/view + skema dari database. Gagal ambil = tolak (gagal-tertutup).
+        try {
+            $driver = DB::connection()->getDriverName();
+            $dbName = (string) DB::connection()->getDatabaseName();
+            if ($driver === 'sqlite') {
+                $semuaTabel = array_map(fn ($r) => $r->n, DB::select("SELECT name AS n FROM sqlite_master WHERE type IN ('table','view')"));
+                $skemaLain = ['information_schema', 'mysql', 'sys', 'performance_schema'];
+            } else {
+                $semuaTabel = array_map(fn ($r) => $r->n, DB::select('SELECT table_name AS n FROM information_schema.tables WHERE table_schema = ?', [$dbName]));
+                $skemaLain = ['information_schema', 'mysql', 'sys', 'performance_schema'];
+                foreach (DB::select('SELECT schema_name AS n FROM information_schema.schemata') as $r) {
+                    if (strcasecmp((string) $r->n, $dbName) !== 0 && !in_array($r->n, $skemaLain, true)) {
+                        $skemaLain[] = $r->n;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('run_safe_select_query gagal membaca katalog DB', ['error' => $e->getMessage()]);
+            return ['status' => 'error', 'message' => 'Akses ditolak. Daftar tabel tidak dapat diverifikasi.'];
+        }
+
+        // Tolak rujukan skema lain / sistem (dengan atau tanpa kutip), mis. mysql.user.
+        foreach ($skemaLain as $s) {
+            if (preg_match('/[`"]?\b' . preg_quote($s, '/') . '\b[`"]?\s*\./i', $cleanQuery)) {
+                return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
+            }
+        }
+
+        // Tolak bila ada nama tabel/view yang tak diizinkan muncul sebagai kata di query.
+        $tabelDilarang = [];
+        foreach ($semuaTabel as $nm) {
+            if (!$bolehTabel((string) $nm)) {
+                $tabelDilarang[] = preg_quote(strtolower((string) $nm), '/');
+            }
+        }
+        if (!empty($tabelDilarang) && preg_match('/\b(?:' . implode('|', $tabelDilarang) . ')\b/i', $cleanQuery)) {
+            return ['status' => 'error', 'message' => 'Akses ditolak. Tabel yang dirujuk tidak diizinkan untuk alat SQL ini.'];
+        }
+
         // 5. Ensure safe LIMIT (default 50 if missing)
         if (!preg_match('/\bLIMIT\s+\d+/i', $queryNoTrailingSemi)) {
             $queryNoTrailingSemi .= ' LIMIT 50';
@@ -1084,9 +1156,11 @@ class McpSseController extends Controller
                 'data' => $rows
             ];
         } catch (\Throwable $e) {
+            // Jangan bocorkan pesan galat mentah (bisa memuat host/nama database); catat ke log saja.
+            \Illuminate\Support\Facades\Log::warning('run_safe_select_query gagal dieksekusi', ['error' => $e->getMessage()]);
             return [
                 'status' => 'error',
-                'message' => 'Gagal mengeksekusi query SQL: ' . $e->getMessage()
+                'message' => 'Query SQL gagal dieksekusi.'
             ];
         }
     }

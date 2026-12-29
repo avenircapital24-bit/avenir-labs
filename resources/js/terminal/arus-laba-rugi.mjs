@@ -1,0 +1,266 @@
+/**
+ * Menyusun arus laba rugi (diagram Sankey) langsung dari baris xlsx IDX yang sudah dibaca PembacaLaporan.
+ * Tiap akun yang berisi angka jadi satu node. Bank, asuransi, pembiayaan, dan emiten umum punya tahap masing-masing,
+ * mengikuti lembar laporannya. Tidak ada angka yang ditebak: kalau rincian tidak pas dengan jumlah di laporan,
+ * selisihnya jadi node sendiri.
+ *
+ * Masukannya jawaban /api/terminal/laporan-keuangan dengan periode=kumulatif. TTM = setahun + sejak awal tahun ini - periode sama tahun lalu.
+ */
+const JUMLAH = { bruto: 'jumlah_laba_bruto', operasional: 'jumlah_laba_operasional', pajak: 'jumlah_laba_rugi_sebelum_pajak_penghasilan', bersih: 'jumlah_laba_rugi' };
+const INDUK = 'laba_rugi_yang_dapat_diatribusikan_ke_entitas_induk', NONPENGENDALI = 'laba_rugi_yang_dapat_diatribusikan_ke_kepentingan_non_pengendali';
+
+/** Akun yang mengurangi laba walaupun ditulis positif di xlsx. Hasilnya tetap diuji ke jumlah tiap laporan, lihat `tandai`. */
+const PENGURANG = /^(beban|premi (reasuransi|retrosesi)|pembentukan|penyisihan|bahan baku|ujrah dibayar|kerugian lainnya|kenaikan \(penurunan\) (estimasi liabilitas klaim|liabilitas (manfaat|pemegang)|provisi))/i;
+/** Akun yang hanya bisa bertambah sepanjang tahun, jadi angka negatif berarti isinya dipindah ke akun lain di salah satu laporan. */
+const BRUTO = b => /^(pendapatan|penjualan|premi|beban|penerimaan)\b/i.test(b) && !/\(|kurs|nilai wajar|pajak|bukan operasional|lainnya|bersih|penurunan nilai/i.test(b);
+
+const CADANGAN = /penyisihan|penurunan nilai|estimasi kerugian/i, BUNGA = /^(beban bunga|beban bagi hasil|hak pihak ketiga)/i;
+const ASURANSI = /^(beban (klaim|asuransi|komisi asuransi|akuisisi)|klaim|premi|ujrah dibayar|(kenaikan|penurunan) \((penurunan|kenaikan)\) (estimasi liabilitas|liabilitas|provisi|premi|pendapatan premi))/i;
+/** Pos di bawah laba usaha untuk emiten umum. */
+const BUKAN_USAHA = /^(pendapatan (dividen|bunga|investasi|keuangan)|beban (bunga|pajak final)|bagian atas laba|keuntungan \(kerugian\) (selisih kurs|perubahan nilai wajar|dari transaksi perdagangan efek|atas instrumen))/i;
+const MASUK = /^(pendapatan|penerimaan|keuntungan|premi penjaminan|pemulihan|bagian atas|penjualan)/i;
+
+/**
+ * Tahap tiap jenis laporan. `pokok` memilih akun sumber di kiri, lalu tiap tahap mengambil akun yang cocok dan belum terpakai.
+ * `sampai` = tahap itu menampung semua sisa akun sampai baris jumlah tersebut, dan hasilnya harus sama dengan jumlah di laporan.
+ * [nama kalau untung, nama kalau rugi, gabungan beban di Ringkas, gabungan pendapatan di Ringkas]
+ * `lewat` = di versi padat (Ringkas di HP) tahap ini tidak jadi node hasil, posnya langsung masuk tahap berikutnya.
+ */
+const SUSUNAN = {
+  umum: {
+    pokok: b => /^penjualan dan pendapatan usaha/i.test(b), nama: 'Pendapatan', dasar: 'pendapatan',
+    tahap: [
+      { nama: ['Laba bruto', 'Rugi bruto', 'Beban pokok', 'Pendapatan lain'], sampai: 'bruto' },
+      { nama: ['Laba usaha', 'Rugi usaha', 'Beban usaha', 'Pendapatan usaha lain'], ambil: b => !BUKAN_USAHA.test(b), hitungan: true },
+      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban bunga & lainnya', 'Pendapatan lain-lain'], sampai: 'pajak', lewat: true },
+    ],
+  },
+  bank: {
+    pokok: b => /^(pendapatan bunga|pendapatan pengelolaan dana oleh bank)/i.test(b), nama: 'Pendapatan bunga & syariah', dasar: 'pendapatan bunga',
+    tahap: [
+      { nama: ['Pendapatan bunga bersih', 'Beban bunga bersih', 'Beban bunga', 'Pendapatan bunga lain'], ambil: b => BUNGA.test(b), hitungan: true, syariah: 'Bagi hasil bersih' },
+      { nama: ['Pendapatan operasional', 'Rugi pendapatan operasional', 'Klaim & rugi perdagangan', 'Pendapatan nonbunga'], ambil: b => !CADANGAN.test(b) && (MASUK.test(b) || ASURANSI.test(b)), hitungan: true, lewat: true },
+      { nama: ['Laba sebelum pencadangan', 'Rugi sebelum pencadangan', 'Beban operasional', 'Pendapatan lain'], ambil: b => !CADANGAN.test(b), hitungan: true, lewat: true },
+      { nama: ['Laba operasional', 'Rugi operasional', 'Pencadangan (CKPN)', 'Pemulihan pencadangan'], sampai: 'operasional' },
+      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban nonoperasional', 'Pendapatan nonoperasional'], sampai: 'pajak', lewat: true },
+    ],
+  },
+  asuransi: {
+    pokok: b => /^pendapatan dari premi asuransi/i.test(b), nama: 'Premi asuransi', dasar: 'premi asuransi',
+    tahap: [
+      { nama: ['Premi bersih', 'Premi bersih negatif', 'Premi reasuransi', 'Penyesuaian premi'], ambil: b => /premi/i.test(b), hitungan: true },
+      { nama: ['Total pendapatan', 'Rugi pendapatan', 'Rugi investasi & lainnya', 'Investasi & lainnya'], ambil: b => /^(pendapatan|penerimaan|laba|penghasilan|keuntungan)/i.test(b), hitungan: true, lewat: true },
+      { nama: ['Hasil setelah klaim', 'Rugi setelah klaim', 'Klaim & komisi', 'Klaim reasuransi'], ambil: b => !/^beban (umum|bunga)/i.test(b), hitungan: true, lewat: true },
+      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Beban umum & bunga', 'Pendapatan lain'], sampai: 'pajak' },
+    ],
+  },
+  pembiayaan: {
+    pokok: (b, v) => v > 0 && MASUK.test(b), nama: 'Total pendapatan', dasar: 'total pendapatan',
+    tahap: [
+      { nama: ['Pendapatan setelah bunga', 'Rugi setelah bunga', 'Beban bunga', 'Pendapatan lain'], ambil: b => BUNGA.test(b), hitungan: true },
+      { nama: ['Laba sebelum pencadangan', 'Rugi sebelum pencadangan', 'Beban operasional', 'Pendapatan lain'], ambil: b => !CADANGAN.test(b), hitungan: true, lewat: true },
+      { nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Pencadangan (CKPN)', 'Pemulihan pencadangan'], sampai: 'pajak' },
+    ],
+  },
+  // Sekuritas, dan emiten tanpa penjualan (perusahaan investasi)
+  lain: {
+    pokok: (b, v) => v > 0, nama: 'Total pendapatan', dasar: 'total pendapatan',
+    tahap: [{ nama: ['Laba sebelum pajak', 'Rugi sebelum pajak', 'Total beban', 'Pendapatan lain'], sampai: 'pajak' }],
+  },
+};
+const JENIS = { 4: 'bank', 5: 'lain', 6: 'asuransi', 8: 'pembiayaan' };
+
+/** Nama pendek untuk label di diagram. Nama lengkap dari xlsx tetap tampil waktu node disentuh. */
+const PENDEK = [
+  [/^penjualan dan pendapatan usaha$/i, 'Pendapatan'], [/^beban pokok penjualan dan pendapatan$/i, 'Beban pokok penjualan'],
+  [/^pendapatan pengelolaan dana oleh bank sebagai mudharib$/i, 'Pendapatan syariah'], [/^hak pihak ketiga atas bagi hasil.*$/i, 'Bagi hasil ke nasabah'],
+  [/^pendapatan dari premi asuransi$/i, 'Premi asuransi'], [/^penurunan \(kenaikan\) (pendapatan )?premi.*$/i, 'Perubahan premi'],
+  [/^kenaikan \(penurunan\) estimasi liabilitas klaim$/i, 'Estimasi klaim'], [/^kenaikan \(penurunan\) liabilitas manfaat polis.*$/i, 'Manfaat polis masa depan'],
+  [/^kenaikan \(penurunan\) liabilitas pemegang polis.*$/i, 'Liabilitas unit-linked'], [/^beban akuisisi dari kontrak asuransi$/i, 'Beban akuisisi asuransi'],
+  [/^pendapatan kegiatan penjamin emisi.*$/i, 'Penjaminan & jual efek'], [/^pendapatan kegiatan jasa manajer investasi$/i, 'Jasa manajer investasi'],
+  [/^pendapatan pembiayaan transaksi nasabah$/i, 'Pembiayaan nasabah'], [/^pendapatan jasa biro administrasi efek$/i, 'Biro administrasi efek'],
+  [/^pendapatan kegiatan jasa penasehat keuangan$/i, 'Jasa penasihat keuangan'],
+  [/^pendapatan provisi dan komisi.*$/i, 'Provisi & komisi'], [/^pendapatan transaksi perdagangan$/i, 'Transaksi perdagangan'],
+  [/^penerimaan kembali aset yang telah dihapusbukukan$/i, 'Pemulihan hapus buku'],
+  [/^(pemulihan|pembentukan) penyisihan kerugian penurunan nilai aset produktif$/i, 'CKPN aset produktif'], [/^(pemulihan|pembentukan) penyisihan kerugian penurunan nilai aset non-produktif$/i, 'CKPN aset nonproduktif'],
+  [/^pemulihan penyisihan kerugian penurunan nilai aset keuangan( - .*)?$/i, 'CKPN aset keuangan'], [/^pemulihan penyisihan kerugian penurunan nilai aset non-keuangan( - .*)?$/i, 'CKPN aset nonkeuangan'],
+  [/^(pemulihan penyisihan estimasi kerugian atas komitmen.*|pembalikan \(beban\) estimasi kerugian komitmen.*)$/i, 'CKPN komitmen'], [/^pembentukan.*penurunan nilai.*$/i, 'CKPN'],
+  [/^pendapatan operasional lainnya$/i, 'Operasional lainnya'], [/^beban umum dan administrasi$/i, 'Umum & administrasi'], [/^beban sewa, pemeliharaan, dan perbaikan$/i, 'Sewa & pemeliharaan'], [/^beban provisi dan komisi$/i, 'Beban provisi & komisi'],
+  [/^beban gaji dan tunjangan karyawan$/i, 'Gaji & tunjangan'], [/^beban manfaat karyawan$/i, 'Beban karyawan'], [/^beban penyusutan.*$/i, 'Penyusutan & amortisasi'],
+  [/^beban tiket, penjualan, dan promosi$/i, 'Penjualan & promosi'], [/^bahan baku dan barang habis pakai$/i, 'Bahan baku'], [/^beban pemeliharaan dan perbaikan$/i, 'Pemeliharaan & perbaikan'],
+  [/^beban bunga dan keuangan$/i, 'Beban bunga & keuangan'], [/^pendapatan bunga dan keuangan$/i, 'Bunga & keuangan'],
+  [/^pendapatan dari (.*)$/i, (_, x) => x[0].toUpperCase() + x.slice(1).replace(' dan ', ' & ')], [/^pendapatan bersih investasi$/i, 'Hasil investasi'],
+  [/^pendapatan \(beban\) pajak$/i, 'Pajak penghasilan'], [/^laba \(rugi\) dari operasi yang dihentikan$/i, 'Operasi yang dihentikan'],
+];
+const BERTANDA = [
+  [/selisih kurs/i, 'selisih kurs'], [/entitas asosiasi/i, 'entitas asosiasi'], [/ventura bersama/i, 'ventura bersama'], [/transaksi perdagangan efek/i, 'jual beli efek'], [/perubahan nilai wajar efek/i, 'nilai wajar efek'],
+  [/derivatif/i, 'derivatif'], [/pelepasan aset tetap/i, 'pelepasan aset'], [/agunan/i, 'pelepasan agunan'], [/lainnya/i, 'lainnya'],
+];
+export function namaPendek(nama, nilai) {
+  if (/^(keuntungan \(kerugian\)|bagian atas laba \(rugi\))/i.test(nama)) {
+    const x = BERTANDA.find(([r]) => r.test(nama));
+    if (x) return `${nilai < 0 ? 'Rugi' : 'Untung'} ${x[1]}`;
+  }
+  if (/^pendapatan \(beban\) pajak$/i.test(nama) && nilai > 0) return 'Manfaat pajak';
+  if (/^(pendapatan|beban) bukan operasional$/i.test(nama)) return `${nilai < 0 ? 'Beban' : 'Pendapatan'} nonoperasional`;
+  // Akun beban yang justru menambah laba (atau sebaliknya) disebut neto, supaya arahnya tidak dikira salah
+  const neto = (/^beban/i.test(nama) && nilai > 0) || (/^pendapatan(?! \(beban)/i.test(nama) && nilai < 0) ? ' (neto)' : '';
+  for (const [r, ganti] of PENDEK) if (r.test(nama)) return nama.replace(r, ganti) + neto;
+  return nama + neto;
+}
+
+const urutan = p => { const [y, q] = p.kunci.split('-').map(Number); return { y, q }; };
+const label = (y, q) => `${q}Q${String(y % 100).padStart(2, '0')}`;
+
+/** Laporan mana yang dijumlahkan untuk periode yang diminta. Laporan dengan mata uang yang diubah tidak dicampur. */
+export function pilihKolom(periode, basis) {
+  const ada = new Map(periode.map((p, i) => [p.kunci, i])), sama = (...i) => new Set(i.map(n => periode[n].kurs === undefined)).size === 1;
+  if (!periode.length) return null;
+  if (basis === 'q') {
+    const { y, q } = urutan(periode[0]), lalu = ada.get(`${y}-${q - 1}`);
+    if (q === 1) return { pakai: [[0, 1]], per: `${label(y, 1)} · kuartalan`, cara: periode[0].label, akhir: label(y, 1), kuartal: 1 };
+    if (lalu !== undefined && sama(0, lalu)) return { pakai: [[0, 1], [lalu, -1]], per: `${label(y, q)} · kuartalan`, cara: `${periode[0].label} − ${periode[lalu].label}`, akhir: label(y, q), kuartal: 1 };
+  } else {
+    for (let i = 0; i < periode.length; i++) {
+      const { y, q } = urutan(periode[i]);
+      if (q === 4) return { pakai: [[i, 1]], per: `TTM (${label(y, 1)}–${label(y, 4)})`, cara: periode[i].label, akhir: label(y, 4), kuartal: 4 };
+      const setahun = ada.get(`${y - 1}-4`), lalu = ada.get(`${y - 1}-${q}`);
+      if (setahun !== undefined && lalu !== undefined && sama(i, setahun, lalu)) {
+        return { pakai: [[i, 1], [setahun, 1], [lalu, -1]], per: `TTM (${label(y - 1, q + 1)}–${label(y, q)})`, cara: `${periode[setahun].label} + ${periode[i].label} − ${periode[lalu].label}`, akhir: label(y, q), kuartal: 4 };
+      }
+    }
+  }
+  const { y, q } = urutan(periode[0]);
+  return { pakai: [[0, 1]], per: `${q * 3}M ${y} · sejak awal tahun`, cara: periode[0].label, akhir: label(y, q), kuartal: q };
+}
+
+/** Kelipatan angka di laporan: file "Jutaan" semua angkanya habis dibagi sejuta. Dipakai untuk batas pembulatan. */
+const kelipatan = angka => [1e9, 1e6, 1e3].find(k => angka.every(v => v % k === 0)) ?? 1;
+
+/**
+ * Tanda tiap akun di satu laporan. Aturan umumnya dari namanya, lalu diuji: jumlah semua akun harus sama dengan laba sebelum pajak.
+ * Sebagian emiten menulis satu beban dengan tanda terbalik. Kalau membalik tepat satu akun membuat jumlahnya sama persis, akun itu dibalik.
+ */
+function tandai(baris, i, jumlah) {
+  const isi = baris.map(b => {
+    const v = b.nilai[i] ?? 0;
+    return /^hak pihak ketiga/i.test(b.nama) ? -Math.abs(v) : b.kurang || PENGURANG.test(b.nama) ? -v : v;
+  });
+  const total = jumlah?.nilai[i];
+  if (total == null) return { isi, selisih: null };
+  const batas = Math.max(6 * kelipatan([...isi.filter(Boolean), total]), Math.abs(total) * 1e-5), selisih = total - isi.reduce((a, v) => a + v, 0);
+  if (Math.abs(selisih) <= batas) return { isi, selisih: 0 };
+  const calon = isi.flatMap((v, n) => (v && Math.abs(selisih + 2 * v) <= batas ? [n] : []));
+  if (calon.length === 1) { isi[calon[0]] *= -1; return { isi, selisih: 0, dibalik: baris[calon[0]].nama }; }
+  return { isi, selisih };
+}
+
+/**
+ * @param data jawaban /api/terminal/laporan-keuangan?periode=kumulatif
+ * @param opsi basis 'ttm' | 'q'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = [{nama, porsi}] atau fungsi ({akhir, kuartal, pendapatan, uang}) => daftar itu; hanya rincian yang jumlahnya sudah cocok dengan pendapatan
+ * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, dasar, jenis, cara, lembar, cek, catatan }
+ */
+export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, segmen = null } = {}) {
+  const lap = data?.laporan?.income, kolom = lap?.periode?.length ? pilihKolom(lap.periode, basis) : null;
+  if (!data?.ada_xlsx || !kolom) return null;
+  const { pakai } = kolom, semua = lap.baris, punyaAnak = new Set(semua.map(b => b.induk).filter(Boolean)), per = new Map(semua.map((b, n) => [b.k, { ...b, n }]));
+  const jumlah = k => { const b = per.get(JUMLAH[k] ?? k); if (!b || pakai.some(([i]) => b.nilai[i] == null)) return null; return pakai.reduce((a, [i, t]) => a + t * b.nilai[i], 0); };
+  const batasPajak = per.get(JUMLAH.pajak)?.n, batasBersih = per.get(JUMLAH.bersih)?.n;
+  if (batasPajak === undefined || batasBersih === undefined || jumlah('pajak') === null || jumlah('bersih') === null) return null;
+
+  const akun = semua.map((b, n) => ({ ...b, n })).filter(b => b.peran === 'DETAIL' && !punyaAnak.has(b.k) && b.n < batasBersih && !/komprehensif/i.test(b.nama));
+  const atas = akun.filter(b => b.n < batasPajak), catatan = [];
+  const kolomTanda = pakai.map(([i]) => tandai(atas, i, per.get(JUMLAH.pajak)));
+  const nilaiAtas = new Map(atas.map((b, n) => [b.k, pakai.reduce((a, [, t], j) => a + t * kolomTanda[j].isi[n], 0)]));
+  for (const nama of new Set(kolomTanda.map(x => x.dibalik).filter(Boolean))) catatan.push({ jenis: 'tanda', akun: nama });
+
+  const hitung = b => {
+    const v = nilaiAtas.has(b.k) ? nilaiAtas.get(b.k) : pakai.reduce((a, [i, t]) => a + t * (b.nilai[i] ?? 0), 0);
+    // Akun yang kosong di salah satu laporan dihitung nol di sana dan ditandai bintang.
+    const kosong = pakai.some(([i]) => b.nilai[i] == null) && pakai.some(([i]) => b.nilai[i]);
+    // Susunannya berganti kalau akunnya ada di laporan yang dikurangkan tapi tidak ada di laporan yang mencakupnya, atau hasilnya bertanda mustahil.
+    const balik = pakai.length > 1 && BRUTO(b.nama) && pakai.every(([i]) => (b.nilai[i] ?? 0) >= 0) && v * (PENGURANG.test(b.nama) || b.kurang ? -1 : 1) < 0;
+    const isi = j => b.nilai[pakai[j][0]] != null, dikurang = pakai.length > 1 && isi(pakai.length - 1), mencakup = pakai.length > 1 && isi(pakai.length - 2);
+    const ket = kosong ? `Kosong di ${pakai.filter(([i]) => b.nilai[i] == null).map(([i]) => lap.periode[i].label).join(' dan ')}, jadi dihitung nol di laporan itu` : null;
+    return { k: b.k, nama: b.nama, n: b.n, v, ket, kosong, hilang: balik || (dikurang && !mencakup), muncul: !dikurang && mencakup, sel: b.sel?.[pakai[0][0]] ?? pakai.map(([i]) => b.sel?.[i]).find(s => s != null) ?? null };
+  };
+  const sisa = atas.map(hitung).filter(b => b.v || b.kosong), lembar = lap.periode[pakai[0][0]].lembar;
+  let jenis = JENIS[String(lembar)[0]] ?? 'umum', S = SUSUNAN[jenis];
+  const ambilPokok = s => sisa.filter(b => s.pokok(b.nama, b.v) && b.v > 0);
+  let pokok = ambilPokok(S);
+  if (!pokok.length) { jenis = 'lain'; S = SUSUNAN.lain; pokok = ambilPokok(S); }
+  if (!pokok.length) return { kosong: true, per: kolom.per };
+  for (const p of pokok) sisa.splice(sisa.indexOf(p), 1);
+
+  const N = [], L = [], cek = [], ukuran = pokok.reduce((a, b) => a + b.v, 0), kecil = Math.max(ukuran * 2e-5, 12 * kelipatan(pakai.flatMap(([i]) => atas.map(b => b.nilai[i]).filter(Boolean))));
+  const node = (id, l, c, v, k, o, x = {}) => N.push({ id, l, c, v: Math.abs(v), k, o, signed: k === 'c' && !x.hasil ? Math.abs(v) : v, ...x });
+  const penuh = b => ({ penuh: b.nama, sel: b.sel, ket: b.ket });
+
+  // Kiri: rincian sumbernya. Satu sumber saja langsung jadi node utama.
+  let kol = 0, utama = 'pokok';
+  const porsi = jenis !== 'umum' || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, pendapatan: ukuran, uang: data.mata_uang }) : segmen;
+  const bagian = porsi?.length > 1 ? porsi.map((s, n) => ({ k: `segmen${n}`, nama: s.nama, l: s.nama, v: s.porsi * ukuran, segmen: true })) : pokok.length > 1 && !padat ? pokok : [];
+  if (bagian.length) {
+    bagian.forEach((b, n) => { node(b.k, b.l ?? namaPendek(b.nama, b.v), 0, b.v, 'p', n, b.segmen ? { penuh: `Segmen: ${b.nama}` } : penuh(b)); L.push([b.k, utama, b.v]); });
+    kol = 1;
+  }
+  node(utama, bagian.length || pokok.length > 1 || jenis === 'umum' ? S.nama : namaPendek(pokok[0].nama, pokok[0].v), kol, ukuran, 'p', 0, { utama: true, ...(pokok.length > 1 && !porsi ? { penuh: `${S.nama} (jumlah ${pokok.length} akun)` } : penuh(pokok[0])) });
+
+  let v0 = ukuran, titipan = [];
+  const tahap = (nama, isi, akhir, { hitungan = false, lewat = false, penuh: p = null } = {}) => {
+    const dasar = v0 + titipan.reduce((a, b) => a + b.v, 0), seharusnya = akhir ?? dasar + isi.reduce((a, b) => a + b.v, 0), selisih = seharusnya - dasar - isi.reduce((a, b) => a + b.v, 0);
+    if (akhir !== null && akhir !== undefined) cek.push({ nama: nama[0], laporan: akhir, hitungan: akhir - selisih, selisih, pas: Math.abs(selisih) <= kecil });
+    // Kalau susunan akun berganti di tengah periode, akun yang hilang dan yang menggantikannya hanya benar kalau dijumlahkan.
+    const campur = isi.some(b => b.hilang) ? isi.filter(b => b.hilang || b.muncul) : [], nilaiCampur = campur.reduce((a, b) => a + b.v, 0);
+    let pos = isi.filter(b => !campur.includes(b) && b.v).map(b => ({ ...b, l: namaPendek(b.nama, b.v) + (b.kosong ? ' *' : ''), ...penuh(b) }));
+    if (campur.length && Math.abs(nilaiCampur) > kecil) {
+      pos.push({ k: `campur-${campur[0].k}`, v: nilaiCampur, l: campur.length > 1 ? 'Pos berganti susunan' : namaPendek(campur[0].nama, nilaiCampur) + ' *', penuh: campur.map(b => b.nama).join('; '), campur: true, sel: null, ket: 'Angkanya dipindah antarakun di tengah periode, jadi hanya jumlahnya yang bisa dipakai' });
+    }
+    if (Math.abs(selisih) > kecil) pos.push({ k: `selisih-${N.length}`, v: selisih, l: 'Selisih di laporan', penuh: 'Selisih di laporan', selisih: true, ket: 'Rincian akunnya tidak pas dengan jumlah yang tertulis di laporan' });
+    if (!rinci) {
+      const gabung = (isi, l) => (isi.length < 2 ? isi : [{ k: `gabung-${isi[0].k}`, v: isi.reduce((a, b) => a + b.v, 0), l, penuh: isi.map(b => b.penuh ?? b.nama).join('; ') }]);
+      pos = [...gabung(pos.filter(b => b.v < 0), nama[2]), ...gabung(pos.filter(b => b.v > 0), nama[3])];
+    }
+    if (padat && lewat) { titipan.push(...pos); return; }
+    pos.unshift(...titipan); titipan = [];
+    if (!pos.length && akhir == null) return;
+    const rugi = seharusnya < 0, id = `t${++nomor}`, c = kol + 1, beban = pos.filter(b => b.v < 0), masuk = pos.filter(b => b.v > 0), dariRugi = v0 < 0;
+    const x = b => ({ penuh: b.penuh, sel: b.sel, ket: b.ket, campur: b.campur, selisih: b.selisih });
+    const totalBeban = beban.reduce((a, b) => a - b.v, 0), totalMasuk = masuk.reduce((a, b) => a + b.v, 0);
+    beban.forEach((b, o) => {
+      if (dariRugi) { node(b.k, b.l, c - 1, b.v, 'c', 5 + o, x(b)); L.push([b.k, id, -b.v, -b.v, rugi ? -b.v * -seharusnya / (-v0 + totalBeban) : 0]); }
+      else { node(b.k, b.l, c, b.v, 'c', o, x(b)); L.push([utama, b.k, -b.v, totalBeban > v0 ? -b.v * v0 / totalBeban : -b.v, -b.v]); }
+    });
+    // Pendapatan yang masuk saat hasilnya masih rugi hanya mengecilkan ruginya, jadi alirannya menyempit sampai habis.
+    masuk.forEach((b, o) => { node(b.k, b.l, c - 1, b.v, 'p', 25 + o, x(b)); L.push([b.k, id, b.v, b.v, rugi ? 0 : b.v * Math.min(1, seharusnya / (Math.max(0, v0 - totalBeban) + totalMasuk))]); });
+    if (rugi && !dariRugi) { node(`${id}-defisit`, `Defisit ${nama[1].replace(/^Rugi /, '')}`, c - 1, seharusnya, 'c', 50, { hasil: true, penuh: `Defisit ${nama[1].replace(/^Rugi /, '')}`, ket: 'Bagian beban yang tidak tertutup pendapatan di tahap ini' }); L.push([`${id}-defisit`, id, -seharusnya]); }
+    else if (dariRugi) L.push([utama, id, -v0, -v0, rugi ? v0 * seharusnya / (-v0 + totalBeban) : 0]);
+    else if (v0 - totalBeban > 0) L.push([utama, id, v0 - totalBeban, v0 - totalBeban, Math.min(v0 - totalBeban, seharusnya)]);
+    node(id, nama[rugi ? 1 : 0], c, seharusnya, rugi ? 'c' : 'p', 9, { utama: true, hasil: true, penuh: p ?? nama[rugi ? 1 : 0], ket: hitungan ? 'Subtotal hitungan dari akun sebelumnya, tidak ada barisnya di xlsx' : null });
+    utama = id; kol = c; v0 = seharusnya;
+  };
+
+  let nomor = 0;
+  for (const t of S.tahap) {
+    const akhir = t.sampai ? jumlah(t.sampai) : null, batas = t.sampai ? per.get(JUMLAH[t.sampai])?.n : undefined;
+    if (t.sampai && (akhir === null || batas === undefined)) continue; // laporan tanpa laba bruto: tahapnya dilewati, akunnya masuk tahap berikutnya
+    const batasAtas = t.ambil && jenis === 'bank' ? per.get(JUMLAH.operasional)?.n ?? batasPajak : batasPajak;
+    const isi = sisa.filter(b => (t.sampai ? b.n < batas : b.n < batasAtas && t.ambil(b.nama, b.v)));
+    for (const b of isi) sisa.splice(sisa.indexOf(b), 1);
+    if (!isi.length && akhir === null) continue;
+    const nama = t.syariah && pokok.every(b => /mudharib/i.test(b.nama)) ? [t.syariah, 'Bagi hasil bersih negatif', 'Bagi hasil ke nasabah', t.nama[3]] : t.nama;
+    tahap(nama, isi, akhir, t);
+  }
+  tahap(['Laba bersih', 'Rugi bersih', 'Pajak & operasi dihentikan', 'Manfaat pajak & lainnya'], akun.filter(b => b.n > batasPajak).map(hitung).filter(b => b.v || b.kosong), jumlah('bersih'), { penuh: 'Jumlah laba (rugi)' });
+
+  const induk = jumlah(INDUK), lain = jumlah(NONPENGENDALI) ?? (induk === null ? null : jumlah('bersih') - induk);
+  if (induk !== null) cek.push({ nama: 'Induk + nonpengendali', laporan: v0, hitungan: induk + lain, selisih: v0 - induk - lain, pas: Math.abs(v0 - induk - lain) <= kecil });
+  if (!padat && induk !== null && Math.abs(lain) > Math.abs(v0) * 1e-6) {
+    const total = Math.abs(induk) + Math.abs(lain);
+    [[INDUK, 'Pemilik entitas induk', induk, 0], [NONPENGENDALI, 'Non-pengendali', lain, 1]].forEach(([k, l, v, o]) => {
+      if (!v) return;
+      node(k, l, kol + 1, v, v >= 0 ? 'p' : 'c', o, { hasil: true, penuh: per.get(k)?.nama ?? l, sel: per.get(k)?.sel?.[pakai[0][0]] ?? null }); L.push([utama, k, Math.abs(v), Math.abs(v) * Math.min(1, Math.abs(v0) / total), Math.abs(v)]);
+    });
+  }
+  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, dasar: S.dasar, ukuran, jenis, cek, catatan, file: pakai.map(([i]) => lap.periode[i].file) };
+}

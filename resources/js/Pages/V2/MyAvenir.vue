@@ -9,6 +9,7 @@ import PanelMisi from '@/Components/MyAvenir/PanelMisi.vue';
 import PanelTesis from '@/Components/MyAvenir/PanelTesis.vue';
 import Percakapan from '@/Components/MyAvenir/Percakapan.vue';
 import { useMyAvenir } from '@/Composables/useMyAvenir';
+import '@/Components/MyAvenir/dasar.css';
 
 const props = defineProps({
   keadaan: { type: Object, required: true },
@@ -81,38 +82,6 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
 </template>
 
 <style>
-.ma { --ma-kuning: #B4691F; --ma-kuning-teks: #94520F; --ma-lencana: #94520F; --ma-lencana-teks: #FFFFFF; --nav: 66px; --kepala: 58px; --tab: 0px; max-width: 1440px; margin: 0 auto; border-inline: 1px solid var(--brand-border); background: var(--brand-paper); color: var(--brand-ink); font-size: 13.5px; }
-html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; --ma-lencana: #D08A3C; --ma-lencana-teks: #0B120D; }
-.ma h2 { display: flex; align-items: center; font-size: 15px; font-weight: 720; letter-spacing: -.015em; }
-
-.ma button { min-height: 32px; padding: 4px 11px; border: 1px solid var(--brand-border); border-radius: 6px; background: var(--brand-surface); font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--brand-ink); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
-.ma button:hover:not(:disabled) { border-color: var(--brand-accent); color: var(--brand-accent); }
-.ma button:focus-visible, .ma input:focus-visible, .ma textarea:focus-visible { outline: 2px solid var(--brand-focus); outline-offset: 1px; }
-.ma button:disabled { opacity: .5; cursor: default; }
-.ma button.utama { border-color: var(--brand-primary); background: var(--brand-primary); color: var(--brand-primary-ink); }
-.ma button.utama:hover:not(:disabled) { background: var(--brand-primary-hover); color: var(--brand-primary-ink); }
-.ma button.bahaya { border-color: var(--status-down); color: var(--status-down); }
-.ma button.tautan { min-height: 0; padding: 3px 0; border: 0; background: none; font-size: inherit; color: var(--brand-link); text-decoration: underline; text-underline-offset: 3px; }
-.ma button.ket-ikon { min-height: 0; padding: 0; border: 0; background: none; }
-@media (pointer: coarse) { .ma button { min-height: 38px; } .ma button.tautan { padding: 8px 0; } }
-.ma textarea, .ma input { width: 100%; padding: 8px 11px; border: 1px solid var(--brand-border); border-radius: 6px; background: var(--brand-paper); font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--brand-ink); }
-.ma textarea::placeholder { color: var(--brand-muted); opacity: 1; }
-@media (pointer: coarse) { .ma textarea, .ma input { font-size: 16px; } }
-.ma .aksi { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.ma .kosong { line-height: 1.5; color: var(--brand-muted); }
-.ma .sumber { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--brand-muted); }
-
-.ma .kepala { display: flex; align-items: center; gap: 12px; height: var(--kepala); padding: 0 24px; border-bottom: 1px solid var(--brand-border); }
-.ma h1, .ma h2 { white-space: nowrap; }
-.ma h1 { font-size: 22px; font-weight: 750; letter-spacing: -.035em; line-height: 1.2; }
-.ma .demo { white-space: nowrap; padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px; font-size: 12px; font-weight: 650; color: var(--ma-kuning-teks); }
-.ma .kepala button { flex: none; margin-left: auto; }
-
-.ma .panel { padding: 16px 20px 18px; border-bottom: 1px solid var(--brand-border); }
-.ma .panel > h2, .ma .panel > header { margin-bottom: 9px; }
-.ma .panel > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
-.ma .panel:last-child { border-bottom: 0; }
-
 .ma .tengah { min-width: 0; background: var(--brand-surface); }
 /* Inti, percakapan, dan kotak tulisnya selalu muat satu layar begitu halaman dibuka */
 .ma .lekat { position: sticky; top: calc(var(--nav) + var(--tab)); display: flex; flex-direction: column; height: calc(100dvh - var(--nav) - var(--kepala) - var(--tab)); min-height: 440px; }
@@ -140,16 +109,8 @@ html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; --m
   .ma .galat-hp { display: block; padding: 0 12px 14px; text-align: center; color: var(--status-down); }
 }
 @media (max-width: 639.98px) {
-  .ma { --nav: 59px; --kepala: 52px; border-inline: 0; }
-  .ma .kepala { padding: 0 12px; gap: 8px; }
-  .ma h1 { font-size: 19px; }
-  .ma .demo { font-size: 11.5px; padding: 1px 6px; }
-  .ma .panel { padding: 14px 12px 18px; }
   .ma .daftar { padding-inline: 12px; }
   .ma .bawah { padding-inline: 12px; }
 }
 
-/* Gelembung keterangan memakai komponen Terminal, dengan warna halaman ini */
-body:has(.ma) .ket-gelembung { --panel: var(--brand-surface); --border: var(--brand-border); --text: var(--brand-ink); --text-dim: var(--brand-muted); --green: var(--brand-accent); --amber: var(--brand-accent); }
-.ma .ket-ikon { --text-dim: var(--brand-muted); --green: var(--brand-accent); }
 </style>

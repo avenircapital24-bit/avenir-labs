@@ -434,7 +434,7 @@ function showFullSummaryModal() {
           <div class="chd flex items-baseline flex-wrap gap-3">
             <div class="chd-left">
               <div class="t">
-                Arus Laba Rugi<Keterangan nama="Arus Laba Rugi"><p>Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak.</p></Keterangan>
+                Arus Laba Rugi<Keterangan nama="Arus Laba Rugi"><p>Visualisasi diagram Sankey yang menampilkan alur Pendapatan hingga menjadi Laba Bersih setelah dikurangi beban dan pajak. Tiap akun laba rugi yang berisi angka di xlsx IDX punya node sendiri.</p><p>Alur bank dimulai dari pendapatan bunga, lalu pendapatan nonbunga, beban operasional, dan pencadangan (CKPN). Asuransi dimulai dari premi, perusahaan pembiayaan dari pendapatan pembiayaannya.</p><p>Tanda * berarti akun itu kosong di salah satu laporan yang dijumlahkan. "Pos berganti susunan" berarti emiten memindahkan angka antarakun di tengah periode, jadi hanya jumlahnya yang bisa dipakai. Sentuh node untuk nama lengkap akun dan barisnya.</p><p>Pendapatan komprehensif lain dan laba per saham bukan bagian dari alur ini. Keduanya ada di menu Finansial.</p><p id="snkSumber"></p></Keterangan><span id="snkCadangan" class="hero-catatan" hidden><Keterangan nama="Data ringkasan" isi="snkCadanganIsi" /></span>
               </div>
             </div>
             <div class="sk-per ml-auto text-[11.5px] text-[#8BA092]" id="snkPer"></div>

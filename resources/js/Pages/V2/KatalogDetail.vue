@@ -24,6 +24,7 @@ import {
 import Navbar from '@/Components/V2/Navbar.vue';
 import Footer from '@/Components/V2/Footer.vue';
 import { useToast } from '@/Composables/useToast';
+import { useKontrasIsi } from '@/Composables/useKontrasIsi';
 
 const props = defineProps({
   research: { type: Object, required: true },
@@ -35,6 +36,7 @@ const user = computed(() => page.props.auth?.user ?? null);
 const isLoggedIn = computed(() => Boolean(user.value));
 
 const researchRef = ref(null);
+const rapikanKontras = useKontrasIsi(researchRef);
 const isLocked = computed(() => props.research.is_paid && !props.research.is_unlocked);
 const isLiked = ref(props.research.is_liked ?? false);
 const likesCount = ref(props.research.likes_count ?? 0);
@@ -189,6 +191,9 @@ const enhanceContent = async () => {
       document.body.appendChild(inlineScript);
     }
   }
+
+  // sesudah skrip isi riset jalan, karena skripnya bisa membuat atau mewarnai kotak
+  rapikanKontras();
 };
 
 const toggleLike = async () => {

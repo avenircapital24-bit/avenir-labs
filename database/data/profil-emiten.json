@@ -879,6 +879,20 @@
      "tahun": 2026,
      "per": "2026-06-30",
      "url": "https://www.astra-agro.co.id/wp-content/uploads/2026/07/AALI-LK-TW-II-2026.pdf"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Corporate Secretary",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.astra-agro.co.id/corporate-secretary-2/"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.astra-agro.co.id/capital-market-supporting-institutions-and-professionals/"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -898,6 +912,36 @@
      "nilai": "26.048",
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 5/5"
+    },
+    "bidang_usaha": {
+     "nilai": "Perkebunan, perdagangan, dan industri pengolahan hasil pertanian",
+     "sumber": "LK2Q26",
+     "hlm": "Lamp. 5/2"
+    },
+    "alamat": {
+     "nilai": "Jl. Pulo Ayang Raya Blok OR-1, Kawasan Industri Pulogadung, Jakarta",
+     "sumber": "LK2Q26",
+     "hlm": "Lamp. 5/2"
+    },
+    "modal_disetor": {
+     "nilai": "Rp962.344 juta",
+     "sumber": "LK2Q26",
+     "hlm": "Lamp. 1/2"
+    },
+    "telepon": {
+     "nilai": "(021) 461 6555",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.astra-agro.co.id",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Raya Saham Registra",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -1026,6 +1070,15 @@
      "dasar": null,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 5/5"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Tingning Sukowignjo",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -1675,132 +1728,287 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "alamat",
-    "telepon",
     "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "ACES": {
    "sumber": [
     {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://ahi.id/en/investor-relation/annual-report"
+    },
+    {
      "id": "SITUS",
      "judul": "Situs perusahaan",
      "tahun": 2026,
-     "per": "2026-12-26",
-     "url": "https://ahi.id/en/about-us"
+     "per": "2026-12-29",
+     "url": "https://ahi.id/en/investor-relation"
     }
    ],
-   "satuan_aset": null,
+   "satuan_aset": "Rp, per 31 Des 2025",
    "ringkasan": "Aspirasi Hidup Indonesia menjalankan jaringan toko perlengkapan rumah dan gaya hidup bermerek AZKO. Grup ini juga punya toko mainan Toys Kingdom dan bagian di toko daring ruparupa.",
    "fakta": {
     "nama": {
      "nilai": "PT Aspirasi Hidup Indonesia Tbk",
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami"
+     "sumber": "LT2025",
+     "hlm": "44"
     },
     "alamat": {
      "nilai": "Jl. Puri Kencana No. 1, Kembangan Selatan, Kembangan, Jakarta Barat 11610",
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami"
+     "sumber": "LT2025",
+     "hlm": "44"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1995-02-03",
+     "sumber": "LT2025",
+     "hlm": "44"
     },
     "telepon": {
-     "nilai": "+62 21 582 8282",
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami"
+     "nilai": "(021) 582 8282",
+     "sumber": "LT2025",
+     "hlm": "45"
+    },
+    "email": {
+     "nilai": "corsec@ahi.id",
+     "sumber": "LT2025",
+     "hlm": "45"
     },
     "situs": {
      "nilai": "ahi.id",
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami"
+     "sumber": "LT2025",
+     "hlm": "45"
     },
     "tanggal_pencatatan": {
      "nilai": "2007-11-06",
+     "sumber": "LT2025",
+     "hlm": "45"
+    },
+    "modal_disetor": {
+     "nilai": "Rp171.203.897.000",
+     "sumber": "LT2025",
+     "hlm": "45"
+    },
+    "bidang_usaha": {
+     "nilai": "Perdagangan eceran perlengkapan rumah tangga dan gaya hidup",
+     "sumber": "LT2025",
+     "hlm": "232"
+    },
+    "karyawan_tetap": {
+     "nilai": "3.265",
+     "sumber": "LT2025",
+     "hlm": "119"
+    },
+    "akuntan_publik": {
+     "nilai": "KAP Amir Abadi Jusuf, Aryanto, Mawar & Rekan (RSM)",
+     "sumber": "LT2025",
+     "hlm": "79"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Adimitra Jasa Korpora",
      "sumber": "SITUS",
-     "hlm": "Situs, tentang kami"
+     "hlm": "Situs, hubungan investor"
     }
    },
-   "orang": [],
+   "orang": [
+    {
+     "badan": "direksi",
+     "nama": "Prabowo Widyakrisnadi",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Suharno",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Gregory Sugyono Widjaja",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Teresa Lucia Wibowo",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Kuncoro Wibowo",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Hartanto Djasman",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Tarisa Widyakrisnadi",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Tarub",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Mathius Salempang",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Billy Utama Suria",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "235"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Mathius Salempang",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "60"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Julianto Sidarto",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "60"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Lianny Leo",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "60"
+    }
+   ],
    "entitas": [
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "langsung",
      "nama": "PT Toys Games Indonesia",
-     "kegiatan": "Toko mainan (Toys Kingdom)",
-     "kedudukan": null,
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami",
+     "kegiatan": "Perdagangan mainan (Toys Kingdom)",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": "2009",
+     "persen": 60,
+     "total_aset": 369481914810,
+     "sumber": "LT2025",
+     "hlm": "233",
      "status": "aktif",
-     "catatan": "Persen tidak tercetak di situs"
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "tidak_langsung",
+     "nama": "PT TGI Impor Sejahtera",
+     "kegiatan": "Industri dan perdagangan",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": "2024",
+     "persen": 99,
+     "total_aset": 16290062749,
+     "sumber": "LT2025",
+     "hlm": "233",
+     "status": "aktif",
+     "catatan": "Persen porsi PT Toys Games Indonesia, bukan efektif"
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
      "nama": "PT Kawan Lama Inovasi",
-     "kegiatan": null,
-     "kedudukan": null,
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami",
+     "kegiatan": "Industri dan perdagangan",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": "2017",
+     "persen": 99.9767,
+     "total_aset": 516023434487,
+     "sumber": "LT2025",
+     "hlm": "233",
      "status": "aktif",
-     "catatan": "Persen tidak tercetak di situs"
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "langsung",
      "nama": "PT Krisna Aspirasi Sejahtera",
-     "kegiatan": null,
-     "kedudukan": null,
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami",
+     "kegiatan": "Industri dan perdagangan",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": "2024",
+     "persen": 99.99,
+     "total_aset": 94288722708,
+     "sumber": "LT2025",
+     "hlm": "233",
      "status": "aktif",
-     "catatan": "Persen tidak tercetak di situs"
+     "catatan": null
     },
     {
      "jenis": "asosiasi",
      "hubungan": null,
      "nama": "PT Omni Digitama Internusa",
      "kegiatan": "Platform belanja daring (ruparupa)",
-     "kedudukan": null,
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": null,
-     "sumber": "SITUS",
-     "hlm": "Situs, tentang kami",
+     "kedudukan": "Jakarta",
+     "mulai_komersial": "2016",
+     "persen": 30,
+     "total_aset": 159218284234,
+     "sumber": "LT2025",
+     "hlm": "233",
      "status": "aktif",
-     "catatan": "Persen tidak tercetak di situs"
+     "catatan": null
     }
    ],
-   "kosong": [
-    "bidang_usaha",
-    "email",
-    "tanggal_pendirian",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "direksi",
-    "komisaris",
-    "komite_audit",
-    "sekretaris"
-   ],
-   "dicek": "2026-12-26"
+   "kosong": [],
+   "dicek": "2026-12-29"
   },
   "ADMR": {
    "sumber": [
@@ -5119,6 +5327,13 @@
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://assets.jago.com/web-assets/public/ARJAGO2025.pdf"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.jago.com/id/transparency/hubungan-investor/capital-market-supporting-institutions-professions/detail"
     }
    ],
    "satuan_aset": null,
@@ -5153,6 +5368,31 @@
      "nilai": "Rp1.386.133.090.000",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 5/3"
+    },
+    "bidang_usaha": {
+     "nilai": "Perbankan",
+     "sumber": "LT2025",
+     "hlm": "34"
+    },
+    "telepon": {
+     "nilai": "(021) 5092 7460",
+     "sumber": "LT2025",
+     "hlm": "35"
+    },
+    "email": {
+     "nilai": "corporate.communications@jago.com",
+     "sumber": "LT2025",
+     "hlm": "35"
+    },
+    "situs": {
+     "nilai": "www.jago.com",
+     "sumber": "LT2025",
+     "hlm": "35"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Ficomindo Buana Registrar",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -5294,15 +5534,10 @@
    ],
    "entitas": [],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "biro_administrasi_efek",
     "akuntan_publik",
     "asosiasi"
    ],
-   "dicek": "2026-12-26"
+   "dicek": "2026-12-29"
   },
   "ASII": {
    "sumber": [
@@ -6842,7 +7077,7 @@
      "url": "https://www.bni.co.id/en-us/"
     }
    ],
-   "satuan_aset": "juta Rp, per 31 Des 2025",
+   "satuan_aset": "juta Rp, tanggal belum dicek",
    "ringkasan": "BNI adalah bank umum milik negara yang melayani nasabah perorangan, usaha kecil, dan korporasi. Bank ini juga punya kantor cabang di beberapa pusat keuangan dunia. Anak usahanya bergerak di asuransi jiwa, pembiayaan, sekuritas, modal ventura, dan bank digital.",
    "fakta": {
     "nama": {
@@ -8983,6 +9218,11 @@
      "nilai": "5.663",
      "sumber": "LT2025",
      "hlm": "hlm 60"
+    },
+    "modal_disetor": {
+     "nilai": "Rp375.984.590.500",
+     "sumber": "LT2025",
+     "hlm": "19, 44"
     }
    },
    "orang": [
@@ -9103,7 +9343,6 @@
     }
    ],
    "kosong": [
-    "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
     "komite_audit",
@@ -13128,6 +13367,21 @@
      "nilai": "www.sinarmasland.com",
      "sumber": "LT2025",
      "hlm": "32"
+    },
+    "bidang_usaha": {
+     "nilai": "Real estat dan properti",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "modal_disetor": {
+     "nilai": "Rp2.117.136.581.200",
+     "sumber": "LT2025",
+     "hlm": "32"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Sinartama Gunita",
+     "sumber": "LT2025",
+     "hlm": "7"
     }
    },
    "orang": [
@@ -14638,14 +14892,11 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
     "komite_audit"
    ],
-   "dicek": "2026-12-26"
+   "dicek": "2026-12-29"
   },
   "BTPN": {
    "sumber": [
@@ -17726,6 +17977,27 @@
      "tahun": 2026,
      "per": "2026-06-30",
      "url": "https://cimory.com/uploads/investors/CMRY_FS_Jun%2030_2026.pdf"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, halaman Kontak",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://cimory.com/contact-us.php"
+    },
+    {
+     "id": "SITUS-INVESTOR",
+     "judul": "Situs perusahaan, halaman Informasi Saham",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://cimory.com/investor-contact.php"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://cimory.com/uploads/investors/q4_attachment_fq3SnA1772176517.pdf"
     }
    ],
    "satuan_aset": "juta Rp",
@@ -17755,6 +18027,36 @@
      "nilai": "1.089",
      "sumber": "LK2Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Industri pengolahan susu, pertanian, perdagangan eceran, dan pergudangan",
+     "sumber": "LK2Q26",
+     "hlm": "7"
+    },
+    "alamat": {
+     "nilai": "Kampung Babakan Rawahaur No. 101, RT 005/RW 005, Sentul, Babakan Madang, Bogor, Jawa Barat",
+     "sumber": "LK2Q26",
+     "hlm": "7"
+    },
+    "telepon": {
+     "nilai": "(021) 587 4630",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "investor.relations@cimory.com",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "cimory.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Purwanto Susanti dan Surja",
+     "sumber": "LK2025",
+     "hlm": "ii"
     }
    },
    "orang": [
@@ -17935,16 +18237,10 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "alamat",
-    "telepon",
-    "email",
-    "situs",
     "biro_administrasi_efek",
-    "akuntan_publik",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "CPIN": {
    "sumber": [
@@ -18821,6 +19117,13 @@
      "tahun": 2026,
      "per": "2026-06-30",
      "url": "https://ciputradevelopment.com/wp-content/uploads/2026/04/Ciputra-Development_Billingual_30-Juni-2026_released-1.pdf"
+    },
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://ciputradevelopment.com/wp-content/uploads/2026/05/Laporan-Tahunan_CTRA_30042026.pdf"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -18840,6 +19143,41 @@
      "nilai": "1994-03-28",
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 10"
+    },
+    "bidang_usaha": {
+     "nilai": "Perusahaan induk, serta pengembangan, penyewaan, dan pengelolaan real estat",
+     "sumber": "LK2Q26",
+     "hlm": "9"
+    },
+    "alamat": {
+     "nilai": "Ciputra World 1 Jakarta, DBS Bank Tower, Jl. Prof. Dr. Satrio Kav. 3-5, Jakarta Selatan",
+     "sumber": "LK2Q26",
+     "hlm": "9"
+    },
+    "modal_disetor": {
+     "nilai": "Rp4.633.923.813.750",
+     "sumber": "LK2Q26",
+     "hlm": "4"
+    },
+    "karyawan_tetap": {
+     "nilai": "4.014",
+     "sumber": "LK2Q26",
+     "hlm": "25"
+    },
+    "telepon": {
+     "nilai": "(62 21) 2988 5858",
+     "sumber": "LT2025",
+     "hlm": "36"
+    },
+    "email": {
+     "nilai": "investor@ciputra.com",
+     "sumber": "LT2025",
+     "hlm": "36"
+    },
+    "situs": {
+     "nilai": "www.ciputradevelopment.com",
+     "sumber": "LT2025",
+     "hlm": "36"
     }
    },
    "orang": [
@@ -20082,19 +20420,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "alamat",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
-    "karyawan_tetap",
     "asosiasi",
     "entitas_tidak_langsung"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "CUAN": {
    "sumber": [
@@ -20125,6 +20456,13 @@
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://petrindo.co.id/tim-tata-kelola/"
+    },
+    {
+     "id": "SITUS-GCG",
+     "judul": "Situs perusahaan, halaman Tata Kelola",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://petrindo.co.id/en/governance/"
     }
    ],
    "satuan_aset": "ribu US$, per 31 Des 2025",
@@ -20179,6 +20517,11 @@
      "nilai": "6.307",
      "sumber": "LK2Q26",
      "hlm": "E/2"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Datindo Entrycom",
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -21037,10 +21380,9 @@
    ],
    "kosong": [
     "email",
-    "biro_administrasi_efek",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "DCII": {
    "sumber": [
@@ -21978,6 +22320,13 @@
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://dsn.co.id/wp-content/uploads/2026/03/FS-DSN-Tbk-and-Subs-31-Dec-2025.pdf"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Corporate Secretary",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://dsn.co.id/gcg/post/corporate-secretary/"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -22002,6 +22351,31 @@
      "nilai": "2013-06-14",
      "sumber": "LK2025",
      "hlm": "Cat. 1b, hlm 9"
+    },
+    "bidang_usaha": {
+     "nilai": "Perkebunan kelapa sawit, pengolahan produk kayu, dan energi terbarukan",
+     "sumber": "LK2025",
+     "hlm": "8"
+    },
+    "modal_disetor": {
+     "nilai": "Rp211.997 juta",
+     "sumber": "LK2025",
+     "hlm": "3"
+    },
+    "telepon": {
+     "nilai": "+62 21 461 8135",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "info@dsngroup.co.id",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "dsn.co.id",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -22175,6 +22549,15 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 14"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Paulina Suryanti",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -22880,18 +23263,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-26"
+   "dicek": "2026-12-29"
   },
   "DSSA": {
    "sumber": [
@@ -30227,6 +30604,13 @@
      "tahun": 2026,
      "per": "2026-11-20",
      "url": "https://static-cms-xlsmart.xlaxiata.my.id/production/2026/11/20/0c2a1e29-6e95-482e-9111-10c81962b825.pdf"
+    },
+    {
+     "id": "SITUS-BERITA",
+     "judul": "Bisnis.com, susunan sesudah RUPSLB 12 Oktober 2026",
+     "tahun": 2026,
+     "per": "2026-10-12",
+     "url": "https://teknologi.bisnis.com/read/20261012/101/2011820/rupslb-xlsmart-setujui-thomas-hundt-jadi-komisaris-perkuat-tata-kelola"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -30370,87 +30754,6 @@
      "hlm": "Cat. 1, hlm 5/9"
     },
     {
-     "badan": "komisaris",
-     "nama": "M. Arsjad Rasjid P.M.",
-     "jabatan": "Presiden Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Vivek Sood",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Nik Rizal Kamil Bin Nik Ibrahim Kamil",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Sean Quek Chin Haur",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "David Robert Dean",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Lay Krisnan Cahya",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Retno Lestari Priansari Marsudi",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Robert Pakpahan",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Willem Lucas Timmermans",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, hlm 5/8"
-    },
-    {
      "badan": "komite_audit",
      "nama": "Willem Lucas Timmermans",
      "jabatan": "Ketua",
@@ -30494,6 +30797,87 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 5/9"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "M. Arsjad Rasjid P.M.",
+     "jabatan": "Presiden Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Nik Rizal Kamil Bin Nik Ibrahim Kamil",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Sean Quek Chin Haur",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "David Robert Dean",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Lay Krisnan Cahya",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Thomas Hundt",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Retno Lestari Priansari Marsudi",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Robert Pakpahan",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Willem Lucas Timmermans",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -32669,9 +33053,30 @@
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://www.harumenergy.com/cfind/source/files/annual-report/hrum_ar-2025.pdf"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.harumenergy.com/capital-market-supporting-bodies-and-professionals"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.harumenergy.com/cfind/source/files/financial-report-real/hrum_consolidated_31_des_2025.pdf"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Corporate Secretary",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.harumenergy.com/corporate-secretary"
     }
    ],
-   "satuan_aset": "USD, per 31 Des 2025",
+   "satuan_aset": "US$, per 31 Des 2025",
    "ringkasan": "Harum Energy memiliki tambang batu bara di Kalimantan dan usaha pelayaran pendukungnya. Grup ini juga menambang serta mengolah nikel di Maluku Utara.",
    "fakta": {
     "nama": {
@@ -32693,6 +33098,46 @@
      "nilai": "2010-10-06",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 6-7"
+    },
+    "bidang_usaha": {
+     "nilai": "Perusahaan induk, pertambangan, perdagangan, industri, dan konsultasi manajemen",
+     "sumber": "LT2025",
+     "hlm": "44"
+    },
+    "telepon": {
+     "nilai": "(021) 3983 1288",
+     "sumber": "LT2025",
+     "hlm": "44"
+    },
+    "email": {
+     "nilai": "corsec@harumenergy.com",
+     "sumber": "LT2025",
+     "hlm": "44"
+    },
+    "situs": {
+     "nilai": "www.harumenergy.com",
+     "sumber": "LT2025",
+     "hlm": "44"
+    },
+    "modal_disetor": {
+     "nilai": "Rp270.362.000.000",
+     "sumber": "LT2025",
+     "hlm": "17, 44"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Datindo Entrycom",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Purwanto Susanti dan Surja",
+     "sumber": "LK2025",
+     "hlm": "viii"
+    },
+    "karyawan_tetap": {
+     "nilai": "4.602 (grup, per 31 Des 2025)",
+     "sumber": "LK2025",
+     "hlm": "7"
     }
    },
    "orang": [
@@ -32803,6 +33248,15 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1c, hlm 7"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Renny Soependi",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": "Keputusan Direksi, 1 Desember 2022",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -33031,18 +33485,8 @@
      "catatan": "Melalui PT Layar Lintas Jaya. Tidak aktif beroperasi. Laporan mencetak dua angka kepemilikan, 35% dan 30%"
     }
    ],
-   "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "sekretaris"
-   ],
-   "dicek": "2026-12-26"
+   "kosong": [],
+   "dicek": "2026-12-29"
   },
   "ICBP": {
    "sumber": [
@@ -33644,6 +34088,27 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://img.impack-pratama.com/Laporan-Keuangan_2026_Q3_IMPC.pdf"
+    },
+    {
+     "id": "SITUS-LAPORAN",
+     "judul": "Situs perusahaan, halaman Laporan Tahunan (kontak di kaki halaman)",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.impack-pratama.com/id/laporan-tahunan/"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Sekretaris Perusahaan",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://impack-pratama.com/id/sekretaris-perusahaan/"
+    },
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://img.impack-pratama.com/Annual-Report-2025-PT-Impack-Pratama-Industri-Tbk.pdf"
     }
    ],
    "satuan_aset": "Rp, per 31 Des 2025",
@@ -33663,6 +34128,41 @@
      "nilai": "Altira Business Park, Jl. Yos Sudarso Kav. 85, Jakarta Utara",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Perindustrian, perdagangan, dan jasa",
+     "sumber": "LK3Q26",
+     "hlm": "7"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1981-01-26",
+     "sumber": "LK3Q26",
+     "hlm": "7"
+    },
+    "modal_disetor": {
+     "nilai": "Rp549.070.000.000",
+     "sumber": "LK3Q26",
+     "hlm": "2"
+    },
+    "telepon": {
+     "nilai": "+62 21 2188 2000",
+     "sumber": "SITUS-LAPORAN",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "corporate.secretary@impack-pratama.com",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.impack-pratama.com",
+     "sumber": "LT2025",
+     "hlm": "1"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Sharestar Indonesia",
+     "sumber": "LT2025",
+     "hlm": "17"
     }
    },
    "orang": [
@@ -33773,6 +34273,15 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1b, hlm 8"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Lenggana Linggawati",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": "Keputusan Direksi, 8 September 2014",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -34044,19 +34553,11 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "tanggal_pendirian",
-    "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "INCO": {
    "sumber": [
@@ -34124,7 +34625,7 @@
      "url": "https://www.valeindonesia.com/indonesia/contact.html"
     }
    ],
-   "satuan_aset": "ribu US$, per 31 Des 2025",
+   "satuan_aset": "ribu US$, tanggal belum dicek",
    "ringkasan": "INCO menambang bijih nikel dan mengolahnya menjadi nikel dalam matte di Sorowako, Sulawesi Selatan. Wilayah izinnya juga mencakup Sulawesi Tengah dan Sulawesi Tenggara. Perusahaan mengembangkan proyek pengolahan nikel baru bersama mitra.",
    "fakta": {
     "nama": {
@@ -38186,6 +38687,27 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://investor.jasamarga.com/newsroom/PT_Jasa_Marga_(Persero)_Tbk_30_September_2026_(1).pdf"
+    },
+    {
+     "id": "SITUS-BERITA",
+     "judul": "Bisnis.com, susunan sesudah RUPSLB 25 November 2026",
+     "tahun": 2026,
+     "per": "2026-11-26",
+     "url": "https://market.bisnis.com/read/20261126/192/2024612/jasa-marga-jsmr-rombak-susunan-direksi-rivan-achmad-tetap-jadi-dirut"
+    },
+    {
+     "id": "SITUS-INVESTOR",
+     "judul": "Situs hubungan investor, kontak di kaki halaman",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://investor.jasamarga.com/ar.html?lang=en"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs hubungan investor, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-10-03",
+     "url": "https://investor.jasamarga.com/supporting_institutions.html"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -38205,80 +38727,47 @@
      "nilai": "Plaza Tol Taman Mini Indonesia Indah, Jakarta 13550",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Pengusahaan jalan tol dan jasa terkait",
+     "sumber": "LK3Q26",
+     "hlm": "7"
+    },
+    "modal_disetor": {
+     "nilai": "Rp3.628.935.600.000",
+     "sumber": "LK3Q26",
+     "hlm": "4"
+    },
+    "telepon": {
+     "nilai": "(021) 841 3630",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "jsmr@jasamarga.co.id",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "investor.jasamarga.com",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Datindo Entrycom",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
-    {
-     "badan": "komisaris",
-     "nama": "Juri Ardiantoro",
-     "jabatan": "Komisaris Utama",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Syamsul Bachri Yusuf",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Asrorun Ni'am Sholeh",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Nurul Ghufron",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Nachrowi Ramli",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Tedi Kurniawan",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Rudi Antariksawan",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
     {
      "badan": "direksi",
      "nama": "Rivan Achmad Purwantono",
      "jabatan": "Direktur Utama",
      "independen": null,
      "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",
@@ -38286,62 +38775,53 @@
      "jabatan": "Wakil Direktur Utama",
      "independen": null,
      "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "direksi",
-     "nama": "Pramitha Wulanjani",
-     "jabatan": "Direktur Keuangan dan Manajemen Risiko",
-     "independen": null,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",
      "nama": "Ari Respati",
-     "jabatan": "Direktur Pengembangan Usaha",
+     "jabatan": "Direktur Bisnis dan Layanan",
      "independen": null,
      "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",
-     "nama": "Reza Febriano",
-     "jabatan": "Direktur Bisnis",
+     "nama": "Riksa Prakoso",
+     "jabatan": "Direktur SDM dan Transformasi",
      "independen": null,
      "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",
-     "nama": "Fitri Wiyanti",
-     "jabatan": "Direktur Operasi",
+     "nama": "Sigit Prastowo",
+     "jabatan": "Direktur Keuangan dan Manajemen Risiko",
      "independen": null,
      "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
-    },
-    {
-     "badan": "direksi",
-     "nama": "Yaya Ruhiya",
-     "jabatan": "Direktur Layanan",
-     "independen": null,
-     "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",
      "nama": "Yoga Tri Anggoro",
-     "jabatan": "Direktur Human Capital & Transformasi",
+     "jabatan": "Direktur Operasi",
      "independen": null,
      "dasar": null,
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1d"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Fitri Wiyanti",
+     "jabatan": "Direktur Teknik",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "komite_audit",
@@ -38387,6 +38867,69 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Juri Ardiantoro",
+     "jabatan": "Komisaris Utama",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Syamsul Bachri Yusuf",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Asrorun Ni'am Sholeh",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Nurul Ghufron",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Nachrowi Ramli",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Tedi Kurniawan",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Rudi Antariksawan",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -38770,18 +39313,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "KIJA": {
    "sumber": [
@@ -38791,6 +39328,13 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://www.jababeka.com/wp-content/uploads/2026/11/FS-KIJA-Q3-2026-1.pdf"
+    },
+    {
+     "id": "SITUS-INVESTOR",
+     "judul": "Situs perusahaan, halaman Hubungan Investor",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.jababeka.com/id/hubungan-investor-2/"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -38810,6 +39354,41 @@
      "nilai": "1995-01-10",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Pengembangan kawasan industri dan fasilitas pendukungnya",
+     "sumber": "LK3Q26",
+     "hlm": "Lamp. E"
+    },
+    "modal_disetor": {
+     "nilai": "Rp1.864.448.274.050",
+     "sumber": "LK3Q26",
+     "hlm": "Lamp. A/3"
+    },
+    "karyawan_tetap": {
+     "nilai": "Sekitar 713",
+     "sumber": "LK3Q26",
+     "hlm": "Lamp. E/14"
+    },
+    "alamat": {
+     "nilai": "Menara Batavia Lantai 25, Jl. K.H. Mas Mansyur Kav. 126, Jakarta 10220",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "telepon": {
+     "nilai": "(021) 572 7337",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "info@jababeka.com",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.jababeka.com",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -39439,19 +40018,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "alamat",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
-    "karyawan_tetap",
     "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "KLBF": {
    "sumber": [
@@ -40333,6 +40905,27 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://mnctourismindonesia.com/storage/app/uploads/public/6ae/961/674/6ae961674e80a486136806.pdf"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, halaman Kontak Investor",
+     "tahun": 2026,
+     "per": "2026-12-19",
+     "url": "https://mnctourismindonesia.com/ircontact"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://mnctourismindonesia.com/supportinginstitutions"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Corporate Secretary",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://mnctourismindonesia.com/corsec"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -40352,6 +40945,36 @@
      "nilai": "MNC Tower Lantai 17, Jl. Kebon Sirih No. 17-19, Jakarta",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Real estat, akomodasi, konstruksi, konsultasi manajemen, jasa, dan perdagangan",
+     "sumber": "LK3Q26",
+     "hlm": "7"
+    },
+    "modal_disetor": {
+     "nilai": "Rp10.731.284.218.900",
+     "sumber": "LK3Q26",
+     "hlm": "3"
+    },
+    "telepon": {
+     "nilai": "+62 21 392 9828",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "ir.kpig@mncgroup.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "mnctourismindonesia.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT BSR Indonesia",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -40480,6 +41103,15 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 11"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "M. Budi Rustanto",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": "Keputusan Direksi, 31 Agustus 2026",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -40765,19 +41397,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "LSIP": {
    "sumber": [
@@ -40794,6 +41419,27 @@
      "tahun": 2025,
      "per": "2025-12-31",
      "url": "https://investor.indofoodagri.com/misc/ar2025/119/"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, halaman Kontak",
+     "tahun": 2026,
+     "per": "2026-12-22",
+     "url": "https://www.londonsumatra.com/Contents/contact"
+    },
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.londonsumatra.com/DownloadFile/588"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.londonsumatra.com/Contents/capital-market-supporting-institutionsprofessionals"
     }
    ],
    "satuan_aset": null,
@@ -40803,6 +41449,56 @@
      "nilai": "PT Perusahaan Perkebunan London Sumatra Indonesia Tbk",
      "sumber": "LK2Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Perkebunan kelapa sawit, karet, kakao, kelapa, dan teh",
+     "sumber": "LK2Q26",
+     "hlm": "7"
+    },
+    "alamat": {
+     "nilai": "Gedung Ariobimo Sentral Lantai 12, Jl. HR. Rasuna Said Blok X-2 Kav. 5, Kuningan Timur, Jakarta Selatan",
+     "sumber": "LK2Q26",
+     "hlm": "8"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1962-12-18",
+     "sumber": "LK2Q26",
+     "hlm": "7"
+    },
+    "modal_disetor": {
+     "nilai": "Rp681.996.396.500",
+     "sumber": "LK2Q26",
+     "hlm": "2, 9"
+    },
+    "karyawan_tetap": {
+     "nilai": "13.536",
+     "sumber": "LK2Q26",
+     "hlm": "10"
+    },
+    "telepon": {
+     "nilai": "(+62 21) 8065 7388",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "corporate.secretary@londonsumatra.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.londonsumatra.com",
+     "sumber": "LT2025",
+     "hlm": "22"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Raya Saham Registra",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Purwanto Susanti dan Surja",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -40967,6 +41663,15 @@
      "dasar": null,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1e, hlm 10"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Fajar Triadi",
+     "jabatan": "Hubungan Investor dan Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "11"
     }
    ],
    "entitas": [
@@ -41070,21 +41775,10 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "alamat",
-    "telepon",
-    "email",
-    "situs",
-    "tanggal_pendirian",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-26"
+   "dicek": "2026-12-29"
   },
   "MAPA": {
    "sumber": [
@@ -46242,6 +46936,20 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://www.mayoraindah.co.id/assets/upload/file/laporan-keuangan-ytd-september-2026-pt-mayora-indah-tbk.pdf"
+    },
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.mayoraindah.co.id/assets/upload/file/ar2025-mayora-web-version.pdf"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.mayoraindah.co.id/assets/upload/file/pt-mayora-indah-tbk-and-its-subsidaries-2025.pdf"
     }
    ],
    "satuan_aset": "Rp, per 31 Des 2025",
@@ -46266,6 +46974,41 @@
      "nilai": "Gedung Mayora, Jl. Daan Mogot KM 18, Kalideres, Jakarta",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Industri, perdagangan, dan keagenan",
+     "sumber": "LK3Q26",
+     "hlm": "6"
+    },
+    "modal_disetor": {
+     "nilai": "Rp447.173.994.500",
+     "sumber": "LK3Q26",
+     "hlm": "2"
+    },
+    "telepon": {
+     "nilai": "(021) 8063 7700",
+     "sumber": "LT2025",
+     "hlm": "22"
+    },
+    "email": {
+     "nilai": "corporatesecretary@mayora.co.id",
+     "sumber": "LT2025",
+     "hlm": "22"
+    },
+    "situs": {
+     "nilai": "www.mayoraindah.co.id",
+     "sumber": "LT2025",
+     "hlm": "22"
+    },
+    "akuntan_publik": {
+     "nilai": "Mirawati Sensi Idris",
+     "sumber": "LK2025",
+     "hlm": "vi"
+    },
+    "karyawan_tetap": {
+     "nilai": "6.631 (grup, per 31 Des 2025)",
+     "sumber": "LT2025",
+     "hlm": "42"
     }
    },
    "orang": [
@@ -46403,6 +47146,24 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Andy Lauwrus",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "30"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Junih Gunawan",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "LT2025",
+     "hlm": "30"
     }
    ],
    "entitas": [
@@ -46492,18 +47253,10 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
     "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "NCKL": {
    "sumber": [
@@ -46815,6 +47568,21 @@
      "nilai": "2021-07-09",
      "sumber": "LK3Q25",
      "hlm": "Cat. 1, hlm 10"
+    },
+    "bidang_usaha": {
+     "nilai": "Jasa konstruksi dan penunjang pertambangan, serta pertambangan nikel, batu bara, dan bijih besi",
+     "sumber": "LK3Q25",
+     "hlm": "8"
+    },
+    "telepon": {
+     "nilai": "(021) 345 3888",
+     "sumber": "LK3Q25",
+     "hlm": "Surat pernyataan direksi"
+    },
+    "modal_disetor": {
+     "nilai": "Rp212.712.898.140",
+     "sumber": "LK3Q25",
+     "hlm": "3"
     }
    },
    "orang": [
@@ -46926,11 +47694,8 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
     "email",
     "situs",
-    "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
@@ -48887,6 +49652,20 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://paninfinancial.co.id/media/kcfinder/docs/report-pt-panin-financial-tbk-30092026.pdf"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://paninfinancial.co.id/id/informasi-umum/lembaga-dan-profesi-penunjang-pasar-modal/"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://www.paninfinancial.co.id/media/kcfinder/docs/final-report-pt-panin-financial-tbk-dan-entitas-anak-31-december-2025-compressed.pdf"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -48906,6 +49685,46 @@
      "nilai": "Gedung Panin Bank Pusat Lantai 8, Jl. Jend. Sudirman Kav. 1, Jakarta 10270",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Konsultasi bisnis, manajemen, dan administrasi, serta asuransi jiwa lewat anak usaha",
+     "sumber": "LK3Q26",
+     "hlm": "11"
+    },
+    "telepon": {
+     "nilai": "(021) 571 1523",
+     "sumber": "LK3Q26",
+     "hlm": "Surat pernyataan direksi"
+    },
+    "email": {
+     "nilai": "ptpaninfinancial@gmail.com",
+     "sumber": "LK3Q26",
+     "hlm": "Surat pernyataan direksi"
+    },
+    "modal_disetor": {
+     "nilai": "Rp4.002.759.161.625",
+     "sumber": "LK3Q26",
+     "hlm": "5"
+    },
+    "karyawan_tetap": {
+     "nilai": "10.171",
+     "sumber": "LK3Q26",
+     "hlm": "16"
+    },
+    "situs": {
+     "nilai": "paninfinancial.co.id",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Sinartama Gunita",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Anwar & Rekan",
+     "sumber": "LK2025",
+     "hlm": "1"
     }
    },
    "orang": [
@@ -49101,21 +49920,62 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "PTBA": {
    "sumber": [
+    {
+     "id": "SITUS-MANAJEMEN",
+     "judul": "Situs perusahaan, halaman Manajemen",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/about-us/management"
+    },
+    {
+     "id": "SITUS-PROFIL",
+     "judul": "Situs perusahaan, halaman Profil Perusahaan",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/about-us/company-profile"
+    },
+    {
+     "id": "SITUS-SEJARAH",
+     "judul": "Situs perusahaan, halaman Sejarah Perusahaan",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/about-us/company-history"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Sekretaris Perusahaan",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/about-us/gcg/corporate-secretary"
+    },
+    {
+     "id": "SITUS-KOMITE",
+     "judul": "Situs perusahaan, halaman Komite Pengawas",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/about-us/gcg/supervisory-committee"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/about-us/gcg/supporting-profession"
+    },
+    {
+     "id": "SITUS-ALAMAT",
+     "judul": "Situs perusahaan, halaman Alamat Kami",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptba.co.id/id/our-address"
+    },
     {
      "id": "SITUS-KONTAK",
      "judul": "Situs PPID Bukit Asam, Kontak",
@@ -49132,16 +49992,16 @@
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
-   "ringkasan": "Bukit Asam adalah perusahaan batu bara di bawah holding pertambangan MIND ID. Laporan resminya sendiri belum bisa dibaca, jadi pengurusnya belum dimuat dan anak usahanya baru sebagian, dari laporan induknya.",
+   "ringkasan": "Bukit Asam adalah perusahaan batu bara di bawah holding pertambangan MIND ID, berpusat di Tanjung Enim, Sumatera Selatan. Usahanya juga mencakup logistik, energi, dan hilirisasi batu bara.",
    "fakta": {
     "alamat": {
-     "nilai": "Kantor Perwakilan Jakarta: Menara Kadin Indonesia Lt. 8, Jl. H.R. Rasuna Said Blok X-5 Kav. 2-3, Jakarta 12950",
-     "sumber": "SITUS-KONTAK",
+     "nilai": "Jl. Parigi No. 1, Tanjung Enim, Muara Enim, Sumatera Selatan 31716",
+     "sumber": "SITUS-ALAMAT",
      "hlm": "Situs"
     },
     "telepon": {
-     "nilai": "(021) 5254014",
-     "sumber": "SITUS-KONTAK",
+     "nilai": "(0734) 451 096",
+     "sumber": "SITUS-ALAMAT",
      "hlm": "Situs"
     },
     "email": {
@@ -49153,97 +50013,439 @@
      "nilai": "PT Bukit Asam Tbk",
      "sumber": "INDUK2025",
      "hlm": "Cat. 1, hlm 12"
+    },
+    "bidang_usaha": {
+     "nilai": "Pertambangan batu bara, infrastruktur dan logistik, serta energi dan hilirisasi",
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.ptba.co.id",
+     "sumber": "SITUS-ALAMAT",
+     "hlm": "Situs"
+    },
+    "tanggal_pendirian": {
+     "nilai": "1981",
+     "sumber": "SITUS-SEJARAH",
+     "hlm": "Situs"
+    },
+    "tanggal_pencatatan": {
+     "nilai": "2002",
+     "sumber": "SITUS-SEJARAH",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Datindo Entrycom",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
-   "orang": [],
+   "orang": [
+    {
+     "badan": "direksi",
+     "nama": "Bambang Ismawan",
+     "jabatan": "Direktur Utama",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Una Lindasari",
+     "jabatan": "Direktur Keuangan dan Manajemen Risiko",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Ilham Yacob",
+     "jabatan": "Direktur Operasi dan Produksi",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Turino Yulianto",
+     "jabatan": "Direktur Hilirisasi dan Diversifikasi Produk",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Hennita Sitepu",
+     "jabatan": "Direktur Sumber Daya Manusia dan Transformasi Korporasi",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Mochammad Rifqi Hari Muji",
+     "jabatan": "Direktur Komersial dan Supply Chain",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Ida Bagus Putu Dunia",
+     "jabatan": "Komisaris Utama",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Ferial Martifauzi",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Zaelani",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Lana Saria",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Dalu Agung Darmawan",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Dewi Hanggraeni",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-MANAJEMEN",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Ida Bagus Putu Dunia",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-KOMITE",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "IGB Surya Negara",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-KOMITE",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Edy Sihotang",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-KOMITE",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Eko Prayitno",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    }
+   ],
    "entitas": [
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
-     "nama": "PT Bukit Asam Prima",
-     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "hubungan": "langsung",
+     "nama": "PT Internasional Prima Coal",
+     "kegiatan": "Pertambangan",
      "kedudukan": null,
-     "mulai_komersial": "2007",
-     "persen": null,
-     "total_aset": 783635,
-     "sumber": "INDUK2025",
-     "hlm": "Cat. 1, hlm 13",
+     "mulai_komersial": "2010",
+     "persen": 51,
+     "total_aset": 631196,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
      "status": "aktif",
-     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 12)."
     },
     {
      "jenis": "anak_usaha",
-     "hubungan": null,
-     "nama": "PT Bukit Asam Medika",
-     "kegiatan": "Pertanian, industri, dan rumah sakit",
-     "kedudukan": null,
-     "mulai_komersial": "2014",
-     "persen": null,
-     "total_aset": 93266,
-     "sumber": "INDUK2025",
-     "hlm": "Cat. 1, hlm 14",
-     "status": "aktif",
-     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 97,50% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
-    },
-    {
-     "jenis": "anak_usaha",
-     "hubungan": null,
-     "nama": "PT Bukit Asam Metana Ombilin",
-     "kegiatan": "Pertambangan (belum beroperasi komersial)",
-     "kedudukan": null,
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": 34,
-     "sumber": "INDUK2025",
-     "hlm": "Cat. 1, hlm 12",
-     "status": "aktif",
-     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
-    },
-    {
-     "jenis": "anak_usaha",
-     "hubungan": null,
-     "nama": "PT Bukit Asam Metana Enim",
-     "kegiatan": "Pertambangan (belum beroperasi komersial)",
-     "kedudukan": null,
-     "mulai_komersial": null,
-     "persen": null,
-     "total_aset": 73,
-     "sumber": "INDUK2025",
-     "hlm": "Cat. 1, hlm 12",
-     "status": "aktif",
-     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
-    },
-    {
-     "jenis": "anak_usaha",
-     "hubungan": null,
+     "hubungan": "langsung",
      "nama": "PT Bukit Asam Banko",
      "kegiatan": "Pertambangan (belum beroperasi komersial)",
      "kedudukan": null,
      "mulai_komersial": null,
-     "persen": null,
+     "persen": 99.9,
      "total_aset": 313,
-     "sumber": "INDUK2025",
-     "hlm": "Cat. 1, hlm 12",
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
      "status": "aktif",
-     "catatan": "Daftar anak usaha belum lengkap. Laporan MIND ID mencetak 99,99% dan tidak menyebut dihitung dari sisi siapa, jadi persennya dikosongkan."
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 12)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Batubara Bukit Kendi",
+     "kegiatan": "Pertambangan (dihentikan sementara)",
+     "kedudukan": null,
+     "mulai_komersial": "1997",
+     "persen": 98,
+     "total_aset": 45694,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 12). Laporan itu mencetak 99,39%."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bukit Asam Prima",
+     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "kedudukan": null,
+     "mulai_komersial": "2007",
+     "persen": 99.9,
+     "total_aset": 783635,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 13)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bukit Asam Metana Ombilin",
+     "kegiatan": "Pertambangan (belum beroperasi komersial)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": 34,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 12)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bukit Asam Metana Enim",
+     "kegiatan": "Pertambangan (belum beroperasi komersial)",
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.9,
+     "total_aset": 73,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 12)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bukit Multi Investama",
+     "kegiatan": "Perusahaan investasi",
+     "kedudukan": null,
+     "mulai_komersial": "2014",
+     "persen": 99.85,
+     "total_aset": 3856129,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 13). Laporan itu mencetak 99,91%."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "langsung",
+     "nama": "PT Bukit Energi Servis Terpadu",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.24,
+     "total_aset": null,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": null
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bukit Prima Bahari",
+     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "kedudukan": null,
+     "mulai_komersial": "2014",
+     "persen": 99.9,
+     "total_aset": 505156,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Asam Prima. Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 13)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Pelabuhan Bukit Prima",
+     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "kedudukan": null,
+     "mulai_komersial": "2014",
+     "persen": 99.9,
+     "total_aset": 190161,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Asam Prima. Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 13)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Penajam Internasional Terminal",
+     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "kedudukan": null,
+     "mulai_komersial": "2016",
+     "persen": 72,
+     "total_aset": 50494,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Pelabuhan Bukit Prima. Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 13)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Satria Bahana Sarana",
+     "kegiatan": "Pengolahan, perdagangan, dan jasa",
+     "kedudukan": null,
+     "mulai_komersial": "2014",
+     "persen": 95,
+     "total_aset": 2576577,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Multi Investama. Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 13)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bumi Sawindo Permai",
+     "kegiatan": "Pertanian",
+     "kedudukan": null,
+     "mulai_komersial": "2007",
+     "persen": 99.99,
+     "total_aset": 511682,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Multi Investama. Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 14)."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bumi Multi Properti",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 99.99,
+     "total_aset": null,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Multi Investama."
+    },
+    {
+     "jenis": "anak_usaha",
+     "hubungan": "tidak_langsung",
+     "nama": "PT Bukit Asam Medika",
+     "kegiatan": "Rumah sakit",
+     "kedudukan": null,
+     "mulai_komersial": "2014",
+     "persen": 99.04,
+     "total_aset": 93266,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Multi Investama. Kegiatan, tahun mulai, dan total aset dari laporan 2025 MIND ID (Cat. 1, hlm 14). Laporan itu mencetak 97,50%."
+    },
+    {
+     "jenis": "ventura_bersama",
+     "hubungan": null,
+     "nama": "PT Bukit Pembangkit Innovative",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 59.8,
+     "total_aset": null,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Situs tidak menyebut jenis hubungannya. Laporan 2025 MIND ID tidak mencantumkannya sebagai anak usaha."
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Huadian Bukit Asam Power",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 45,
+     "total_aset": null,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Situs tidak menyebut jenis hubungannya."
+    },
+    {
+     "jenis": "asosiasi",
+     "hubungan": null,
+     "nama": "PT Sinergi Mitra Lestari Indonesia",
+     "kegiatan": null,
+     "kedudukan": null,
+     "mulai_komersial": null,
+     "persen": 25,
+     "total_aset": null,
+     "sumber": "SITUS-PROFIL",
+     "hlm": "Situs",
+     "status": "aktif",
+     "catatan": "Lewat PT Bukit Multi Investama. Situs tidak menyebut jenis hubungannya."
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "situs",
-    "tanggal_pendirian",
-    "tanggal_pencatatan",
     "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
-    "karyawan_tetap",
-    "direksi",
-    "komisaris",
-    "komite_audit",
-    "sekretaris",
-    "asosiasi"
+    "karyawan_tetap"
    ],
-   "dicek": "2026-12-26"
+   "dicek": "2026-12-29"
   },
   "PTRO": {
    "sumber": [
@@ -49260,6 +50462,27 @@
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://petrosea.com/about-us/"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, kontak di halaman Tata Kelola",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://petrosea.com/id/governance/"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://petrosea.com/wp-content/uploads/2026/03/Financial-Statements-31122025-PTRO-.pdf"
+    },
+    {
+     "id": "SITUS-GCG",
+     "judul": "Situs perusahaan, halaman Tata Kelola",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://petrosea.com/id/governance/gcg/"
     }
    ],
    "satuan_aset": "ribu US$, per 31 Des 2025",
@@ -49279,6 +50502,36 @@
      "nilai": "Wisma Barito Pacific, Jl. Let. Jend. S. Parman Kav. 62-63, Slipi, Palmerah, Jakarta Barat 11410",
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 6"
+    },
+    "bidang_usaha": {
+     "nilai": "Konstruksi, pertambangan dan penggalian, industri pengolahan, serta perdagangan",
+     "sumber": "LK2Q26",
+     "hlm": "6"
+    },
+    "modal_disetor": {
+     "nilai": "US$33.438 ribu",
+     "sumber": "LK2Q26",
+     "hlm": "2"
+    },
+    "telepon": {
+     "nilai": "+62 21 2977 0999",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "investor.relations@petrosea.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "petrosea.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Liana Ramon Xenia & Rekan",
+     "sumber": "LK2025",
+     "hlm": "Laporan auditor"
     }
    },
    "orang": [
@@ -49379,6 +50632,51 @@
      "independen": null,
      "dasar": null,
      "sumber": "SITUS",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Anto Broto",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Setia Untung Arimuladi",
+     "jabatan": "Ketua",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "M. Oka Lesmana Firdauzi",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Sahat Pardede",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komite_audit",
+     "nama": "Madelin A. Hardjapamekas",
+     "jabatan": "Anggota",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-GCG",
      "hlm": "Situs"
     }
    ],
@@ -49833,19 +51131,11 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
     "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "komite_audit",
-    "sekretaris"
+    "karyawan_tetap"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "PWON": {
    "sumber": [
@@ -50273,6 +51563,20 @@
      "tahun": 2026,
      "per": "2026-12-29",
      "url": "https://raja.co.id/en/organization-structure"
+    },
+    {
+     "id": "SITUS-BERITA",
+     "judul": "IDX Channel, hasil RUPST 23 Juni 2026",
+     "tahun": 2026,
+     "per": "2026-06-23",
+     "url": "https://www.idxchannel.com/market-news/rupst-raja-setujui-dividen-final-rp40-per-saham-stock-split-15-dan-regenerasi-kepemimpinan"
+    },
+    {
+     "id": "SITUS-INVESTOR",
+     "judul": "Situs perusahaan, halaman Investor Services",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.raja.co.id/en/investor-services"
     }
    ],
    "satuan_aset": "ribu US$, per 31 Des 2025",
@@ -50307,6 +51611,26 @@
      "nilai": "2003-01-22",
      "sumber": "LK2Q25",
      "hlm": "Cat. 1"
+    },
+    "bidang_usaha": {
+     "nilai": "Distribusi gas bumi",
+     "sumber": "LK1Q26",
+     "hlm": "9"
+    },
+    "modal_disetor": {
+     "nilai": "US$60.300.540",
+     "sumber": "LK1Q26",
+     "hlm": "3"
+    },
+    "situs": {
+     "nilai": "www.raja.co.id",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Ficomindo Buana Registrar",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -50327,6 +51651,15 @@
      "dasar": null,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1c, hlm 11"
+    },
+    {
+     "badan": "direksi",
+     "nama": "Praba Diwangkara Caraka Putra Soma",
+     "jabatan": "Direktur",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "komisaris",
@@ -50838,10 +52171,6 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "situs",
-    "modal_disetor",
-    "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap"
    ],
@@ -50911,6 +52240,11 @@
      "nilai": "PT Ficomindo Buana Registrar",
      "sumber": "LT2025",
      "hlm": "hlm 66"
+    },
+    "bidang_usaha": {
+     "nilai": "Perusahaan induk dan investasi di sektor minyak dan gas bumi",
+     "sumber": "LT2025",
+     "hlm": "II"
     }
    },
    "orang": [
@@ -51078,11 +52412,10 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
     "modal_disetor",
     "karyawan_tetap"
    ],
-   "dicek": "2026-12-26"
+   "dicek": "2026-12-29"
   },
   "RMKE": {
    "sumber": [
@@ -51092,6 +52425,20 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://rmkenergy.com/rmke.admincom/assets/pdf/upload-3-20261102040307.pdf"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, halaman Kontak",
+     "tahun": 2026,
+     "per": "2026-10-16",
+     "url": "https://rmkenergy.com/contact"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://rmkenergy.com/rmke.admincom/assets/pdf/upload-3-20260331085826.pdf"
     }
    ],
    "satuan_aset": "ribu Rp, per 31 Des 2025",
@@ -51116,6 +52463,36 @@
      "nilai": "2021-11-29",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 7"
+    },
+    "bidang_usaha": {
+     "nilai": "Jasa bongkar, angkut, muat, dan pemecahan batu bara",
+     "sumber": "LK3Q26",
+     "hlm": "6"
+    },
+    "modal_disetor": {
+     "nilai": "Rp437.500.000.000",
+     "sumber": "LK3Q26",
+     "hlm": "2"
+    },
+    "telepon": {
+     "nilai": "+62 21 582 2555",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "rmk@ptrmk.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "rmkenergy.com",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Teramihardja, Pradhono & Chandra",
+     "sumber": "LK2025",
+     "hlm": "5"
     }
    },
    "orang": [
@@ -51315,17 +52692,11 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
     "biro_administrasi_efek",
-    "akuntan_publik",
     "karyawan_tetap",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "SCMA": {
    "sumber": [
@@ -51335,6 +52706,20 @@
      "tahun": 2026,
      "per": "2026-06-30",
      "url": "https://scm.co.id/financial-statements/download/2026/82"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, halaman Kontak",
+     "tahun": 2026,
+     "per": "2026-12-25",
+     "url": "https://www.scm.co.id/contact"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.scm.co.id/supporting-professional"
     }
    ],
    "satuan_aset": "ribu Rp, per 31 Des 2025",
@@ -51354,6 +52739,41 @@
      "nilai": "SCTV Tower, Senayan City, Jl. Asia Afrika Lot 19, Jakarta 10270",
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 8"
+    },
+    "bidang_usaha": {
+     "nilai": "Jasa multimedia",
+     "sumber": "LK2Q26",
+     "hlm": "9"
+    },
+    "modal_disetor": {
+     "nilai": "Rp635.647.032.800",
+     "sumber": "LK2Q26",
+     "hlm": "3"
+    },
+    "telepon": {
+     "nilai": "+62 21 2793 5599",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "corsec@scm.co.id",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.scm.co.id",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Raya Saham Registra",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Purwanto Susanti dan Surja",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -52794,19 +54214,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
     "karyawan_tetap",
     "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "SMDR": {
    "sumber": [
@@ -55047,6 +56460,13 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://suryainternusa.com/assets/source/files/financial-report/2026/report-ssi-tbk_30-sept-2026.pdf"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Corporate Secretary",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.suryainternusa.com/corporate-secretary"
     }
    ],
    "satuan_aset": "ribu Rp, per 31 Des 2025",
@@ -55066,6 +56486,31 @@
      "nilai": "Tempo Scan Tower, Lantai 20, Jl. H.R. Rasuna Said Kav. 3-4, Kuningan, Jakarta Selatan 12950",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1.a"
+    },
+    "bidang_usaha": {
+     "nilai": "Industri, perdagangan, pembangunan, pertanian, pertambangan, dan jasa",
+     "sumber": "LK3Q26",
+     "hlm": "7"
+    },
+    "modal_disetor": {
+     "nilai": "Rp588.156.180.000",
+     "sumber": "LK3Q26",
+     "hlm": "3"
+    },
+    "telepon": {
+     "nilai": "(+62 21) 526 2121",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "inquiry@suryainternusa.com",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.suryainternusa.com",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -55792,18 +57237,13 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
     "biro_administrasi_efek",
     "akuntan_publik",
     "karyawan_tetap",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "SUPR": {
    "sumber": [
@@ -57107,6 +58547,34 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://timah.com/userfiles/post/2611106AF28CB9DB361.pdf"
+    },
+    {
+     "id": "SITUS-KONTAK",
+     "judul": "Situs perusahaan, halaman Kontak",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://timah.com/contact-us.html"
+    },
+    {
+     "id": "LT2025",
+     "judul": "Laporan Tahunan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://timah.com/userfiles/post/26050569F95D61CC86B.pdf"
+    },
+    {
+     "id": "SITUS-PENUNJANG",
+     "judul": "Situs perusahaan, halaman Lembaga dan Profesi Penunjang",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://timah.com/blog/gcg/capital-market-supporting-institutions-and-professionals.html"
+    },
+    {
+     "id": "SITUS-SEKPER",
+     "judul": "Situs perusahaan, halaman Corporate Secretary",
+     "tahun": 2026,
+     "per": "2026-11-25",
+     "url": "https://timah.com/blog/gcg/corporate-secretary.html"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -57131,6 +58599,46 @@
      "nilai": "1995-10-19",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 11"
+    },
+    "bidang_usaha": {
+     "nilai": "Pertambangan timah, industri, perdagangan, pengangkutan, dan jasa",
+     "sumber": "LK3Q26",
+     "hlm": "8"
+    },
+    "modal_disetor": {
+     "nilai": "Rp372.387.672.700",
+     "sumber": "LK3Q26",
+     "hlm": "4"
+    },
+    "karyawan_tetap": {
+     "nilai": "3.807",
+     "sumber": "LK3Q26",
+     "hlm": "9"
+    },
+    "telepon": {
+     "nilai": "+62 717 425 8000",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "corsec@pttimah.co.id",
+     "sumber": "SITUS-KONTAK",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.timah.com",
+     "sumber": "LT2025",
+     "hlm": "3"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT EDI Indonesia",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Purwanto Susanti dan Surja",
+     "sumber": "SITUS-PENUNJANG",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -57268,6 +58776,15 @@
      "dasar": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 9"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Ruddy Nursalam",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": "SK Direksi, 9 Februari 2026",
+     "sumber": "SITUS-SEKPER",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -57441,18 +58958,9 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "TLKM": {
    "sumber": [
@@ -58419,6 +59927,27 @@
      "tahun": 2026,
      "per": "2026-09-30",
      "url": "https://media.ptsmn.co.id/content/CTC_CFCS_23893/PT%20Sarana%20Menara%20Nusantara%20Tbk_September%2030,%202026_released.pdf"
+    },
+    {
+     "id": "SITUS-INVESTOR",
+     "judul": "Situs perusahaan, halaman Investor Relations",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://www.ptsmn.co.id/investor-relations"
+    },
+    {
+     "id": "SITUS-GCG",
+     "judul": "Situs perusahaan, halaman Tata Kelola",
+     "tahun": 2026,
+     "per": "2026-12-28",
+     "url": "https://www.ptsmn.co.id/good-corporate-governance/gcg"
+    },
+    {
+     "id": "LK2025",
+     "judul": "Laporan keuangan 2025",
+     "tahun": 2025,
+     "per": "2025-12-31",
+     "url": "https://media.ptsmn.co.id/content/CTC_CFCS_17761/sarana%20menara%20nusantara_billingual_31%20december%202025_released.pdf"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -58443,6 +59972,46 @@
      "nilai": "2010-03-08",
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 10"
+    },
+    "bidang_usaha": {
+     "nilai": "Perusahaan induk, konsultasi manajemen dan bisnis, serta konstruksi sentral telekomunikasi",
+     "sumber": "LK3Q26",
+     "hlm": "10"
+    },
+    "modal_disetor": {
+     "nilai": "Rp590.981.037.310",
+     "sumber": "LK3Q26",
+     "hlm": "3"
+    },
+    "karyawan_tetap": {
+     "nilai": "2.306",
+     "sumber": "LK3Q26",
+     "hlm": "12"
+    },
+    "telepon": {
+     "nilai": "(62 291) 431 691",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "email": {
+     "nilai": "smn@ptsmn.co.id",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "www.ptsmn.co.id",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Raya Saham Registra",
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Purwanto Susanti dan Surja",
+     "sumber": "LK2025",
+     "hlm": "i"
     }
    },
    "orang": [
@@ -59090,17 +60659,9 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
-    "email",
-    "situs",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
-    "karyawan_tetap",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "TPIA": {
    "sumber": [
@@ -59110,6 +60671,20 @@
      "tahun": 2026,
      "per": "2026-03-31",
      "url": "https://comsite-s3.s3.ap-southeast-3.amazonaws.com/images/post/CAPConsolidatedFinancialReportQ12026_en_1777527209.pdf"
+    },
+    {
+     "id": "SITUS-INVESTOR",
+     "judul": "Situs perusahaan, halaman Investor",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://chandra-asri.com/en/investor"
+    },
+    {
+     "id": "SITUS-GCG",
+     "judul": "Situs perusahaan, halaman Tata Kelola",
+     "tahun": 2026,
+     "per": "2026-12-29",
+     "url": "https://chandra-asri.com/en/governance"
     }
    ],
    "satuan_aset": "ribu US$, per 31 Des 2025",
@@ -59129,6 +60704,36 @@
      "nilai": "Wisma Barito Pacific Tower A, Lantai 7, Jl. Let. Jend. S. Parman Kav. 62-63, Jakarta",
      "sumber": "LK1Q26",
      "hlm": "Cat. 1, hlm 6-7"
+    },
+    "bidang_usaha": {
+     "nilai": "Industri pengolahan, perdagangan besar, dan konsultasi manajemen",
+     "sumber": "LK1Q26",
+     "hlm": "6"
+    },
+    "modal_disetor": {
+     "nilai": "US$434.315 ribu",
+     "sumber": "LK1Q26",
+     "hlm": "2"
+    },
+    "telepon": {
+     "nilai": "(62 21) 530 7950",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "situs": {
+     "nilai": "chandra-asri.com",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "biro_administrasi_efek": {
+     "nilai": "PT Raya Saham Registra",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
+    },
+    "akuntan_publik": {
+     "nilai": "Liana Ramon Xenia & Rekan",
+     "sumber": "SITUS-INVESTOR",
+     "hlm": "Situs"
     }
    },
    "orang": [
@@ -59347,6 +60952,15 @@
      "dasar": null,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1, hlm 6-7"
+    },
+    {
+     "badan": "sekretaris",
+     "nama": "Erri Dewi Riani",
+     "jabatan": "Sekretaris Perusahaan",
+     "independen": null,
+     "dasar": null,
+     "sumber": "SITUS-GCG",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -59940,19 +61554,12 @@
     }
    ],
    "kosong": [
-    "bidang_usaha",
-    "telepon",
     "email",
-    "situs",
     "tanggal_pencatatan",
-    "modal_disetor",
-    "biro_administrasi_efek",
-    "akuntan_publik",
     "karyawan_tetap",
-    "sekretaris",
     "asosiasi"
    ],
-   "dicek": "2026-12-24"
+   "dicek": "2026-12-29"
   },
   "ULTJ": {
    "sumber": [
@@ -60217,13 +61824,6 @@
   "UNTR": {
    "sumber": [
     {
-     "id": "LK2025",
-     "judul": "Laporan keuangan diaudit 2025",
-     "tahun": 2025,
-     "per": "2025-12-31",
-     "url": "https://www.unitedtractors.com/wp-content/uploads/2025/04/FS-UNTR-1225.pdf"
-    },
-    {
      "id": "LK3Q26",
      "judul": "Laporan keuangan 3Q26",
      "tahun": 2026,
@@ -60250,6 +61850,13 @@
      "tahun": 2026,
      "per": "2026-09-22",
      "url": "https://www.unitedtractors.com/wp-content/uploads/2026/01/KI-Peningkatan-Kepemilikan-SMA.pdf"
+    },
+    {
+     "id": "SITUS-BERITA",
+     "judul": "Bisnis.com, susunan sesudah RUPSLB 9 November 2026",
+     "tahun": 2026,
+     "per": "2026-11-09",
+     "url": "https://market.bisnis.com/read/20261109/192/2019768/untr-angkat-komisaris-baru-dan-tarik-saham-treasuri-dalam-rupslb"
     }
    ],
    "satuan_aset": "juta Rp, per 31 Des 2025",
@@ -60310,7 +61917,7 @@
     {
      "badan": "direksi",
      "nama": "Iwan Hadiantoro",
-     "jabatan": "Direktur Utama",
+     "jabatan": "Presiden Direktur",
      "independen": null,
      "dasar": "Akta No. 112, 16 April 2026",
      "sumber": "LK3Q26",
@@ -60371,78 +61978,6 @@
      "hlm": "Cat. 1, Lamp. 5/1-5/4"
     },
     {
-     "badan": "komisaris",
-     "nama": "Franciscus Xaverius Laksana Kesuma",
-     "jabatan": "Komisaris Utama",
-     "independen": false,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Paulus Bambang Widjanarko",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Bruce Malcolm Cox",
-     "jabatan": "Komisaris",
-     "independen": true,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Ignasius Jonan",
-     "jabatan": "Komisaris, surat pengunduran diri diterima 8 Mei 2026",
-     "independen": true,
-     "dasar": "Akta No. 112, 16 April 2026; surat pengunduran diri diterima 8 Mei 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Djoko Pranoto Santoso",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Rudy",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Gita Tiffani Boer",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
-     "badan": "komisaris",
-     "nama": "Lincoln Lin Feng Pan",
-     "jabatan": "Komisaris",
-     "independen": false,
-     "dasar": "Akta No. 112, 16 April 2026",
-     "sumber": "LK3Q26",
-     "hlm": "Cat. 1, Lamp. 5/1-5/4"
-    },
-    {
      "badan": "komite_audit",
      "nama": "Ignasius Jonan",
      "jabatan": "Ketua, surat pengunduran diri diterima 8 Mei 2026",
@@ -60477,6 +62012,87 @@
      "dasar": null,
      "sumber": "KI2026",
      "hlm": "Tanda tangan"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Franciscus Xaverius Laksana Kesuma",
+     "jabatan": "Presiden Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Djoko Pranoto Santoso",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Rudy",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Gita Tiffani Boer",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Lincoln Lin Feng Pan",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Christopher Suprayogie Ganis",
+     "jabatan": "Komisaris",
+     "independen": false,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Paulus Bambang Widjanarko",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Bruce Malcolm Cox",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
+    },
+    {
+     "badan": "komisaris",
+     "nama": "Irwandy Arif",
+     "jabatan": "Komisaris",
+     "independen": true,
+     "dasar": null,
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     }
    ],
    "entitas": [
@@ -61427,6 +63043,13 @@
      "tahun": 2026,
      "per": "2026-12-24",
      "url": "https://www.unilever.co.id/investor/tata-kelola-perusahaan/lembaga-dan-profesi-penunjang-pasar-modal/biro-administrasi-efek/"
+    },
+    {
+     "id": "SITUS-BERITA",
+     "judul": "KabarBursa, pengunduran diri Direksi, Desember 2026",
+     "tahun": 2026,
+     "per": "2026-12-17",
+     "url": "https://www.kabarbursa.com/market-hari-ini/benjie-yap-tinggalkan-kursi-dirut-unilever-indonesia-unvr-siapa-penggantinya"
     }
    ],
    "satuan_aset": "juta Rp",
@@ -61492,11 +63115,11 @@
     {
      "badan": "direksi",
      "nama": "Benjie Yap",
-     "jabatan": "Direktur Utama",
+     "jabatan": "Direktur Utama, sudah mengajukan mundur dan menunggu RUPSLB 29 Januari 2027",
      "independen": null,
      "dasar": "RUPS Tahunan, 4 Juni 2026",
-     "sumber": "RUPS2026",
-     "hlm": "37"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",
@@ -61510,11 +63133,11 @@
     {
      "badan": "direksi",
      "nama": "Alejandro Meinardo Santos Concha",
-     "jabatan": "Direktur",
+     "jabatan": "Direktur, sudah mengajukan mundur dan menunggu RUPSLB 29 Januari 2027",
      "independen": null,
      "dasar": "RUPS Tahunan, 4 Juni 2026",
-     "sumber": "RUPS2026",
-     "hlm": "37"
+     "sumber": "SITUS-BERITA",
+     "hlm": "Situs"
     },
     {
      "badan": "direksi",

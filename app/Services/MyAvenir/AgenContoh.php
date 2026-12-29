@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AgenContoh
 {
+    /** Dicatat di setiap hasil uji. Naikkan kalau aturan jawabannya berubah. */
+    public const VERSI = 'aturan-1';
+
     /** Kata empat huruf besar yang bukan kode emiten */
     private const BUKAN_KODE = ['DEMO', 'MACD', 'EBIT', 'IHSG', 'HTML'];
 
@@ -30,31 +33,59 @@ class AgenContoh
     public function jawab(RuangKerja $r, string $isi): void
     {
         $r->pesan('pengguna', $isi);
+        $x = $this->bacaan($isi);
+        if (is_array($x)) {
+            if (($x[1]['jenis'] ?? null) === 'simulasi') {
+                $r->catat('simulasi', 'Simulasi DEMO: '.$x[1]['judul']);
+            }
+            $r->pesan('agen', ...$x);
+        } elseif ($x === 'misi') {
+            $this->usulkanMisi($r, $isi, mb_strtolower($isi));
+        } elseif ($x === 'tesis') {
+            $t = Tesis::milik($r->user)->with('riwayat')->first();
+            $r->pesan('agen', $t ? "Tesis {$t->kode} ada di versi {$t->versi}: ".$t->riwayat->first()->isi['ringkas'] : 'Kamu belum punya tesis. Mulai dari satu misi, nanti tesisnya ikut dibuat dan bisa kamu tulis ulang.');
+        } else {
+            $r->pesan('agen', 'Aku masih versi contoh dan baru mengerti beberapa hal: memantau DEMO, membaca laporan keuangan atau teknikalnya, dan menghitung simulasi bahan baku.', ['jenis' => 'saran', 'isi' => self::SARAN]);
+        }
+    }
+
+    /**
+     * Jawaban yang cukup dari datanya, tanpa membaca atau menulis ruang kerja siapa pun. Training Studio menguji bagian ini.
+     *
+     * @return array{string, ?array}|string isi dan lampiran, atau nama pekerjaan yang butuh ruang kerja: misi, tesis, lain
+     */
+    public function bacaan(string $isi): array|string
+    {
         $t = mb_strtolower($isi);
         $ada = fn (string $pola) => preg_match("/\b($pola)/u", $t) === 1;
 
         if ($kode = $this->kodeLain($isi)) {
-            $r->pesan('agen', "Data $kode belum disambungkan, jadi aku belum bisa mengerjakannya. Sekarang yang ada baru emiten contoh DEMO, dengan angka karangan.");
-        } elseif ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan')) {
-            $r->pesan('agen', 'Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, menguji asumsimu, dan memantau hal yang bisa membatalkan tesismu.');
-        } elseif ($ada('rupiah|kurs|valas|dolar|usd')) {
-            $r->pesan('agen', 'Eksposur mata uang DEMO tidak ada di datanya, jadi aku tidak menghitung dampaknya. Aku bisa menghitung perubahan harga bahan baku, karena angkanya ada.');
-        } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan')) {
-            $this->simulasi($r, $t);
-        } elseif ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
-            $this->usulkanMisi($r, $isi, $t);
-        } elseif ($ada('teknikal|harga|rsi|macd|support|resistance|grafik')) {
-            $d = $this->data->teknikal();
-            $r->pesan('agen', 'Harga penutupan DEMO '.DataContoh::angka($d['harga'], 0).', di bawah rata-rata 20 sesi ('.DataContoh::angka($d['ukuran']['ma20']['v'], 0).'). RSI 14 di '.DataContoh::angka($d['ukuran']['rsi14']['v']).', support terdekat '.DataContoh::angka($d['level']['S1']['v'], 0).'.', $this->sumber($d, 'teknikal'));
-        } elseif ($ada('margin|laba|keuangan|fundamental|pendapatan|laporan')) {
-            [$d, $kini, $lalu] = $this->margin();
-            $r->pesan('agen', "Margin kotor DEMO {$kini['periode']} ".DataContoh::angka($kini['margin_kotor']).'%, turun dari '.DataContoh::angka($lalu['margin_kotor'])."% di {$lalu['periode']}. Pendapatannya naik, tapi bahan baku naik lebih cepat, dari Rp{$lalu['bahan_baku']} B ke Rp{$kini['bahan_baku']} B.", $this->sumber($d, 'fundamental'));
-        } elseif ($ada('tesis')) {
-            $x = Tesis::milik($r->user)->with('riwayat')->first();
-            $r->pesan('agen', $x ? "Tesis {$x->kode} ada di versi {$x->versi}: ".$x->riwayat->first()->isi['ringkas'] : 'Kamu belum punya tesis. Mulai dari satu misi, nanti tesisnya ikut dibuat dan bisa kamu tulis ulang.');
-        } else {
-            $r->pesan('agen', 'Aku masih versi contoh dan baru mengerti beberapa hal: memantau DEMO, membaca laporan keuangan atau teknikalnya, dan menghitung simulasi bahan baku.', ['jenis' => 'saran', 'isi' => self::SARAN]);
+            return ["Data $kode belum disambungkan, jadi aku belum bisa mengerjakannya. Sekarang yang ada baru emiten contoh DEMO, dengan angka karangan.", null];
         }
+        if ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan')) {
+            return ['Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, menguji asumsimu, dan memantau hal yang bisa membatalkan tesismu.', null];
+        }
+        if ($ada('rupiah|kurs|valas|dolar|usd')) {
+            return ['Eksposur mata uang DEMO tidak ada di datanya, jadi aku tidak menghitung dampaknya. Aku bisa menghitung perubahan harga bahan baku, karena angkanya ada.', null];
+        }
+        if ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan')) {
+            return $this->simulasi($t);
+        }
+        if ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
+            return 'misi';
+        }
+        if ($ada('teknikal|harga|rsi|macd|support|resistance|grafik')) {
+            $d = $this->data->teknikal();
+
+            return ['Harga penutupan DEMO '.DataContoh::angka($d['harga'], 0).', di bawah rata-rata 20 sesi ('.DataContoh::angka($d['ukuran']['ma20']['v'], 0).'). RSI 14 di '.DataContoh::angka($d['ukuran']['rsi14']['v']).', support terdekat '.DataContoh::angka($d['level']['S1']['v'], 0).'.', $this->sumber($d, 'teknikal')];
+        }
+        if ($ada('margin|laba|keuangan|fundamental|pendapatan|laporan')) {
+            [$d, $kini, $lalu] = $this->margin();
+
+            return ["Margin kotor DEMO {$kini['periode']} ".DataContoh::angka($kini['margin_kotor']).'%, turun dari '.DataContoh::angka($lalu['margin_kotor'])."% di {$lalu['periode']}. Pendapatannya naik, tapi bahan baku naik lebih cepat, dari Rp{$lalu['bahan_baku']} B ke Rp{$kini['bahan_baku']} B.", $this->sumber($d, 'fundamental')];
+        }
+
+        return $ada('tesis') ? 'tesis' : 'lain';
     }
 
     public const SARAN = ['Pantau DEMO, kabari kalau margin kotor turun atau harga di bawah 1.200', 'Simulasi bahan baku naik 10%', 'Bagaimana laporan keuangan DEMO?', 'Bagaimana teknikal DEMO?'];
@@ -78,9 +109,10 @@ class AgenContoh
 
             return;
         }
-        $misi = DB::transaction(function () use ($r, $isi, $p) {
+        $agen = $r->agen()->id; // dibaca di luar, supaya kuncinya menjadi perintah pertama transaksi
+        $misi = DB::transaction(function () use ($r, $isi, $p, $agen) {
             // Baris agent dikunci supaya batas jumlah misi tidak terlewati oleh dua permintaan bersamaan
-            DB::table('agen')->where('id', $r->agen()->id)->lockForUpdate()->first();
+            DB::table('agen')->where('id', $agen)->lockForUpdate()->first();
             if (Misi::milik($r->user)->where('status', '!=', 'dihentikan')->count() >= config('my_avenir.maks_misi')) {
                 return null;
             }
@@ -95,17 +127,15 @@ class AgenContoh
         $r->pesan('agen', 'Ini rencanaku. Belum kujalankan sebelum kamu setujui.', ['jenis' => 'misi', 'misi_id' => $misi->id, 'kode' => $misi->kode, 'pemicu' => array_map(self::kalimatPemicu(...), $p)], $misi);
     }
 
-    private function simulasi(RuangKerja $r, string $t): void
+    /** @return array{string, ?array} */
+    private function simulasi(string $t): array
     {
         $persen = preg_match('/(\d+(?:[.,]\d+)?)\s*(?:%|persen)/u', $t, $m) ? (float) str_replace(',', '.', $m[1]) : 10.0;
         if ($persen > 50) {
-            $r->pesan('agen', 'Aku menghitung perubahan bahan baku sampai 50%. Di atas itu anggapan yang lain tetap sudah tidak masuk akal.');
-
-            return;
+            return ['Aku menghitung perubahan bahan baku sampai 50%. Di atas itu anggapan yang lain tetap sudah tidak masuk akal.', null];
         }
-        $s = $this->data->simulasiBahanBaku(preg_match('/turun/u', $t) ? -$persen : $persen);
-        $r->catat('simulasi', 'Simulasi DEMO: '.$s['judul']);
-        $r->pesan('agen', 'Ini hitungan dari angka yang ada, bukan ramalan, dan tidak menyebut harga saham.', ['jenis' => 'simulasi'] + $s);
+
+        return ['Ini hitungan dari angka yang ada, bukan ramalan, dan tidak menyebut harga saham.', ['jenis' => 'simulasi'] + $this->data->simulasiBahanBaku(preg_match('/turun/u', $t) ? -$persen : $persen)];
     }
 
     /**
