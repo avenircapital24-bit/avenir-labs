@@ -15,6 +15,7 @@ import TabFlow from './Partials/TabFlow.vue';
 import TabRisetArtikel from './Partials/TabRisetArtikel.vue';
 import TabProfile from './Partials/TabProfile.vue';
 import { satuan, satuanMiliar } from '@/terminal/satuan.mjs';
+import { susunArus } from '@/terminal/arus-laba-rugi.mjs';
 
 const props = defineProps({
   symbol: { type: String, default: '' },
@@ -24,6 +25,7 @@ const props = defineProps({
 if (typeof window !== 'undefined') {
   // mesin Terminal dimuat sebagai skrip biasa, jadi tidak bisa mengimpor sendiri
   window['avenirSatuan'] = { satuan, satuanMiliar };
+  window['avenirArus'] = { susunArus };
   if (props.symbol) {
     window['__INITIAL_SYMBOL__'] = props.symbol.toUpperCase().trim();
   } else {
