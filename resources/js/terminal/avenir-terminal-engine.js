@@ -209,7 +209,7 @@ const pluginTerminalRapi = {
       if ((d.type || jenis) === 'bar') { if (d.borderRadius == null) d.borderRadius = 2; if (d.maxBarThickness == null && d.barPercentage == null) d.maxBarThickness = 30; }
       else if ((d.type || jenis) === 'line') {
         if (d.pointRadius === 0 && d.pointHoverRadius == null) d.pointHoverRadius = 3.5;
-        if (!d.fill && d.backgroundColor == null && typeof d.borderColor === 'string') d.backgroundColor = d.borderColor;
+        if (!d.fill && d.backgroundColor == null && /^(string|function)$/.test(typeof d.borderColor)) d.backgroundColor = d.borderColor;
       }
     });
   },
@@ -281,6 +281,16 @@ function getTerminalChartTheme() {
 const temaTerang = () => document.documentElement.dataset.theme === 'light';
 function tintaGrafik(gelap, terang = gelap) {
   return temaTerang() ? `rgba(16,25,20,${terang})` : `rgba(255,255,255,${gelap})`;
+}
+/* Warna seri untuk kanvas: di tema terang digelapkan, rona sama seperti angka di avenir-terminal-rapi.css.
+   Panggil saat menggambar (atau sebagai fungsi di dataset) supaya ikut berganti saat tema ditukar. */
+const WARNA_TERANG = {
+  '#22c98d': '#0b7f56', '#ff5c72': '#cf2f47', '#e0a940': '#8f600a', '#4d9fff': '#1b66c9',
+  '#4dd0e1': '#0b7a8a', '#b794f6': '#7b4fc9', '#e09a63': '#b4500f', '#fb923c': '#b4500f', '#facc15': '#8a6a00',
+  'rgba(77,208,225,.8)': 'rgba(11,122,138,.8)', 'rgba(255,92,114,.85)': 'rgba(207,47,71,.85)',
+};
+function warnaGrafik(warna) {
+  return (temaTerang() && typeof warna === 'string' && WARNA_TERANG[warna.toLowerCase()]) || warna;
 }
 
 function updateTerminalChartTheme() {
@@ -2112,7 +2122,7 @@ function drawRisk(tk){
 
   // drawdown underwater
   hasChart && makeChart('ddChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:D.dd,borderColor:C.red,borderWidth:isMobile?1.1:1.3,pointRadius:0,fill:true,backgroundColor:'rgba(255,92,114,.10)',tension:.1}]},
+      data:{labels:D.dates,datasets:[{data:D.dd,borderColor:() => warnaGrafik(C.red),borderWidth:isMobile?1.1:1.3,pointRadius:0,fill:true,backgroundColor:'rgba(255,92,114,.10)',tension:.1}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
@@ -2283,7 +2293,7 @@ function drawRisk(tk){
 
   // rolling vol 20d
   hasChart && makeChart('volRollChart',{type:'line',
-    data:{labels:D.dates,datasets:[{data:D.rvol,borderColor:C.amb,borderWidth:isMobile?1.3:1.5,pointRadius:0,fill:true,backgroundColor:'rgba(224,169,64,.08)',tension:.15}]},
+    data:{labels:D.dates,datasets:[{data:D.rvol,borderColor:() => warnaGrafik(C.amb),borderWidth:isMobile?1.3:1.5,pointRadius:0,fill:true,backgroundColor:'rgba(224,169,64,.08)',tension:.15}]},
     options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
       scales:{
         x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
@@ -2308,8 +2318,8 @@ function drawRisk(tk){
     RSK.charts=RSK.charts.filter(c=>{if(c.canvas.id==='sharpeRollChart'){try{c.destroy();}catch(e){}return false;}return true;});
     const d=rollSharpe(rf);
     makeChart('sharpeRollChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:d,borderColor:C.cyn,borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15,
-        segment:{borderColor:ctx=>(d[ctx.p1DataIndex]>=0?C.grn:C.red)}}]},
+      data:{labels:D.dates,datasets:[{data:d,borderColor:() => warnaGrafik(C.cyn),borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15,
+        segment:{borderColor:ctx=>warnaGrafik(d[ctx.p1DataIndex]>=0?C.grn:C.red)}}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
@@ -2589,7 +2599,7 @@ function drawTrx(tk){
         }}});
 
     makeTrxChart('trxVolRatioChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:T.volratio,borderColor:C.amb,borderWidth:isMobile?1.2:1.4,pointRadius:0,tension:.15,
+      data:{labels:D.dates,datasets:[{data:T.volratio,borderColor:() => warnaGrafik(C.amb),borderWidth:isMobile?1.2:1.4,pointRadius:0,tension:.15,
         fill:true,backgroundColor:'rgba(224,169,64,.08)'}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
@@ -2598,7 +2608,7 @@ function drawTrx(tk){
         }}});
 
     makeTrxChart('trxObvChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:T.obv,borderColor:C.blu,borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15}]},
+      data:{labels:D.dates,datasets:[{data:T.obv,borderColor:() => warnaGrafik(C.blu),borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksX,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
@@ -2606,7 +2616,7 @@ function drawTrx(tk){
         }}});
 
     makeTrxChart('trxAdlChart',{type:'line',
-      data:{labels:D.dates,datasets:[{data:T.adl,borderColor:C.grn,borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15,
+      data:{labels:D.dates,datasets:[{data:T.adl,borderColor:() => warnaGrafik(C.grn),borderWidth:isMobile?1.3:1.5,pointRadius:0,tension:.15,
         fill:true,backgroundColor:'rgba(34,201,141,.07)'}]},
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
@@ -6328,7 +6338,7 @@ QL.charts.push(new Chart($('qlBulanChart'), {
 /* ================= KARTU PROYEKSI MONTE CARLO ================= */
 const QMC = { R: null, code: null, model: 'garch', target: null, chart: null };
 /* warna garis persentil: hijau = skenario baik, merah = skenario buruk, biru = median; benang tipis mengikuti tema */
-const QMC_W = { p95: '#22c98d', p75: () => temaTerang() ? '#3fae86' : '#8fdcbc', p50: '#4d9fff', p25: () => temaTerang() ? '#e0697c' : '#ffa3b0', p5: '#ff5c72' };
+const QMC_W = { p95: () => warnaGrafik('#22c98d'), p75: () => temaTerang() ? '#3fae86' : '#8fdcbc', p50: () => warnaGrafik('#4d9fff'), p25: () => temaTerang() ? '#e0697c' : '#ffa3b0', p5: () => warnaGrafik('#ff5c72') };
 const _qmcBLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const _qmcTgl = t => (+t.slice(8, 10)) + ' ' + _qmcBLN[+t.slice(5, 7) - 1];
 const _qmcRp = v => (QMC.R && QMC.R.mataUang === 'USD') ? '$' + (+v).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(v).toLocaleString('id-ID');
@@ -6466,7 +6476,7 @@ function qmcGambar() {
       const tanda = [['P95', sum.p95], ['P50', sum.p50], ['P5', sum.p5]].map(([n, v]) => ({ n, v, py: y.getPixelForValue(v) }));
       for (let i = 1; i < tanda.length; i++) if (tanda[i].py - tanda[i - 1].py < 12) tanda[i].py = tanda[i - 1].py + 12;
       tanda.forEach(t => {
-        const w = QMC_W[t.n.toLowerCase()];
+        const w = QMC_W[t.n.toLowerCase()]();
         ctx.strokeStyle = w; ctx.lineWidth = t.n === 'P50' ? 1.2 : .9;
         ctx.beginPath(); ctx.moveTo(kiri, y.getPixelForValue(t.v)); ctx.lineTo(kiri + batang + (kecil ? 0 : 4), y.getPixelForValue(t.v)); ctx.stroke();
         if (!kecil) { ctx.fillStyle = w; ctx.textBaseline = 'middle'; ctx.fillText(t.n + ' ' + _qmcSumbu(t.v), kiri + batang + 8, t.py); }
@@ -6474,9 +6484,9 @@ function qmcGambar() {
       /* harga target */
       if (QMC.target != null && QMC.target >= y.min && QMC.target <= y.max) {
         const ty = y.getPixelForValue(QMC.target);
-        ctx.strokeStyle = C.amb; ctx.setLineDash([6, 4]); ctx.lineWidth = .9;
+        ctx.strokeStyle = warnaGrafik(C.amb); ctx.setLineDash([6, 4]); ctx.lineWidth = .9;
         ctx.beginPath(); ctx.moveTo(a.left, ty); ctx.lineTo(a.right, ty); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = C.amb; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = `600 ${fpx}px 'system-ui', system-ui`;
+        ctx.fillStyle = warnaGrafik(C.amb); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = `600 ${fpx}px 'system-ui', system-ui`;
         ctx.fillText('target ' + _qmcRp(QMC.target), a.left + 6, ty - 3);
       }
       ctx.restore();
@@ -6606,7 +6616,7 @@ function drawQuant(code, R) {
       '<p>Persistensi \u03b1+\u03b2 = ' + nf(G.persist, 3) + (paruh ? '; separuh selisih ke tingkat jangka panjang tertutup dalam sekitar <b>' + Math.round(paruh) + ' hari bursa</b>.' : '.') + '</p>' +
       '<p class="kecil">Tooltip menampilkan juga rata-rata volatilitas dari H+1 sampai hari yang disorot.</p>';
     if (has && $('qlVolChart')) {
-      const warnaFC = C.amb, warnaCH = 'rgba(207,214,226,.75)';
+      const warnaFC = () => warnaGrafik(C.amb), warnaCH = () => temaTerang() ? 'rgba(82,99,90,.85)' : 'rgba(207,214,226,.75)';
       const hist = { data: CH.vol.map((y, k) => ({ x: k - nH, y })), borderColor: warnaCH, borderWidth: 1.1, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false };
       const fc = { data: [{ x: 0, y: CH.vol[nH] }].concat(FC.map((y, i) => ({ x: i + 1, y }))), borderColor: warnaFC, borderWidth: 1.4, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false };
       const semua = CH.vol.concat(FC, [LR]); const lo = Math.min(...semua), hi = Math.max(...semua), pad = Math.max(1, (hi - lo) * .12);
@@ -6625,7 +6635,7 @@ function drawQuant(code, R) {
           ctx.fillText('jangka panjang ' + fAng(LR) + '%', a.right - 2, yLR + (dibawah ? 4 : -4));
           // titik & nilai kini
           const yk = y.getPixelForValue(CH.vol[nH]);
-          ctx.fillStyle = warnaFC; ctx.beginPath(); ctx.arc(x0, yk, 3, 0, 2 * Math.PI); ctx.fill();
+          ctx.fillStyle = warnaFC(); ctx.beginPath(); ctx.arc(x0, yk, 3, 0, 2 * Math.PI); ctx.fill();
           ctx.textAlign = 'left'; ctx.textBaseline = CH.vol[nH] > LR ? 'bottom' : 'top'; ctx.font = "600 10px 'system-ui', system-ui";
           ctx.fillText(fAng(CH.vol[nH]) + '%', x0 + 6, yk + (CH.vol[nH] > LR ? -4 : 4));
           ctx.restore();
@@ -6671,7 +6681,7 @@ function drawQuant(code, R) {
           ctx.save(); ctx.font = "9.5px 'system-ui', system-ui"; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           const lab = [['maks', akhirK.max], ['P75', akhirK.p75], ['median', akhirK.median], ['P25', akhirK.p25], ['min', akhirK.min]].map(([t, v]) => ({ t, py: y.getPixelForValue(v) }));
           for (let i = 1; i < lab.length; i++) if (lab[i].py - lab[i - 1].py < 11) lab[i].py = lab[i - 1].py + 11;
-          lab.forEach(l => { ctx.fillStyle = l.t === 'median' ? C.amb : C.mut; ctx.fillText(l.t, xk + 10, l.py); });
+          lab.forEach(l => { ctx.fillStyle = l.t === 'median' ? warnaGrafik(C.amb) : C.mut; ctx.fillText(l.t, xk + 10, l.py); });
           // titik kini berwarna sesuai persentil
           K.forEach((c, i) => { const px = x.getPixelForValue(i), py = y.getPixelForValue(c.current);
             ctx.fillStyle = warnaKini(c.rank); ctx.strokeStyle = getTerminalChartTheme().bg; ctx.lineWidth = 1.5;
@@ -6684,8 +6694,8 @@ function drawQuant(code, R) {
         data: { datasets: [
           ds('max'), ds('min', { fill: '-1', backgroundColor: () => tintaGrafik(.045, .06) }),
           ds('p75'), ds('p25', { fill: '-1', backgroundColor: 'rgba(224,169,64,.16)' }),
-          ds('median', { borderColor: C.amb, borderWidth: 1 }),
-          ds('current', { borderColor: C.blu, borderWidth: 1.3 }),
+          ds('median', { borderColor: () => warnaGrafik(C.amb), borderWidth: 1 }),
+          ds('current', { borderColor: () => warnaGrafik(C.blu), borderWidth: 1.3 }),
         ] },
         options: {
           responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
@@ -7237,12 +7247,12 @@ function drawAlgo() {
             data: {
               labels,
               datasets: [
-                { label: best.fam + ' (' + best.label + ')', data: full.equity, borderColor: C.blu, borderWidth: bwStrategy, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .1 },
+                { label: best.fam + ' (' + best.label + ')', data: full.equity, borderColor: () => warnaGrafik(C.blu), borderWidth: bwStrategy, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .1 },
                 { label: 'Buy & Hold', data: bhFull.equity, borderColor: C.mut, borderWidth: bwBench, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .1 },
-                { label: 'Mulai out-of-sample', data: labels.map((_, i) => i === splitIdx ? Math.max(full.equity[splitIdx] || 0, bhFull.equity[splitIdx] || 0) : null), borderColor: C.amb, backgroundColor: C.amb, borderWidth: 0, pointRadius: splitRadius, pointHoverRadius: splitRadius + 1, pointStyle: 'rectRot', showLine: false }
+                { label: 'Mulai out-of-sample', data: labels.map((_, i) => i === splitIdx ? Math.max(full.equity[splitIdx] || 0, bhFull.equity[splitIdx] || 0) : null), borderColor: () => warnaGrafik(C.amb), backgroundColor: C.amb, borderWidth: 0, pointRadius: splitRadius, pointHoverRadius: splitRadius + 1, pointStyle: 'rectRot', showLine: false }
               ]
             },
-            options: { /* ... konfigurasi lengkap seperti sebelumnya ... */ }
+            options: { color: C.mut, scales: { x: { ...grid }, y: { ...grid } } }
           });
           ALG.charts.push(chartObj);
         } catch (err) {
@@ -9069,6 +9079,14 @@ function peEmiten(code, metricKey, dates, pxs, F) {
   return calcEmitenValuation(code, metricKey, dates, pxs, F);
 }
 
+/* Laba, penjualan, atau ekuitas periode mana yang dipakai valuasi hari terakhir, dan kuartal yang sudah lewat tapi angkanya belum ada */
+function ketPeriodeValuasi(M, periode, hari) {
+  const [y, b] = String(periode ?? '').split('-').map(Number); if (!y || !b) return '';
+  const [Y, B] = String(hari).split('-').map(Number), n = y * 4 + Math.ceil(b / 3), kini = Y * 4 + Math.floor((B - 1) / 3), q = k => `${(k - 1) % 4 + 1}Q${String(Math.floor((k - 1) / 4)).slice(-2)}`;
+  const [nama, angka] = { pe: ['P/E', 'laba 12 bulan s.d.'], ps: ['P/S', 'penjualan 12 bulan s.d.'], pb: ['P/BV', 'ekuitas'] }[M];
+  return `${nama} terakhir memakai ${angka} <b>${q(n)}</b>.` + (kini > n ? ` Angka ${q(kini)} belum lengkap di data.` : '');
+}
+
 // [ANTI AI-SLOP & ZERO NORMALIZATION] Fungsi ini HANYA menghitung valuasi emiten (P/E, P/BV, P/S) secara independen apa adanya.
 function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   const arr = [];
@@ -9263,7 +9281,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     return [...t].filter(x => x[1] !== 0).sort((a, b) => a[0] < b[0] ? -1 : 1);
   };
   // Sepanjang 2022 dipakai angka laporan tahunan 2022, seperti sebelumnya
-  const setahunDi = (titik, tgl) => (titik.findLast(x => tgl >= x[0]) || titik.find(x => x[0] === '2022-12-31'))?.[1] ?? null;
+  const titikDi = (titik, tgl) => titik.findLast(x => tgl >= x[0]) || titik.find(x => x[0] === '2022-12-31'), setahunDi = (titik, tgl) => titikDi(titik, tgl)?.[1] ?? null;
   const titikLaba = titikSetahun(niArr, F.po_ttm, F.annual?.po?.some(v => v != null) ? F.annual.po : F.annual?.ni);
   const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
   const titikJual = titikSetahun(qRevArr, F.rev_ttm, F.annual?.rev);
@@ -9389,6 +9407,10 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
       }
     }
   }
+
+  // Periode laporan yang dipakai di hari terakhir, dibaca kartu Valuasi
+  const hariAkhir = String(dates.at(-1)), akhirNeraca = periods.findLast((d, k) => eqSeries[k] > 0 && hariAkhir >= String(d));
+  arr.periode = (/^pe/.test(metricKey) ? titikDi(titikLaba, hariAkhir) : metricKey === 'ps' ? titikDi(titikJual, hariAkhir) : [akhirNeraca])?.[0] ?? null;
 
   // Anchor titik terakhir ke data live terakurat jika ada (positif maupun negatif untuk P/E)
   const locIss = (typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.iss) ? window.__TERMINAL_DB.iss.find(x => x.c === code) : null;
@@ -9829,7 +9851,7 @@ function drawValuation(code) {
       smoothSecHist ? { 
         label: (isMobile ? secLabel : 'Sektor ' + secLabel) + ' (kanan: ' + (secLatestVal != null ? nf(secLatestVal) + '×' : '—') + ')', 
         data: smoothSecHist, 
-        borderColor: '#fb923c', // Orange / Amber (Sektor)
+        borderColor: () => warnaGrafik('#fb923c'), // Orange / Amber (Sektor)
         borderWidth: 1.4, 
         // borderDash: [5, 4],
         pointRadius: 0, 
@@ -9843,7 +9865,7 @@ function drawValuation(code) {
       smoothMktHist ? { 
         label: 'IHSG (kanan: ' + (mktLatestVal != null ? nf(mktLatestVal) + '×' : '—') + ')', 
         data: smoothMktHist, 
-        borderColor: '#facc15', // Amber / Gold (IHSG Makro)
+        borderColor: () => warnaGrafik('#facc15'), // Amber / Gold (IHSG Makro)
         borderWidth: 1.3, 
         // borderDash: [2, 3], // Fine dotted line for macro market
         pointRadius: 0, 
@@ -10079,6 +10101,7 @@ function drawValuation(code) {
     }));
   }
 
+  if ($('vlPeriode')) $('vlPeriode').innerHTML = curVal == null ? '' : ketPeriodeValuasi(M, emitenHist.periode, dates.at(-1));
   if ($('vlNote')) {
     const curDisplayTxt = (M === 'pe' && isLoss)
       ? (curVal != null ? nf(curVal) + '×' : 'Rugi')
@@ -10203,13 +10226,13 @@ function drawValuation(code) {
             ctx.save();
             ctx.beginPath();
             ctx.setLineDash([5, 4]);
-            ctx.strokeStyle = '#E09A63';
+            ctx.strokeStyle = warnaGrafik('#E09A63');
             ctx.lineWidth = 1.3;
             ctx.moveTo(xPixel, chart.chartArea.top);
             ctx.lineTo(xPixel, chart.chartArea.bottom);
             ctx.stroke();
 
-            ctx.fillStyle = '#E09A63';
+            ctx.fillStyle = warnaGrafik('#E09A63');
             ctx.font = `${fontBase}px "system-ui", system-ui`; 
             ctx.textAlign = 'left';
             ctx.fillText(`median ${nf(md)}`, xPixel + 5, chart.chartArea.top - 6);
@@ -10478,7 +10501,7 @@ function drawValuation(code) {
               {
                 label: 'EPS TTM (IDR)',
                 data: epsData,
-                borderColor: C.blu,
+                borderColor: () => warnaGrafik(C.blu),
                 borderWidth: borderEPS,
                 pointRadius: 0,
                 pointHoverRadius: isMobile ? 3 : 4,
@@ -10488,7 +10511,7 @@ function drawValuation(code) {
               {
                 label: 'Harga (IDR)',
                 data: pxData,
-                borderColor: C.amb,
+                borderColor: () => warnaGrafik(C.amb),
                 borderWidth: borderPx,
                 pointRadius: 0,
                 pointHoverRadius: isMobile ? 3 : 4,
@@ -10559,7 +10582,7 @@ function drawValuation(code) {
                   font: { size: fontTitle, family: '"system-ui",system-ui' }
                 },
                 ticks: {
-                  color: C.blu,
+                  color: () => warnaGrafik(C.blu),
                   maxTicksLimit: isMobile ? 5 : 7,
                   font: { size: fontBase, family: '"system-ui",system-ui' },
                   callback: v => _nf(v, Math.abs(v) < 10 ? 2 : 0)
@@ -10577,7 +10600,7 @@ function drawValuation(code) {
                   font: { size: fontTitle, family: '"system-ui",system-ui' }
                 },
                 ticks: {
-                  color: C.amb,
+                  color: () => warnaGrafik(C.amb),
                   maxTicksLimit: isMobile ? 5 : 7,
                   font: { size: fontBase, family: '"system-ui",system-ui' },
                   callback: v => _nf(v, 0)
@@ -10898,7 +10921,7 @@ function AvMini(canvas, opt) {
       B.forEach((s, k) => {
         for (let i = a; i <= b; i++) {
           const v = s.data[i]; if (v == null || !isFinite(v)) continue;
-          ctx.fillStyle = (v < 0 && s.colorNegative) ? s.colorNegative : s.color;
+          ctx.fillStyle = warnaGrafik((v < 0 && s.colorNegative) ? s.colorNegative : s.color);
           ctx.globalAlpha = pilih >= 0 && i !== pilih ? .5 : 1;
           batang(xAt(i) - (nb * bw + (nb - 1) * celah) / 2 + k * (bw + celah), yAt(0), yAt(v), bw);
         }
@@ -10907,7 +10930,7 @@ function AvMini(canvas, opt) {
     }
     S.series.filter(s => s.type === 'line').forEach(s => {
       const f = (s.axis === 'y1') ? y1At : yAt;
-      ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); let st = false;
+      ctx.strokeStyle = warnaGrafik(s.color); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); let st = false;
       for (let i = a; i <= b; i++) {
         const v = s.data[i]; if (v == null || !isFinite(v)) { st = false; continue; }
         const x = xAt(i), y = f(v);
@@ -10916,7 +10939,7 @@ function AvMini(canvas, opt) {
       ctx.stroke(); ctx.lineWidth = 1;
       for (let i = a; i <= b; i++) {
         const v = s.data[i]; if (v == null || !isFinite(v)) continue;
-        ctx.beginPath(); ctx.arc(xAt(i), f(v), i === pilih ? 4.5 : 2.5, 0, 7); ctx.fillStyle = s.color; ctx.fill();
+        ctx.beginPath(); ctx.arc(xAt(i), f(v), i === pilih ? 4.5 : 2.5, 0, 7); ctx.fillStyle = warnaGrafik(s.color); ctx.fill();
         if (i === pilih) { ctx.lineWidth = 2; ctx.strokeStyle = getTerminalChartTheme().bg; ctx.stroke(); ctx.lineWidth = 1; }
       }
     });
@@ -10927,7 +10950,7 @@ function AvMini(canvas, opt) {
       const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0, sr = S.series.find(s => s.axis === 'y1');
       tk.forEach(v => {
         const y = y1At(v); if (y < PAD.t || y > PAD.t + plotH()) return;
-        ctx.fillStyle = sr ? sr.color : CLR.text; ctx.textAlign = 'right';
+        ctx.fillStyle = sr ? warnaGrafik(sr.color) : CLR.text; ctx.textAlign = 'right';
         ctx.fillText((S.fmt2 || S.fmt)(v, dec), kiri - 8, y);
       });
     }

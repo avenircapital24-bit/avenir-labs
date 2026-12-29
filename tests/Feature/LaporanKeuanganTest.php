@@ -8,6 +8,7 @@ use App\Services\LaporanKeuangan\PengisiLaporan;
 use App\Services\LaporanKeuangan\SusunanBaris;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -65,6 +66,10 @@ class LaporanKeuanganTest extends TestCase
         $zip->addFromString('xl/workbook.xml', "<workbook {$ns}><sheets>{$daftar}</sheets></workbook>");
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $kait . '</Relationships>');
         $zip->addFromString('xl/styles.xml', "<styleSheet {$ns}><cellXfs>" . implode('', array_map(fn ($i) => "<xf><alignment indent=\"{$i}\"/></xf>", range(0, 6))) . '</cellXfs></styleSheet>');
+        // Zip menyimpan jam pembuatan. Dikunci supaya isi yang sama selalu menghasilkan berkas (dan SHA-256) yang sama.
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $zip->setMtimeIndex($i, 1767225600);
+        }
         $zip->close();
 
         return $jalur;
@@ -188,6 +193,24 @@ class LaporanKeuanganTest extends TestCase
         foreach (['Pendapatan dari premi asuransi' => true, 'Beban bunga' => true, 'Pendapatan lainnya' => false, 'Pembayaran dividen dari aktivitas pendanaan' => true, 'Pendapatan (beban) pajak' => false,
             'Pendapatan komprehensif lainnya, setelah pajak' => false, 'Pendapatan transaksi perdagangan' => false, 'Kas dan setara kas arus kas, akhir periode' => false] as $nama => $ya) {
             $this->assertSame($ya, SusunanBaris::hanyaBertambah($nama), $nama);
+        }
+    }
+
+    public function test_pos_lainnya_yang_menyusut_tetap_tampil_dengan_tanda_termasuk_di_arus_kas(): void
+    {
+        foreach (['I' => [1, 40], 'II' => [3, 15]] as $q => [$x, $lain]) {
+            $isi = $this->isiFile($x);
+            array_splice($isi['1510000'], 2, 0, [[3, 'Pendapatan dari transaksi operasional lainnya', $lain]]);
+            $this->masukkan(2026, $q, $isi);
+        }
+        [, $kas] = $this->baris('kuartalan', 'cashflow');
+        $r = $kas['pendapatan_dari_transaksi_operasional_lainnya'];
+        $this->assertSame(-25e6, $r['nilai'][0], 'angkanya memang turun di filenya, jadi tidak dikosongkan');
+        $this->assertSame('susut', $r['waspada'][0][0]['sebab']);
+        $this->assertArrayNotHasKey('tahan', $r);
+        $this->assertArrayNotHasKey('waspada', $kas['penerimaan_dari_pelanggan']);
+        foreach (['Pembayaran beban operasional lainnya' => true, 'Penerimaan (pengeluaran) kas lainnya dari aktivitas operasi' => false, 'Pendapatan komprehensif lainnya' => false, 'Beban bunga' => false] as $nama => $ya) {
+            $this->assertSame($ya, SusunanBaris::lainnyaBruto($nama), $nama);
         }
     }
 
@@ -318,6 +341,38 @@ class LaporanKeuanganTest extends TestCase
         $this->assertSame('FinancialStatement-2025-Tahunan-UJIX.xlsx', $l['periode'][2]['file']);
         $this->assertSame(4, DB::table('fs_filings')->count());
         $this->assertSame(['selesai'], DB::table('fs_fill_items')->distinct()->pluck('status')->all());
+    }
+
+    public function test_xlsx_yang_disimpan_server_berakhiran_zip_ikut_dimasukkan(): void
+    {
+        config(['services.laporan_keuangan.folder_drive' => '', 'services.laporan_keuangan.sisa_disk_gb' => 0, 'filesystems.disks.s3.key' => 'x', 'filesystems.disks.s3.bucket' => 'x']);
+        Storage::fake('s3');
+        Schema::create('financial_ratio_uploads', function ($t) {
+            $t->string('filename');
+            $t->string('file_path');
+        });
+        [$satu, $dua] = ['aB3dEfGhIjKlMnOpQrStUvWxYz0123456789abcd.zip', 'zB3dEfGhIjKlMnOpQrStUvWxYz0123456789abcd.zip'];
+        foreach (['I' => $satu, 'II' => $dua] as $q => $nama) {
+            DB::table('financial_ratio_uploads')->insert(['filename' => "FinancialStatement-2026-{$q}-UJIX.xlsx", 'file_path' => "financial-ratios-uploads/{$nama}"]);
+        }
+        // 1Q26 masih di server, 2Q26 sudah dipindah ke arsip yang pernah dibuka versi lama.
+        Storage::disk('local')->makeDirectory('financial-ratios-uploads');
+        copy($this->xlsx('satu.xlsx', $this->info(2026, 'I'), $this->isiFile(1)), Storage::disk('local')->path("financial-ratios-uploads/{$satu}"));
+        $zip = new \ZipArchive();
+        $zip->open("{$this->folder}/arsip.zip", \ZipArchive::CREATE);
+        $zip->addFile($this->xlsx('dua.xlsx', $this->info(2026, 'II'), $this->isiFile(3)), $dua);
+        $zip->addFromString('catatan.txt', 'bukan laporan');
+        $zip->close();
+        Storage::disk('s3')->put('backups/financial-uploads/arsip.zip', file_get_contents("{$this->folder}/arsip.zip"));
+        DB::table('fs_fill_items')->insert(['sumber' => 'r2', 'kunci' => 'backups/financial-uploads/arsip.zip', 'nama_file' => 'arsip.zip', 'status' => 'selesai', 'pesan' => '0 baru, 0 sudah ada, 0 bukan laporan keuangan atau gagal']);
+
+        $pengisi = app(PengisiLaporan::class);
+        $pengisi->daftar();
+        $pengisi->kerjakan(30);
+        $this->assertSame(['6M 2026', '3M 2026'], array_slice($this->baris('kumulatif', 'income')[0], 0, 2));
+        $this->assertSame('1 baru, 0 sudah ada, 0 bukan laporan keuangan atau gagal, 1 dilewati', DB::table('fs_fill_items')->where('sumber', 'r2')->value('pesan'));
+        $pengisi->daftar();
+        $this->assertSame(0, $pengisi->sisa(), 'arsipnya tidak dibuka berulang kali');
     }
 
     public function test_dolar_dikonversi_dengan_kurs_penutupan_dan_rata_rata(): void

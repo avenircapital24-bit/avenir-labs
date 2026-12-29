@@ -5,7 +5,8 @@
    dan tanpa bayangan. Dirancang terintegrasi di dalam AppLayout sistem.
    ===================================================================== */
 
-.oi-root {
+.oi-root,
+#brTip {
   --bg: #070E0B;
   --bg2: #0B1310;
   --card: #0E1714;
@@ -50,7 +51,44 @@
   --radius: 0px;
   --radiusSm: 0px;
   --rail: 196px;
+}
 
+/* Warna data dan alas kecil. Ditaruh di :root karena jendela rincian dan kotak info
+   ditempel langsung di body, di luar .oi-root. */
+:root {
+  --oi-naik: #46C46E;
+  --oi-turun: #E2705C;
+  --oi-netral: #7C7C76;
+  --oi-emas: #C9A227;
+  --oi-oranye: #D99B3E;
+  --oi-afiliasi: #E0973E;
+  --oi-langit: #5FA0D8;
+  --oi-biru: #5B8DEF;
+  --oi-manual: #6BB6FF;
+  --oi-ungu: #B589F5;
+  --oi-ungu2: #9B6CFF;
+  --oi-hijau2: #2E9E55;
+  --oi-lain: #6E7B73;
+  --oi-mark: #E8742C;
+  --oi-teks: #FFFFFF;
+  --oi-teks2: #CBD5E1;
+  --oi-redup: #94A3B8;
+  --oi-sumbu: #7D8F86;
+  --oi-alas: #0C1511;
+  --oi-kolom: #121A17;
+  --oi-kolom-aktif: #1B2723;
+  --oi-trek: #1A2320;
+  --oi-grid: #1F2B27;
+  --oi-halus: rgba(255, 255, 255, .03);
+  --oi-sekat: #070E0B;
+  --oi-rel: #0A120E;
+  --oi-tip: #0C1411;
+  --oi-tip-tepi: #25322B;
+  --oi-tip-teks: #E8EFE9;
+  --oi-tirai: rgba(0, 0, 0, .74);
+}
+
+.oi-root {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--sans);
@@ -61,6 +99,85 @@
   display: flex;
   flex-direction: column;
 }
+
+/* ---------- Tema terang: token yang sama, selaras dengan token merek di app.css ---------- */
+html[data-theme="light"] :is(.oi-root, #brTip, .pfOv) {
+  --bg: #F4F6F0;
+  --bg2: #FAFBF8;
+  --card: #FFFFFF;
+  --card2: #E6EEE3;
+  --inset: #F7F9F5;
+  --line: #CCD8CA;
+  --line2: #BCCBBA;
+  --line3: #9DB09C;
+  --ink: #18251B;
+  --ink2: #3E5145;
+  --muted: #526457;
+  --faint: #56675A;
+  --green: #0A6B45;
+  --green2: #0B7F56;
+  --greend: #065F3E;
+  --greensoft: rgba(10, 107, 69, .10);
+  --red: #B3263C;
+  --redsoft: rgba(179, 38, 60, .09);
+  --reddim: #C75A69;
+  --amber: #7D5200;
+  --gold: #735600;
+  --blue: #1C647E;
+  --panel: #FFFFFF;
+  --panel2: #FAFBF8;
+  --text: #18251B;
+  --text2: #3E5145;
+  --muted2: #56675A;
+  --greenSoft: rgba(10, 107, 69, .10);
+  --brand: #0A6B45;
+  --brandSoft: rgba(10, 107, 69, .10);
+  --redSoft: rgba(179, 38, 60, .09);
+  --amberSoft: rgba(125, 82, 0, .10);
+  --violet: #6B3FC4;
+  --violetSoft: rgba(107, 63, 196, .10);
+  --teal: #0B6E66;
+  --tealSoft: rgba(11, 110, 102, .10);
+  --cyan: #1C647E;
+}
+html[data-theme="light"] {
+  --oi-naik: #0A6B45;
+  --oi-turun: #B3321C;
+  --oi-netral: #5C625C;
+  --oi-emas: #735600;
+  --oi-oranye: #864D00;
+  --oi-afiliasi: #864D00;
+  --oi-langit: #2469A3;
+  --oi-biru: #2F5FC4;
+  --oi-manual: #1B66C9;
+  --oi-ungu: #7440C4;
+  --oi-ungu2: #6B3FC4;
+  --oi-hijau2: #5BA77A;
+  --oi-lain: #87938B;
+  --oi-mark: #C4560F;
+  --oi-teks: #18251B;
+  --oi-teks2: #3E5145;
+  --oi-redup: #526457;
+  --oi-sumbu: #526457;
+  --oi-alas: #FFFFFF;
+  --oi-kolom: #FFFFFF;
+  --oi-kolom-aktif: #E6EEE3;
+  --oi-trek: #DDE6DA;
+  --oi-grid: #D5DFD2;
+  --oi-halus: rgba(24, 37, 27, .035);
+  --oi-sekat: #FFFFFF;
+  --oi-rel: #FFFFFF;
+  --oi-tip: #FFFFFF;
+  --oi-tip-tepi: #BCCBBA;
+  --oi-tip-teks: #18251B;
+  --oi-tirai: rgba(24, 37, 27, .5);
+}
+/* jaringan: simpul tetap berisi warna gelap dengan inisial putih, tulisan di luarnya ikut tema */
+html[data-theme="light"] .oi-root .nlabel .ttl { fill: #18251B; stroke: #FAFBF8; }
+html[data-theme="light"] .oi-root .netelabels .elabel { fill: #0A6B45; stroke: #FAFBF8; }
+html[data-theme="light"] .oi-root .netlink.hot { stroke: #0B7F56; }
+html[data-theme="light"] .oi-root .netlink.lshadow { stroke: #7440C4; }
+html[data-theme="light"] .oi-root :is(.netlegend, .nethint) { background: rgba(255, 255, 255, .92); }
 
 .oi-root * {
   box-sizing: border-box;
@@ -81,7 +198,7 @@
 .oi-rail {
   width: var(--rail);
   flex-shrink: 0;
-  background: #0A120E;
+  background: var(--oi-rel);
   border-right: 1px solid var(--line);
 }
 
@@ -93,7 +210,7 @@
   align-items: stretch;
   gap: 0;
   padding: 12px 0 16px;
-  background: #0A120E;
+  background: var(--oi-rel);
   max-height: calc(100vh - 64px);
   overflow-y: auto;
   overflow-x: hidden;
@@ -121,7 +238,7 @@
 
 .subnav.nav-oi a:hover,
 .subnav.nav-oi button.oi-nav-btn:hover {
-  background: rgba(255, 255, 255, .028);
+  background: var(--oi-halus);
   color: var(--ink);
 }
 
@@ -502,13 +619,13 @@
 .oi-root .nlabel.dim { opacity: .14; transition: opacity .12s; }
 .oi-root .netctrls { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; gap: 7px; z-index: 6; }
 .oi-root .netbtn { width: 32px; height: 32px; border-radius: 0; background: var(--card2); border: 1px solid var(--line2); color: var(--text); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.oi-root .netbtn:hover { border-color: var(--green2); color: #fff; }
+.oi-root .netbtn:hover { border-color: var(--green2); color: var(--oi-teks); }
 .oi-root .netlegend { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 12px; align-items: center; background: rgba(7, 14, 11, .86); border: 1px solid var(--line); border-radius: 0; padding: 7px 11px; font-size: 10px; color: var(--text); z-index: 6; flex-wrap: wrap; font-weight: 550; }
 .oi-root .netlegend .lg { display: flex; align-items: center; gap: 6px; }
 .oi-root .netlegend .dot { width: 8px; height: 8px; border-radius: 50%; }
 .oi-root .nethint { position: absolute; left: 14px; top: 14px; font-size: 10px; color: var(--muted); background: rgba(7, 14, 11, .84); padding: 6px 10px; border-radius: 0; border: 1px solid var(--line); z-index: 6; max-width: 62%; }
-.oi-root #netTip { position: absolute; pointer-events: none; background: #0c1411; border: 1px solid #25322b; border-radius: 4px; padding: 9px 12px; font-size: 12px; line-height: 1.5; color: #e8efe9; z-index: 40; display: none; max-width: 250px; }
-#brTip { position: fixed; pointer-events: none; background: #0c1411; border: 1px solid #25322b; border-radius: 6px; padding: 8px 11px; font-size: 11.5px; line-height: 1.45; color: #e8efe9; z-index: 9999; max-width: 280px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.oi-root #netTip { position: absolute; pointer-events: none; background: var(--oi-tip); border: 1px solid var(--oi-tip-tepi); border-radius: 4px; padding: 9px 12px; font-size: 12px; line-height: 1.5; color: var(--oi-tip-teks); z-index: 40; display: none; max-width: 250px; }
+#brTip { position: fixed; pointer-events: none; background: var(--oi-tip); border: 1px solid var(--oi-tip-tepi); border-radius: 6px; padding: 8px 11px; font-size: 11.5px; line-height: 1.45; color: var(--oi-tip-teks); z-index: 9999; max-width: 280px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
 
 /* ---------- Strip Angka Rapat (.ovStrip) ---------- */
 .oi-root .ovStrip {
@@ -769,7 +886,7 @@
   align-items: center;
   gap: 9px;
   padding: 5px 0;
-  border-bottom: 1px solid rgba(29, 46, 38, .6);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
 .oi-root .shLegRow:last-child {
@@ -1024,7 +1141,7 @@
   gap: 12px;
   font-size: 11px;
   padding: 3px 0;
-  border-bottom: 1px solid rgba(29, 46, 38, .55);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
 }
 
 .oi-root .insRow2:last-child { border-bottom: none; }
@@ -1049,7 +1166,7 @@
 .oi-root .brLbl { min-width: 0; text-align: right; }
 .oi-root .brLbl b { display: block; font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oi-root .brLbl i { display: block; font-style: normal; font-size: 9px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-.oi-root .brTrack { position: relative; height: 17px; background: rgba(29, 46, 38, .42); border-radius: 2px; }
+.oi-root .brTrack { position: relative; height: 17px; background: color-mix(in srgb, var(--line) 42%, transparent); border-radius: 2px; }
 .oi-root .brZero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--line3); }
 .oi-root .brBar { position: absolute; top: 2px; bottom: 2px; border-radius: 1px; transition: filter .12s; }
 .oi-root .brRow:hover .brBar { filter: brightness(1.25); }
@@ -1059,7 +1176,7 @@
 .oi-root .ovModalBg {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, .74);
+  background: var(--oi-tirai);
   z-index: 200;
   display: flex;
   align-items: flex-start;
@@ -1259,6 +1376,10 @@ body:has(.oi-root) [data-app-topbar] {
     width: calc(100% - var(--rail, 196px)) !important;
     background-color: #070E0B !important;
     border-top-color: #1D2E26 !important;
+  }
+  html[data-theme="light"] body:has(.oi-root) footer {
+    background-color: #F4F6F0 !important;
+    border-top-color: #CCD8CA !important;
   }
   body:has(.oi-root) footer > div {
     max-width: none !important;

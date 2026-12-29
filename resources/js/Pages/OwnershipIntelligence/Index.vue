@@ -146,19 +146,19 @@ onMounted(() => {
 
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/css/ownership-v2.css';
+  link.href = '/css/ownership-v2.css?v=20261229a';
   link.id = 'ownership-v2-css';
   document.head.appendChild(link);
 
   const lbreLink = document.createElement('link');
   lbreLink.rel = 'stylesheet';
-  lbreLink.href = '/css/lbre-radar.css?v=20261124b';
+  lbreLink.href = '/css/lbre-radar.css?v=20261229a';
   lbreLink.id = 'lbre-radar-css';
   document.head.appendChild(lbreLink);
 
   if (!document.getElementById('lbre-radar-engine-js')) {
     const lbreScript = document.createElement('script');
-    lbreScript.src = '/js/lbre-radar-engine.js?v=20261125a';
+    lbreScript.src = '/js/lbre-radar-engine.js?v=20261229a';
     lbreScript.id = 'lbre-radar-engine-js';
     document.body.appendChild(lbreScript);
   }
@@ -202,13 +202,13 @@ onUnmounted(() => {
 
     <div
       v-if="dataEmpty"
-      style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px; background:#070E0B; color:#E6EFE9;"
+      style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:80vh; gap:12px; background:var(--brand-paper); color:var(--brand-ink);"
     >
-      <h3 style="color:#E9B44C; font-weight:600;">⏳ Data sedang diproses</h3>
-      <p style="color:#8DA79A; font-size:0.9rem;">
+      <h3 style="color:var(--brand-emerald); font-weight:600;">⏳ Data sedang diproses</h3>
+      <p style="color:var(--brand-muted); font-size:0.9rem;">
         Sistem sedang membangun jaringan kepemilikan dari file Excel yang baru diunggah.
       </p>
-      <p style="color:#5A7268; font-size:0.85rem;">
+      <p style="color:var(--brand-muted); font-size:0.85rem;">
         Silakan refresh halaman dalam beberapa menit. Pastikan <code>php artisan queue:work</code> berjalan di server.
       </p>
     </div>

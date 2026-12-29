@@ -116,7 +116,9 @@ const submit = () => {
 .forgot-briefing { background: var(--ink); color: var(--paper); border-bottom: 1px solid rgba(255,255,255,0.08); }
 .forgot-briefing-inner { min-height: 42px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; font-size: 11.5px; }
 .forgot-briefing strong, .forgot-eyebrow { color: var(--emerald); font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
-.forgot-briefing a { color: var(--emerald); font-weight: 800; text-decoration: none; }
+/* Strip ini kebalikan warna halaman, jadi aksennya dicampur warna kertas supaya terbaca di dua tema. */
+.forgot-briefing strong, .forgot-briefing a { color: color-mix(in srgb, var(--emerald) 35%, var(--paper)); }
+.forgot-briefing a { font-weight: 800; text-decoration: none; }
 .forgot-briefing a:hover, .forgot-register a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .forgot-main { flex: 1; display: flex; align-items: center; padding: clamp(40px, 5vw, 68px) 0 clamp(54px, 7vw, 84px); }
@@ -143,7 +145,7 @@ const submit = () => {
 .forgot-field { display: grid; gap: 6px; }
 .forgot-page :deep(label) { margin: 0; color: #4b5563; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
 .forgot-page :deep(input[type='email']) { min-height: 44px; margin: 0; padding: 10px 14px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: none; font-size: 13.5px; }
-.forgot-page :deep(input::placeholder) { color: #88948b; opacity: .8; }
+.forgot-page :deep(input::placeholder) { color: var(--muted); opacity: 1; }
 .forgot-page :deep(.text-red-600) { color: #dc2626; font-size: 11.5px; font-weight: 600; }
 
 .forgot-submit { width: 100%; min-height: 46px; margin-top: 4px; border: 1px solid var(--emerald); background: var(--emerald); color: var(--paper) !important; font: inherit; font-size: 11.5px; font-weight: 900; letter-spacing: .1em; box-shadow: none; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }

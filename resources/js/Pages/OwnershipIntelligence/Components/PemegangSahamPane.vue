@@ -152,7 +152,7 @@ const holdingDonutData = computed(() => {
     segments.push({
       label: 'Saham Lainnya',
       nilai: restSum,
-      warna: '#E8742C',
+      warna: 'var(--oi-mark)',
     });
   }
 
@@ -236,7 +236,7 @@ const donutData = computed(() => {
     segments.push({
       label: 'Lainnya dan tidak terdisclose',
       nilai: other,
-      warna: '#E8742C',
+      warna: 'var(--oi-mark)',
     });
   }
 
@@ -597,7 +597,7 @@ const arusSvg = computed(() => {
                   v-else
                   :d="s.d"
                   :fill="s.warna"
-                  stroke="#070E0B"
+                  stroke="var(--oi-sekat)"
                   stroke-width="1.4"
                 />
               </template>
@@ -1034,7 +1034,7 @@ const arusSvg = computed(() => {
           </div>
           <div class="ovKotak">
             <div class="k">Entitas Pemilik / Pelapor</div>
-            <div class="v" style="font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <div class="v" style="font-size: 13px; font-weight: 600; color: var(--oi-teks); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
               {{ holdingByEntityRows[0]?.investor || activeTicker }}
             </div>
             <div class="n">tercatat di kustodian KSEI</div>
@@ -1066,7 +1066,7 @@ const arusSvg = computed(() => {
                   v-else
                   :d="s.d"
                   :fill="s.warna"
-                  stroke="#070E0B"
+                  stroke="var(--oi-sekat)"
                   stroke-width="1.4"
                 />
               </template>
@@ -1115,7 +1115,7 @@ const arusSvg = computed(() => {
                     />
                     <div>
                       <b style="color: var(--green); font-size: 13px;">{{ row.ticker }}</b>
-                      <span v-if="row.isSelf" class="shBadge" style="margin-left: 6px; background: rgba(78, 168, 201, 0.2); color: #4EA8C9;">
+                      <span v-if="row.isSelf" class="shBadge" style="margin-left: 6px; background: rgba(78, 168, 201, 0.2); color: var(--blue);">
                         Treasury / Saham Sendiri
                       </span>
                       <br />

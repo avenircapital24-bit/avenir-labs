@@ -35,4 +35,11 @@ assert.deepEqual(tanpaTaksiran({ ...lengkap, ttm_asli: true, ni: [1, 2, 3, 4, 5]
 const e = { ...lengkap, ebitda_taksiran: [1, 1, 1, 1, null] };
 assert.deepEqual([0, 3, 4].map(k => ebitdaTaksiran(e, k)), [1, 1, null]); assert.deepEqual([3, 4].map(k => ebitdaTaksiran(e, k, true)), [null, 1]);
 assert.equal(ebitdaTaksiran({ ...lengkap, ebitda_taksiran: [2, null, null, null, null] }, 3, true), 2); assert.equal(ebitdaTaksiran(lengkap, 3), null);
+
+// Keterangan periode di kartu Valuasi
+const v0 = kode.indexOf('function ketPeriodeValuasi('), ket = new Function(kode.slice(v0, kode.indexOf('// [ANTI AI-SLOP', v0)) + ';return ketPeriodeValuasi;')();
+assert.equal(ket('pe', '2026-09-30', '2026-12-23'), 'P/E terakhir memakai laba 12 bulan s.d. <b>3Q26</b>.');
+assert.equal(ket('pe', '2026-06-30', '2026-12-23'), 'P/E terakhir memakai laba 12 bulan s.d. <b>2Q26</b>. Angka 3Q26 belum lengkap di data.');
+assert.equal(ket('ps', '2025-12-31', '2026-03-31'), 'P/S terakhir memakai penjualan 12 bulan s.d. <b>4Q25</b>.');
+assert.equal(ket('pb', '2025-09-30', '2026-01-02'), 'P/BV terakhir memakai ekuitas <b>3Q25</b>. Angka 4Q25 belum lengkap di data.'); assert.equal(ket('pe', null, '2026-01-02'), '');
 console.log('terminal-ttm: lolos');

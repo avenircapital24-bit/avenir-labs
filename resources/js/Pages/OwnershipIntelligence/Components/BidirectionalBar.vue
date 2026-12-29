@@ -171,12 +171,12 @@ function valColor(item) {
         id="brTip"
         :style="{ left: `${tipState.x}px`, top: `${tipState.y}px` }"
       >
-        <div style="font-weight: 700; color: #fff;">{{ tipState.item.label }}</div>
-        <div v-if="tipState.item.sub" style="font-size: 10.5px; color: #8da79a;">{{ tipState.item.sub }}</div>
+        <div style="font-weight: 700; color: var(--oi-teks);">{{ tipState.item.label }}</div>
+        <div v-if="tipState.item.sub" style="font-size: 10.5px; color: var(--muted);">{{ tipState.item.sub }}</div>
         <div style="margin-top: 3px; font-weight: 700;" :style="{ color: valColor(tipState.item) }">
           {{ tipState.item.teks }}
         </div>
-        <div v-if="tipState.item.info" style="font-size: 10.5px; color: #cbd5e1; margin-top: 2px;">
+        <div v-if="tipState.item.info" style="font-size: 10.5px; color: var(--oi-teks2); margin-top: 2px;">
           {{ tipState.item.info }}
         </div>
       </div>

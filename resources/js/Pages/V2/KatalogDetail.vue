@@ -303,7 +303,7 @@ watch(() => props.research.content, enhanceContent);
     <main id="research-detail-main" tabindex="-1" class="mx-auto w-full max-w-[1440px] border-x border-brand-border bg-brand-surface">
       <article class="pb-14 sm:pb-20">
         <!-- Breadcrumb Nav -->
-        <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6 lg:px-0" aria-label="Breadcrumb">
+        <nav class="flex min-h-12 items-center gap-2 border-b border-brand-border px-3 font-mono text-[10px] font-bold uppercase tracking-[.1em] text-brand-muted sm:px-6" aria-label="Breadcrumb">
           <Link href="/" class="transition hover:text-brand-emerald">Beranda</Link>
           <span aria-hidden="true">/</span>
           <Link href="/katalog" class="transition hover:text-brand-emerald">Katalog Riset</Link>
@@ -489,7 +489,7 @@ watch(() => props.research.content, enhanceContent);
                   <Link
                     v-else
                     href="/langganan"
-                    class="pdf-action inline-flex min-h-11 items-center justify-center gap-2 border border-amber-500/40 bg-amber-500/10 px-5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-amber-700 transition-colors hover:bg-amber-500 hover:text-white dark:text-amber-300"
+                    class="pdf-action inline-flex min-h-11 items-center justify-center gap-2 border border-amber-500/40 bg-amber-500/10 px-5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-amber-800 transition-colors hover:bg-amber-500 hover:text-[#07110b] dark:text-amber-300"
                   >
                     <LockKeyhole :size="13" /> Buka Akses PDF
                   </Link>
@@ -717,15 +717,15 @@ watch(() => props.research.content, enhanceContent);
   color: #a16207;
   background: #fffbeb;
 }
-:global(html[data-theme='dark']) .rec-buy {
+html[data-theme='dark'] .rec-buy {
   color: #86efac;
   background: rgba(22, 101, 52, 0.38);
 }
-:global(html[data-theme='dark']) .rec-sell {
+html[data-theme='dark'] .rec-sell {
   color: #fca5a5;
   background: rgba(153, 27, 27, 0.38);
 }
-:global(html[data-theme='dark']) .rec-hold {
+html[data-theme='dark'] .rec-hold {
   color: #fde68a;
   background: rgba(146, 64, 14, 0.35);
 }
@@ -812,14 +812,10 @@ watch(() => props.research.content, enhanceContent);
   display: grid;
   gap: 2rem;
   padding: clamp(1.5rem, 4vw, 3.25rem);
-  background: var(--brand-paper);
-  color: var(--brand-ink);
-  border: 1px solid rgba(110, 231, 161, 0.35);
-  box-shadow: 10px 10px 0 rgba(37, 168, 115, 0.2);
-}
-:global(html[data-theme='dark']) .premium-gate {
   background: #101713;
   color: #f4f8f5;
+  border: 1px solid rgba(110, 231, 161, 0.35);
+  box-shadow: 10px 10px 0 rgba(37, 168, 115, 0.2);
 }
 .premium-gate-actions {
   display: grid;
@@ -849,36 +845,17 @@ watch(() => props.research.content, enhanceContent);
 @media (max-width: 1023px) {
   .news-detail-layout { display: block; }
 }
-.article-rich-content :deep([style*="background"]),
-.article-rich-content :deep([style*="background-color"]),
-.article-rich-content :deep(.bg-dark),
-.article-rich-content :deep(.dark-card),
-.article-rich-content :deep(.panel),
-.article-rich-content :deep(.hero),
-.article-rich-content :deep(.card),
-.article-rich-content :deep(.box) {
+/* Teks terang hanya untuk kotak yang memang gelap. Di mode terang kotak berlatar muda ikut warna teks halaman. */
+.article-rich-content :deep(:is(.bg-dark, .dark-card, [style*="background:#0"], [style*="background:#1"], [style*="background: #0"], [style*="background: #1"], [style*="background-color:#0"], [style*="background-color:#1"], [style*="background-color: #0"], [style*="background-color: #1"])),
+.article-rich-content :deep(:is(.bg-dark, .dark-card, [style*="background:#0"], [style*="background:#1"], [style*="background: #0"], [style*="background: #1"], [style*="background-color:#0"], [style*="background-color:#1"], [style*="background-color: #0"], [style*="background-color: #1"]) *),
+html[data-theme='dark'] .article-rich-content :deep(:is([style*="background"], .panel, .hero, .card, .box)),
+html[data-theme='dark'] .article-rich-content :deep(:is([style*="background"], .panel, .hero, .card, .box) *) {
   --brand-ink: #f4f8f5 !important;
   --brand-muted: #9ca3af !important;
   color: #f4f8f5 !important;
 }
-.article-rich-content :deep([style*="background"]) *,
-.article-rich-content :deep([style*="background-color"]) *,
-.article-rich-content :deep(.bg-dark) *,
-.article-rich-content :deep(.dark-card) *,
-.article-rich-content :deep(.panel) *,
-.article-rich-content :deep(.hero) *,
-.article-rich-content :deep(.card) *,
-.article-rich-content :deep(.box) * {
-  --brand-ink: #f4f8f5 !important;
-  --brand-muted: #9ca3af !important;
-  color: #f4f8f5 !important;
-}
-.article-rich-content :deep([style*="background"]) a,
-.article-rich-content :deep([style*="background-color"]) a,
-.article-rich-content :deep(.bg-dark) a,
-.article-rich-content :deep(.dark-card) a,
-.article-rich-content :deep(.panel) a,
-.article-rich-content :deep(.card) a {
+.article-rich-content :deep(:is(.bg-dark, .dark-card, [style*="background:#0"], [style*="background:#1"], [style*="background: #0"], [style*="background: #1"], [style*="background-color:#0"], [style*="background-color:#1"], [style*="background-color: #0"], [style*="background-color: #1"]) a),
+html[data-theme='dark'] .article-rich-content :deep(:is([style*="background"], .panel, .card) a) {
   color: #34d399 !important;
 }
 

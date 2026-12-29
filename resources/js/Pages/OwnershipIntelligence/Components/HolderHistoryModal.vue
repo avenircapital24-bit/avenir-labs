@@ -199,29 +199,29 @@ const chartSvg = computed(() => {
       </div>
       <svg v-else :viewBox="`0 0 ${chartSvg.W} ${chartSvg.H}`" width="100%" :height="chartSvg.H" role="img" aria-label="Grafik kepemilikan historis">
         <g v-for="(g, gi) in chartSvg.grid" :key="gi">
-          <line :x1="chartSvg.L" :y1="g.y" :x2="chartSvg.W - chartSvg.R" :y2="g.y" stroke="#24382D" stroke-width="1" />
-          <text :x="chartSvg.L - 8" :y="g.y + 4" text-anchor="end" fill="#8DA79A" font-size="10">{{ g.label }}</text>
+          <line :x1="chartSvg.L" :y1="g.y" :x2="chartSvg.W - chartSvg.R" :y2="g.y" stroke="var(--line2)" stroke-width="1" />
+          <text :x="chartSvg.L - 8" :y="g.y + 4" text-anchor="end" fill="var(--muted)" font-size="10">{{ g.label }}</text>
         </g>
         <g v-if="chartSvg.showThreshold">
-          <line :x1="chartSvg.L" :y1="chartSvg.thresholdY" :x2="chartSvg.W - chartSvg.R" :y2="chartSvg.thresholdY" stroke="#E9B44C" stroke-width="1" stroke-dasharray="5 5" />
-          <text :x="chartSvg.W - chartSvg.R - 6" :y="chartSvg.thresholdY - 7" text-anchor="end" font-size="9" fill="#E9B44C">Ambang 1%</text>
+          <line :x1="chartSvg.L" :y1="chartSvg.thresholdY" :x2="chartSvg.W - chartSvg.R" :y2="chartSvg.thresholdY" stroke="var(--amber)" stroke-width="1" stroke-dasharray="5 5" />
+          <text :x="chartSvg.W - chartSvg.R - 6" :y="chartSvg.thresholdY - 7" text-anchor="end" font-size="9" fill="var(--amber)">Ambang 1%</text>
         </g>
         <polyline
           v-for="(pts, pi) in chartSvg.polylines"
           :key="`pl-${pi}`"
           :points="pts"
           fill="none"
-          stroke="#35D68F"
+          stroke="var(--green)"
           stroke-width="2.5"
         />
         <g v-for="(d, di) in chartSvg.dots" :key="`dt-${di}`">
-          <circle v-if="d.hasVal" :cx="d.x" :cy="d.y" r="4" fill="#35D68F">
+          <circle v-if="d.hasVal" :cx="d.x" :cy="d.y" r="4" fill="var(--green)">
             <title>{{ d.title }}</title>
           </circle>
-          <circle v-else :cx="d.x" :cy="d.y" r="3.5" fill="none" stroke="#E9B44C" stroke-dasharray="2 2">
+          <circle v-else :cx="d.x" :cy="d.y" r="3.5" fill="none" stroke="var(--amber)" stroke-dasharray="2 2">
             <title>{{ d.title }}</title>
           </circle>
-          <text :x="d.x" :y="chartSvg.H - 18" text-anchor="middle" fill="#8DA79A" font-size="10">{{ d.dateShort }}</text>
+          <text :x="d.x" :y="chartSvg.H - 18" text-anchor="middle" fill="var(--muted)" font-size="10">{{ d.dateShort }}</text>
         </g>
       </svg>
     </div>
