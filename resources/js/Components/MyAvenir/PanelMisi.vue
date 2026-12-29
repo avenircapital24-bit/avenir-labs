@@ -12,7 +12,7 @@ const lama = computed(() => props.misi.filter((m) => m.status === 'dihentikan'))
 
 <template>
   <section aria-labelledby="judul-misi">
-    <h2 id="judul-misi">Misi<Keterangan nama="Misi"><p>Pekerjaan yang kamu titipkan ke agent. Agent menyusun rencananya dulu dan baru mulai sesudah kamu setujui.</p><p>Di versi contoh ini pengecekannya kamu jalankan sendiri. Jadwal otomatis menyusul.</p></Keterangan></h2>
+    <h2 id="judul-misi">Misi<Keterangan nama="Misi"><p>Pekerjaan yang kamu titipkan ke agent. Agent menyusun rencananya dulu dan baru mulai sesudah kamu setujui.</p><p>Sekarang pengecekannya kamu jalankan sendiri. Jadwal otomatis menyusul.</p></Keterangan></h2>
     <p v-if="!aktif.length" class="kosong">Belum ada misi. <button type="button" class="tautan" @click="emit('mulai')">Titipkan yang pertama</button></p>
     <ul>
       <li v-for="m in aktif" :key="m.id" class="misi">

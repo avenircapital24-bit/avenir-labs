@@ -4,8 +4,11 @@ namespace App\Http\Controllers\MyAvenir;
 
 use App\Http\Controllers\Controller;
 use App\Models\MyAvenir\Kejadian;
+use App\Services\MyAvenir\AgenAvenir;
 use App\Services\MyAvenir\AgenContoh;
+use App\Services\MyAvenir\DataAvenir;
 use App\Services\MyAvenir\DataContoh;
+use App\Services\MyAvenir\DataMakro;
 use App\Services\MyAvenir\Ditolak;
 use App\Services\MyAvenir\RuangKerja;
 use Closure;
@@ -17,14 +20,19 @@ use Inertia\Response;
 /** Pemilik datanya selalu akun yang sedang masuk. Tidak ada user_id yang dibaca dari permintaan. */
 class MyAvenirController extends Controller
 {
-    public function __construct(private AgenContoh $agen, private DataContoh $data) {}
+    public function __construct(private AgenContoh $contoh, private AgenAvenir $avenir, private DataContoh $data, private DataAvenir $asli) {}
 
     public function halaman(Request $request): Response
     {
+        $keadaan = $this->ruang($request)->keadaan();
+        $asli = DataAvenir::boleh($request->user());
+        $pantauan = $asli ? $this->asli->pantauan($request->user()) : [];
+
         return Inertia::render('V2/MyAvenir', [
-            'keadaan' => $this->ruang($request)->keadaan(),
-            'data' => ['fundamental' => $this->data->fundamental(), 'teknikal' => $this->data->teknikal()],
-            'saran' => AgenContoh::SARAN,
+            'keadaan' => $keadaan,
+            'data' => $asli ? $this->asli->emiten($this->asli->awal($keadaan['misi'], $pantauan)) : $this->isiContoh(),
+            'asli' => $asli,
+            'pantauan' => $pantauan,
         ]);
     }
 
@@ -33,19 +41,39 @@ class MyAvenirController extends Controller
         return response()->json($this->ruang($request)->keadaan())->header('Cache-Control', 'no-store, private');
     }
 
-    /** Data baca saja, bentuknya sama dengan yang nanti diisi sumber asli */
-    public function data(string $kode, string $panel): JsonResponse
+    /** Data satu emiten, baca saja. DEMO untuk semua yang boleh membuka halaman ini, emiten sungguhan cuma untuk admin. */
+    public function data(Request $request, string $kode): JsonResponse
     {
-        abort_unless(strtoupper($kode) === DataContoh::KODE, 404, 'Data emiten ini belum disambungkan.');
+        $kode = strtoupper($kode);
+        $contoh = $kode === DataContoh::KODE;
+        abort_unless($contoh || (DataAvenir::boleh($request->user()) && $this->asli->nama($kode) !== null), 404, 'Data emiten ini belum disambungkan.');
 
-        return response()->json($panel === 'fundamental' ? $this->data->fundamental() : $this->data->teknikal());
+        return response()->json($contoh ? $this->isiContoh() : $this->asli->emiten($kode))->header('Cache-Control', 'no-store, private');
+    }
+
+    public function cari(Request $request): JsonResponse
+    {
+        abort_unless(DataAvenir::boleh($request->user()), 404);
+        $x = $request->validate(['q' => ['required', 'string', 'max:40']]);
+
+        return response()->json($this->asli->cari($x['q']))->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Angka Dashboard Makro, baca saja. Diminta terpisah supaya halamannya tidak menunggu. */
+    public function makro(Request $request, DataMakro $makro): JsonResponse
+    {
+        abort_unless(DataAvenir::boleh($request->user()), 404);
+
+        return response()->json($makro->isi())->header('Cache-Control', 'no-store, private');
     }
 
     public function pesan(Request $request): JsonResponse
     {
-        $x = $request->validate(['isi' => ['required', 'string', 'max:'.config('my_avenir.maks_pesan')]]);
+        $x = $request->validate(['isi' => ['required', 'string', 'max:'.config('my_avenir.maks_pesan')], 'kode' => ['nullable', 'string', 'regex:/^[A-Z]{4}$/']]);
+        // Emiten yang sedang dibuka di layar cuma dipakai kalau memang ada di daftar
+        $layar = isset($x['kode']) && DataAvenir::boleh($request->user()) && $this->asli->nama($x['kode']) !== null ? $x['kode'] : null;
 
-        return $this->kerjakan($request, fn (RuangKerja $r) => $this->agen->jawab($r, trim($x['isi'])));
+        return $this->kerjakan($request, fn (RuangKerja $r) => $this->agen($request)->jawab($r, trim($x['isi']), $layar));
     }
 
     public function status(Request $request): JsonResponse
@@ -70,7 +98,7 @@ class MyAvenirController extends Controller
 
     public function periksa(Request $request, string $id): JsonResponse
     {
-        return $this->kerjakan($request, fn (RuangKerja $r) => $this->agen->periksa($r, $r->misi($id)));
+        return $this->kerjakan($request, fn (RuangKerja $r) => $this->agen($request)->periksa($r, $r->misi($id)));
     }
 
     public function tesis(Request $request, string $id): JsonResponse
@@ -84,7 +112,7 @@ class MyAvenirController extends Controller
 
     public function revisi(Request $request, int $id): JsonResponse
     {
-        return $this->kerjakan($request, fn (RuangKerja $r) => $this->agen->revisi($r, $r->kejadian($id)));
+        return $this->kerjakan($request, fn (RuangKerja $r) => $this->contoh->revisi($r, $r->kejadian($id)));
     }
 
     public function dibaca(Request $request): JsonResponse
@@ -97,6 +125,16 @@ class MyAvenirController extends Controller
         $request->validate(['yakin' => ['required', 'accepted']]);
 
         return $this->kerjakan($request, fn (RuangKerja $r) => $r->hapusSemua());
+    }
+
+    private function agen(Request $request): AgenContoh
+    {
+        return DataAvenir::boleh($request->user()) ? $this->avenir : $this->contoh;
+    }
+
+    private function isiContoh(): array
+    {
+        return ['kode' => DataContoh::KODE, 'nama' => 'PT Contoh Nusantara', 'contoh' => true, 'saran' => AgenContoh::SARAN, 'fundamental' => $this->data->fundamental(), 'teknikal' => $this->data->teknikal()];
     }
 
     private function ruang(Request $request): RuangKerja
