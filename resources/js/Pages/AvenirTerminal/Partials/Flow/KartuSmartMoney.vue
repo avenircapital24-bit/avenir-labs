@@ -6,7 +6,7 @@ import GrafikSmartMoney from './GrafikSmartMoney.vue';
 import { irisan } from '@/terminal/flow/hitung.mjs';
 import { FASE, smartMoney } from '@/terminal/flow/smart-money.mjs';
 import { teksSmartMoney } from '@/terminal/flow/teks-smart-money.mjs';
-import { bacaLapisan, LAPISAN, simpanLapisan } from '@/terminal/flow/lapisan.mjs';
+import { bacaLapisan, simpanLapisan } from '@/terminal/flow/lapisan.mjs';
 import { tanggal } from '@/terminal/flow/format.mjs';
 import { pakaiSetelan } from './setelan';
 
@@ -42,7 +42,7 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
         <p><b>Fase Wyckoff</b>: gabungan harga, MA20 dan MA60, struktur Dow, dan arah big money. Distribusi dicari setelah reli, akumulasi setelah turun atau sideways. Markup dan markdown: harga dan MA20 di atas atau di bawah MA60 (golden cross atau death cross) dengan struktur searah. Fase baru berlaku setelah lima sesi berturut-turut sama.</p>
         <p><b>Struktur Dow</b>: HH dan HL naik, LH dan LL turun. Bagian yang diarsir berarti sideways.</p>
         <p><b>Penampung</b>: porsi net beli dari broker yang nilai per transaksinya 2× kebiasaannya sendiri. Indikasi dari pola transaksi, bukan kode broker.</p>
-        <p><b>Asing dan ritel</b>: net beli broker institusi asing dan broker ritel. Mirae dan CGS tercatat institusi asing walau banyak nasabahnya ritel.</p>
+        <p><b>Asing dan ritel</b>: net beli broker institusi asing dan broker ritel. Mirae dan CGS tercatat institusi asing walau banyak nasabahnya ritel. Kedua garisnya mulai dari titik yang sama di tepi kiri grafik, jadi yang dibaca arahnya.</p>
         <p><b>Candle</b>: tanpa badan berarti harga bukanya tidak ada di data. Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
         <p>Belum terbukti memprediksi harga. Satu broker mewakili banyak nasabah, dan ini bukan rekomendasi.</p>
         <p v-if="hasil.siap">Avenir Smart Money v4.3, basis data Avenir. {{ hasil.n }} sesi sejak {{ tanggal(dasar.awal) }}<template v-if="hasil.putus">, karena riwayat sebelumnya terputus</template>. Rata-rata {{ dasar.anggota.toLocaleString('id-ID', { maximumFractionDigits: 1 }) }} broker di kelompok per hari, tekanan dibatasi di {{ dasar.dibatasi }} hari.</p>
@@ -66,18 +66,23 @@ function tukar(k) { lapisan.value = { ...lapisan.value, [k]: !lapisan.value[k] }
           <p v-for="(b, i) in dibuka.baris" :key="i" :style="b.warna ? { color: b.warna } : null" :class="{ tegas: b.tebal }">{{ b.teks }}</p>
         </div>
       </div>
-      <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" />
-      <div class="flw-chip" role="group" aria-label="Lapisan grafik">
-        <button v-for="[k, t, w] in LAPISAN" :key="k" type="button" :class="{ mati: !lapisan[k] }" :aria-pressed="lapisan[k]" @click="tukar(k)"><i :style="{ background: w }"></i>{{ t }}</button>
-        <Keterangan nama="Smart Money" tombol="Legenda"><div class="flw-legenda rinci">
+      <GrafikSmartMoney :hasil="hasil" :lapisan="lapisan" :banyak="banyak" :kode="data.kode" @tukar="tukar"><template #legenda>
+        <Keterangan nama="Grafik Smart Money"><div class="flw-legenda rinci">
+        <h4>Membaca sumbunya</h4>
+        <p><b>Kiri, LPM</b>: net beli kumulatif sejak awal rentang, dalam persen dari rata-rata nilai transaksi harian (ADV). +200 berarti setara dua hari transaksi biasa. Angkanya mulai dari nol di awal rentang.</p>
+        <p><b>Kiri, Avg</b>: average cost big money dalam rupiah per saham. 9,7K berarti Rp9.700.</p>
+        <p><b>Kanan</b>: harga, lalu intensitas (kali lipat dari biasanya), lalu inventory dalam lot.</p>
+        <h4>Memakai grafiknya</h4>
+        <p>Geser untuk melihat ke belakang dan cubit untuk memperbesar. Tarik sumbu harga atau tanggal untuk merenggangkan. Tarik garis antarpanel untuk mengubah tingginya, atau tekan panah di judul panel untuk melipatnya. Tahan sebentar untuk membaca angka satu hari. Ketuk dua kali untuk kembali.</p>
+        <p>Pilihan lapisan, tinggi panel, dan gambar tersimpan di perangkat ini.</p>
+        <h4>Warna</h4>
         <div><span v-for="[w, t, putus] in LEGENDA" :key="t"><em><i v-for="x in w" :key="x" :class="{ arsir: x === 'arsir', putus }" :style="x === 'arsir' ? null : { background: x, color: x }"></i></em>{{ t }}</span></div>
         <h4>Fase Wyckoff, pita paling atas</h4>
         <div><span v-for="[w, t] in Object.values(FASE)" :key="t"><em><i :style="{ background: w }"></i></em>{{ t }}</span></div>
         <h4>Membaca LPM</h4>
         <p>Naik: pemain besar terindikasi akumulasi. Turun: terindikasi distribusi. Datar: tidak ada tekanan berarti. Paling bermakna kalau LPM naik saat harga sideways atau turun.</p>
         </div></Keterangan>
-        <small class="flw-zoom">Ctrl + roda untuk zoom, seret untuk geser</small>
-      </div>
+      </template></GrafikSmartMoney>
     </template>
     <p v-else class="flw-kosong">Riwayat big money {{ data.kode }} baru {{ hasil.n }} sesi. LPM butuh paling sedikit 20 sesi.</p>
   </section>

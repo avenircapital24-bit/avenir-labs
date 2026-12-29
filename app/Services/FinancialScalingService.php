@@ -4,6 +4,9 @@ namespace App\Services;
 
 class FinancialScalingService
 {
+    /** Pos penyusutan sering hanya ada di laporan tahunan, jadi boleh dibagi rata ke kuartalnya. */
+    public const POS_PENYUSUTAN = ['depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total'];
+
     /**
      * Tentukan faktor pembagi (scale factor) untuk menormalisasi nilai keuangan
      * dari format input ke format standar sistem Avenir: MILIAR IDR.
@@ -496,14 +499,17 @@ class FinancialScalingService
                 $v4Raw = $usdByQ[4][$fld] ?? null;
                 $annVal = $annUsd[$fld] ?? null;
 
-                if ($v1Raw === null && $v2Raw !== null) $v1Raw = $v2Raw / 2;
-                elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = $v3Raw / 3;
-                elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = ($v4Raw ?: $annVal) / 4;
+                // Hanya penyusutan yang boleh dibagi rata; pos lain yang laporannya tidak ada dibiarkan kosong
+                if (in_array($fld, self::POS_PENYUSUTAN, true)) {
+                    if ($v1Raw === null && $v2Raw !== null) $v1Raw = $v2Raw / 2;
+                    elseif ($v1Raw === null && $v3Raw !== null) $v1Raw = $v3Raw / 3;
+                    elseif ($v1Raw === null && ($v4Raw !== null || $annVal !== null)) $v1Raw = ($v4Raw ?: $annVal) / 4;
 
-                if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = $v1Raw + ($v3Raw - $v1Raw) / 2;
-                elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = (($v4Raw ?: $annVal) / 4) * 2;
+                    if ($v2Raw === null && $v3Raw !== null && $v1Raw !== null) $v2Raw = $v1Raw + ($v3Raw - $v1Raw) / 2;
+                    elseif ($v2Raw === null && ($v4Raw !== null || $annVal !== null)) $v2Raw = (($v4Raw ?: $annVal) / 4) * 2;
 
-                if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = $v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2;
+                    if ($v3Raw === null && ($v4Raw !== null || $annVal !== null) && $v2Raw !== null) $v3Raw = $v2Raw + (($v4Raw ?: $annVal) - $v2Raw) / 2;
+                }
 
                 $s1 = $v1Raw;
                 if ($fld === 'revenue' && $s1 !== null && $s1 < 0) $s1 = 0.0;
@@ -513,14 +519,14 @@ class FinancialScalingService
 
                 $s2 = null;
                 if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
-                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0.0;
+                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = null;
                 if ($s2 !== null) {
                     $standaloneMap[$year][2][$fld] = round(($s2 * $rateAvgByQ[2]) / 1e9, 2);
                 }
 
                 $s3 = null;
                 if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
-                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0.0;
+                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = null;
                 if ($s3 !== null) {
                     $standaloneMap[$year][3][$fld] = round(($s3 * $rateAvgByQ[3]) / 1e9, 2);
                 }
@@ -533,7 +539,7 @@ class FinancialScalingService
                 } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
                     $s4 = $annVal - ($s1 + $s2 + $s3);
                 }
-                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0.0;
+                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = null;
                 if ($s4 !== null) {
                     $standaloneMap[$year][4][$fld] = round(($s4 * $rateAvgByQ[4]) / 1e9, 2);
                 }

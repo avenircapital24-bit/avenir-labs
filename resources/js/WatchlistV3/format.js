@@ -12,5 +12,5 @@ export const tglPanjang = s => { if (!s) return '–'; const [y, m, d] = pecah(s
 export const tgl = s => { if (!s) return '–'; const [y, m, d] = pecah(s); return `${d} ${m === 8 ? 'Agu' : BULAN[m - 1].slice(0, 3)} ${y}`; };
 export const tglPendek = s => { const [, m, d] = s.split('-'); return `${d}/${m}`; };
 export const hari = s => HARI[new Date(s + 'T00:00:00Z').getUTCDay()];
-/** Rupiah ringkas: Rp1,25 T, Rp340,5 M, Rp12,0 jt. */
-export const uang = v => v == null ? '–' : (v < 0 ? '−' : '') + 'Rp' + (a => a >= 1e12 ? num(a / 1e12, 2) + ' T' : a >= 1e9 ? num(a / 1e9, 1) + ' M' : a >= 1e6 ? num(a / 1e6, 1) + ' jt' : num(a, 0))(Math.abs(v));
+/** Rupiah ringkas dengan K (ribu), M (juta), B (miliar), T (triliun): Rp1,25 T, Rp340,5 B, Rp12,0 M. */
+export const uang = v => v == null ? '–' : (v < 0 ? '−' : '') + 'Rp' + (a => a >= 1e12 ? num(a / 1e12, 2) + ' T' : a >= 1e9 ? num(a / 1e9, 1) + ' B' : a >= 1e6 ? num(a / 1e6, 1) + ' M' : num(a, 0))(Math.abs(v));

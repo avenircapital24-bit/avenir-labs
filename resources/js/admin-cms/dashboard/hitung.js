@@ -7,7 +7,8 @@ const wide = () => matchMedia('(min-width:1000px)').matches;
 const sum = (list, f = x => x) => list.reduce((s, x) => s + f(x), 0);
 const nf = (n, d = 0) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
 const rpx = n => (n < 0 ? '-' : '') + 'Rp' + nf(Math.abs(Math.round(n)));
-const rp = n => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e9 ? `${s}Rp${nf(a / 1e9, 2)} M` : a >= 1e6 ? `${s}Rp${nf(a / 1e6, a >= 1e8 ? 0 : 1)} jt` : rpx(n); };
+/* Uang disingkat K (ribu), M (juta), B (miliar), T (triliun) */
+const rp = n => { const a = Math.abs(n), s = n < 0 ? '-' : ''; return a >= 1e12 ? `${s}Rp${nf(a / 1e12, 2)} T` : a >= 1e9 ? `${s}Rp${nf(a / 1e9, 2)} B` : a >= 1e6 ? `${s}Rp${nf(a / 1e6, a >= 1e8 ? 0 : 1)} M` : rpx(n); };
 const sg = (n, f) => (n > 0 ? '+' : '') + f(n);
 const pc = (n, d = 1) => Number.isFinite(n) ? nf(n * 100, d) + '%' : '-';
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'], HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];

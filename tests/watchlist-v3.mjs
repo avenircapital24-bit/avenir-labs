@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { SECTIONS } from '../resources/js/WatchlistV3/aturan.js';
-import { num, pct } from '../resources/js/WatchlistV3/format.js';
+import { num, pct, uang } from '../resources/js/WatchlistV3/format.js';
 import { bersihkanIndeks } from '../resources/js/WatchlistV3/mesin/bahan.js';
 import { susunLaporan } from '../resources/js/WatchlistV3/mesin/fundamental.js';
 import { buatPasar } from '../resources/js/WatchlistV3/mesin/pasar.js';
@@ -77,4 +77,9 @@ assert.ok(buatKriteria(saham, { bidoffer: 0 }).parse('bid tebal').errors.length,
 
 /* Tidak ada data pasar yang ikut di kode tampilan. */
 for (const d of ['', '/mesin', '/tampilan']) for (const f of readdirSync(new URL('../resources/js/WatchlistV3' + d, import.meta.url)).filter(x => x.endsWith('.js'))) { const isi = readFileSync(new URL(`../resources/js/WatchlistV3${d}/${f}`, import.meta.url), 'utf8'); assert.ok(!/["']20\d\d-\d\d-\d\d["'],\s*["']20\d\d/.test(isi) && !/(\d{2,},\s*){12}/.test(isi), 'data tertanam di ' + f); }
+/* Uang disingkat K, M, B, T, saat dibaca maupun ditulis. */
+const nilai = q => { const h = K.parse(q); assert.deepEqual(h.errors, [], q); return h.rules.find(r => r.key === 'traded_value').value; };
+for (const [q, v] of [['500 juta', 5e8], ['500 M', 5e8], ['1 miliar', 1e9], ['1 B', 1e9], ['1,5 bn', 1.5e9], ['2 T', 2e12]]) assert.equal(nilai(`nilai transaksi minimal ${q}`), v, q);
+assert.ok(K.parse('nilai transaksi minimal 5 M').notes.some(n => /juta/.test(n)), 'M diberi keterangan');
+for (const [v, t] of [[2.5e12, 'Rp2,50 T'], [3.4e9, 'Rp3,4 B'], [12e6, 'Rp12,0 M'], [-3.4e9, '−Rp3,4 B']]) assert.equal(uang(v), t);
 console.log('OK: screener, konsensus, Picks, tesis, dan pengurai kriteria.');
