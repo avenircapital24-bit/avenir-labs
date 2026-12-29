@@ -937,14 +937,20 @@ class BuildTerminalDataCommand extends Command
             return $rec;
         };
 
-        $convertRecordFields = function ($fClone) use ($expectedCapOrEquity, $populateOperatingProfit) {
-            $populateOperatingProfit($fClone);
-            return \App\Services\FinancialScalingService::convertRecord($fClone, null, $expectedCapOrEquity);
+        // Satuan tiap laporan diputuskan sekali dari semua laporan emiten ini, karena label 'full' di database tidak selalu benar.
+        $semuaLaporan = [];
+        foreach ([$allFinancials, $annualItemsForCode] as $daftar) {
+            foreach ($daftar as $item) $semuaLaporan[spl_object_id($item)] = $item;
+        }
+        $skalaLaporan = \App\Services\FinancialScalingService::skalaLaporan($semuaLaporan, $expectedCapOrEquity, $marketCapInBillion, $stockShares);
+
+        $convertRecordFields = function ($item) use ($expectedCapOrEquity, $populateOperatingProfit, $skalaLaporan) {
+            return \App\Services\FinancialScalingService::convertRecord($populateOperatingProfit(clone $item), null, $expectedCapOrEquity, $skalaLaporan[spl_object_id($item)]['skala'] ?? null);
         };
 
         $allFinConverted = [];
         foreach ($allFinancials as $fItem) {
-            $allFinConverted[] = $convertRecordFields(clone $fItem);
+            $allFinConverted[] = $convertRecordFields($fItem);
         }
 
         $getQuarterNum = function ($f) {
@@ -964,7 +970,7 @@ class BuildTerminalDataCommand extends Command
 
         $annByYear = [];
         foreach ($annualItemsForCode as $aItem) {
-            $annByYear[$aItem->year] = $convertRecordFields(clone $aItem);
+            $annByYear[$aItem->year] = $convertRecordFields($aItem);
         }
 
         $flowFieldsToUnaccumulate = [
@@ -1623,6 +1629,15 @@ class BuildTerminalDataCommand extends Command
             } else {
                 $pbvArr[$k] = null;
             }
+
+            // Satuan laporannya tidak bisa dipastikan: rasio harganya dikosongkan, bukan ditebak. P/E memakai empat kuartal, jadi keempatnya harus pasti.
+            $ragu = fn ($n) => $n >= 0 && !empty($skalaLaporan[spl_object_id($allFinancials[$n])]['ragu']);
+            if ($ragu($k)) {
+                $pbvArr[$k] = $bvpsArr[$k] = null;
+            }
+            if ($ragu($k) || $ragu($k - 1) || $ragu($k - 2) || $ragu($k - 3)) {
+                $perArr[$k] = $epsArr[$k] = null;
+            }
         }
 
         // Process Annual Financials Data
@@ -1632,7 +1647,7 @@ class BuildTerminalDataCommand extends Command
         $annCapex = []; $annEps = []; $annBvps = []; $annNpm = [];
 
         foreach ($annualItems as $afRaw) {
-            $af = $convertRecordFields(clone $afRaw);
+            $af = $convertRecordFields($afRaw);
             $annLabels[] = "FY " . substr((string)$af->year, -2);
             $annCurr = $af->currency ?? 'IDR';
             $annRates = \App\Services\CurrencyExchangeService::getQuarterRates((int)$af->year, 4);
