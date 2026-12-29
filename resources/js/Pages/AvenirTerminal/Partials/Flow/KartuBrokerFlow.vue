@@ -32,7 +32,8 @@ const grafik = computed(() => {
 });
 const baca = i => {
   const g = grafik.value, b = [...g.seri].sort((x, y) => (y.data[i] ?? 0) - (x.data[i] ?? 0));
-  return { judul: tanggal(g.tgl[i]), baris: [...(g.harga ? [{ nama: 'Harga', nilai: harga(g.harga.data[i]), warna: KUNING }] : []), ...(b.length && b.every(s => s.data[i] == null) ? [{ nama: 'Data broker', nilai: 'kosong' }] : b.map(s => ({ nama: s.kode, nilai: tanda(s.data[i]), warna: s.warna })))] };
+  const kosong = b.length > 0 && b.every(s => s.data[i] == null);
+  return { judul: tanggal(g.tgl[i]), ket: kosong ? 'Garis dibiarkan putus, tidak ditebak.' : '', baris: [...(g.harga ? [{ nama: 'Harga', nilai: harga(g.harga.data[i]), warna: KUNING }] : []), ...(kosong ? [{ nama: 'Data broker', nilai: 'kosong' }] : b.map(s => ({ nama: s.kode, nilai: tanda(s.data[i]), warna: s.warna })))] };
 };
 </script>
 
@@ -40,7 +41,7 @@ const baca = i => {
   <section class="card">
     <div class="chd">
       <div class="t">Broker Flow<Keterangan nama="Broker Flow">
-        <p>Garis: jumlah net beli tiap broker sejak awal rentang (sumbu kiri). Naik lebih banyak membeli, turun lebih banyak menjual. Candle: harganya (sumbu kanan). Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya.</p>
+        <p>Garis: jumlah net beli tiap broker sejak awal rentang (sumbu kiri). Naik lebih banyak membeli, turun lebih banyak menjual. Candle: harganya (sumbu kanan). Garis datar berarti harga buka, tertinggi, dan terendah hari itu tidak ada di data, jadi yang tampil hanya penutupannya. Garis broker yang putus berarti data brokernya kosong hari itu.</p>
         <p>Awalnya tampil tiga net beli dan tiga net jual terbesar sepanjang riwayat. Tekan satu broker untuk menghapusnya, atau Tambah broker untuk memilih yang lain.</p>
         <p>Saringan di sini juga berlaku di Broker Daily Activity, Posisi dan P/L Broker, dan Analisis lanjutan.</p>
       </Keterangan></div>
