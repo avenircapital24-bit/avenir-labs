@@ -460,14 +460,14 @@ const konsChartSvg = computed(() => {
                 :x2="konsChartSvg.W - konsChartSvg.right"
                 :y1="g.y"
                 :y2="g.y"
-                stroke="rgba(255,255,255,0.07)"
+                stroke="var(--oi-grid)"
                 stroke-dasharray="2 3"
               />
               <text
                 :x="konsChartSvg.left - 6"
                 :y="g.y + 3"
                 text-anchor="end"
-                fill="#7d8f86"
+                fill="var(--oi-sumbu)"
                 font-size="9.5"
                 class="num"
               >{{ g.label }}</text>
@@ -475,7 +475,7 @@ const konsChartSvg = computed(() => {
             <path v-if="konsChartSvg.areaPath" :d="konsChartSvg.areaPath" :fill="konsChartSvg.color" fill-opacity="0.12" />
             <path :d="konsChartSvg.linePath" fill="none" :stroke="konsChartSvg.color" stroke-width="2.2" />
             <g v-for="(c, ci) in konsChartSvg.coords" :key="ci">
-              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="konsChartSvg.color" stroke="#070E0B" stroke-width="1.5">
+              <circle :cx="c.x" :cy="c.y" r="3.5" :fill="konsChartSvg.color" stroke="var(--oi-sekat)" stroke-width="1.5">
                 <title>{{ c.label }}: {{ fmtPct(c.val) }}</title>
               </circle>
               <text
@@ -483,7 +483,7 @@ const konsChartSvg = computed(() => {
                 :x="c.x"
                 :y="c.y - 8"
                 :text-anchor="ci === 0 ? 'start' : ci === konsChartSvg.coords.length - 1 ? 'end' : 'middle'"
-                fill="#e2e8f0"
+                fill="var(--oi-teks)"
                 font-size="9"
                 font-weight="600"
                 class="num"
@@ -493,7 +493,7 @@ const konsChartSvg = computed(() => {
                 :x="c.x"
                 :y="konsChartSvg.H - 8"
                 :text-anchor="ci === 0 ? 'start' : ci === konsChartSvg.coords.length - 1 ? 'end' : 'middle'"
-                fill="#7d8f86"
+                fill="var(--oi-sumbu)"
                 font-size="8.5"
                 class="num"
               >{{ c.label }}</text>

@@ -262,7 +262,7 @@ function openIssuerDetail(ticker) {
           >
             <td>
               <b>{{ row.ticker }}</b>
-              <span v-if="row.koreksi" class="shBadge" style="margin-left: 5px; background: rgba(217, 155, 62, 0.14); color: #D99B3E;">
+              <span v-if="row.koreksi" class="shBadge" style="margin-left: 5px; background: rgba(217, 155, 62, 0.14); color: var(--oi-oranye);">
                 Koreksi
               </span>
               <div class="shSub">{{ truncateText(row.nama, 34) }}</div>
