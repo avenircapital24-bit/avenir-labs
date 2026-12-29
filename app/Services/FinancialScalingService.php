@@ -349,6 +349,66 @@ class FinancialScalingService
         return (float)$rates['avg'];
     }
 
+    /** Kurs bulat yang dulu dipakai menyimpan laporan dolar sebagai rupiah, per tahun laporan. Terbaca dari xlsx-nya: 15.000, 15.400, 15.800, lalu 16.000. */
+    public static function kursLama(int $tahun): float
+    {
+        return [2022 => 15000.0, 2023 => 15400.0, 2024 => 15800.0][$tahun] ?? ($tahun < 2022 ? 14500.0 : 16000.0);
+    }
+
+    /**
+     * Baris rupiah milik emiten pelapor dolar dikembalikan ke dolar, supaya semua kuartalnya dirupiahkan dengan kurs yang sama caranya.
+     * Tanpa ini neraca lama memakai kurs bulat dan neraca baru kurs penutupan, jadi asetnya terlihat naik sekitar 12% padahal hanya beda kurs.
+     *
+     * Kurs lama hanya dipakai kalau hampir semua angka di baris itu memang kelipatannya. Baris lain, dan angka lain di baris yang sama (misalnya capex
+     * dari sumber lain), dianggap sudah memakai kurs periodenya, jadi nilai rupiahnya tidak berubah.
+     *
+     * @param float|null $skala pembagi ke miliar rupiah dari skalaLaporan
+     */
+    public static function kembalikanDolar(object $r, ?float $skala): object
+    {
+        $d = clone $r;
+        $tahun = (int) ($r->year ?? 0);
+        $q = self::urutanLaporan($r) % 10;
+        $lama = self::kursLama($tahun);
+        $kurs = ['neraca' => CurrencyExchangeService::getQuarterRates($tahun, "Q{$q}")['closing'], 'arus' => CurrencyExchangeService::rataSejakAwalTahun($tahun, $q)];
+        $kali = 1e9 / ($skala ?: 1e9);
+        $bulat = function (float $v) use ($lama) {
+            $sisa = fmod(abs($v), $lama);
+
+            return min($sisa, $lama - $sisa) < 0.5;
+        };
+        $isi = array_filter(array_map(fn ($pos) => (float) ($r->$pos ?? 0) * $kali, array_combine($semua = array_merge(self::POS_NERACA, self::POS_ARUS), $semua)));
+        $barisLama = ($uji = array_diff_key($isi, ['capex' => 1, 'free_cash_flow' => 1])) && count(array_filter($uji, $bulat)) >= 0.8 * count($uji);
+        foreach ($isi as $pos => $v) {
+            $d->$pos = $v / ($barisLama && $bulat($v) ? $lama : $kurs[in_array($pos, self::POS_NERACA, true) ? 'neraca' : 'arus']);
+        }
+        foreach (['eps' => 'arus', 'bvps' => 'neraca'] as $pos => $jenis) {
+            if (isset($r->$pos) && is_numeric($r->$pos)) {
+                $d->$pos = (float) $r->$pos / ($barisLama ? $lama : $kurs[$jenis]);
+            }
+        }
+        if (isset($d->operating_cash_flow, $d->capex, $r->free_cash_flow)) {
+            $d->free_cash_flow = $d->operating_cash_flow - abs($d->capex);
+        }
+        $d->currency = 'USD';
+        $d->unit = 'full';
+
+        return $d;
+    }
+
+    private const POS_NERACA = [
+        'total_assets', 'cash_and_equivalents', 'inventory', 'accounts_receivable', 'receivables', 'current_assets', 'non_current_assets',
+        'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt', 'total_equity',
+    ];
+
+    private const POS_ARUS = [
+        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 'net_profit', 'net_profit_parent',
+        'selling_expenses', 'general_admin_expenses', 'other_operating_income', 'other_operating_expenses', 'interest_expense', 'finance_income', 'finance_cost',
+        'share_profit_associate', 'share_profit_jv', 'final_tax_expense', 'other_non_operating_income', 'other_non_operating_expense',
+        'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
+        'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow',
+    ];
+
     /**
      * Konversi seluruh atribut keuangan objek record ke satuan MILIAR IDR.
      */

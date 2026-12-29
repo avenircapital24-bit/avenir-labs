@@ -191,4 +191,19 @@ class SatuanLaporanTest extends TestCase
 
         $this->assertEqualsWithDelta(400.0, $peta[2023][1]['revenue'], 0.01);
     }
+
+    public function test_baris_rupiah_pelapor_dolar_dikembalikan_dengan_kurs_lamanya(): void
+    {
+        // Angka ADMR di database Live. Capex-nya dari sumber lain, jadi bukan kelipatan kurs lama.
+        $admr = (object) ['year' => 2024, 'quarter' => 'Q1', 'period_type' => 'Quarterly', 'currency' => 'IDR', 'unit' => 'full', 'revenue' => 4337663633400.0, 'net_profit' => 1833540656600.0,
+            'total_assets' => 28161151756600.0, 'total_equity' => 18214575892200.0, 'operating_cash_flow' => 2207650844600.0, 'capex' => 1223771983000.0, 'free_cash_flow' => 983878861600.0, 'eps' => 44.85];
+        $d = FinancialScalingService::kembalikanDolar($admr, 1e9);
+        $this->assertSame(['USD', 'full', 274535673.0, 1782351377.0], [$d->currency, $d->unit, $d->revenue, $d->total_assets]);
+        $this->assertGreaterThan(1.0, abs($d->capex - 1223771983000 / 15800));
+        $this->assertEqualsWithDelta($d->operating_cash_flow - $d->capex, $d->free_cash_flow, 0.01);
+
+        // Laporan yang memang rupiah: hanya sebagian angkanya kebetulan kelipatan 16.000, jadi semuanya memakai kurs periodenya
+        $rupiah = (object) ['year' => 2025, 'quarter' => 'Q4', 'period_type' => 'Quarterly', 'currency' => 'IDR', 'unit' => 'full', 'revenue' => 800000000000.0, 'net_profit' => 81000000000.5, 'total_assets' => 1600000000000.0, 'total_equity' => 700123000001.0];
+        $this->assertGreaterThan(1e5, abs(FinancialScalingService::kembalikanDolar($rupiah, 1e9)->total_assets - 1e8));
+    }
 }

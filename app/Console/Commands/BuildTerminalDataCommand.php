@@ -21,6 +21,9 @@ class BuildTerminalDataCommand extends Command
                             {--tab=all : Filter modul/tab spesifik (all, fundamental, risk, flow, core)} 
                             {--force : Paksa rebuild ulang}';
 
+    /** @var array<string, int> kode emiten yang xlsx-nya dalam dolar */
+    private array $pelaporDolar = [];
+
     /**
      * The console command description.
      *
@@ -365,6 +368,11 @@ class BuildTerminalDataCommand extends Command
                 $aQuery->whereIn('kode', [$targetTicker, "{$targetTicker}.JK"]);
             }
             $allAnnualByCode = $aQuery->get()->groupBy(fn($r) => strtoupper(trim(str_replace('.JK', '', $r->kode))));
+        }
+
+        // Pelapor dolar yang ringkasannya masih rupiah semua (BUMI) dikenali dari xlsx-nya.
+        if (Schema::hasTable('fs_filings')) {
+            $this->pelaporDolar = DB::table('fs_filings')->where('is_current_published', true)->where('currency', 'USD')->distinct()->pluck('kode')->flip()->all();
         }
 
         $issList = [];
@@ -773,6 +781,14 @@ class BuildTerminalDataCommand extends Command
         ?array $riskDataObj,
         array $pythonEpsMap = []
     ): ?array {
+        // Baris tahunan rupiah milik pelapor dolar memakai kurs lain lagi (ADMR 2025: 16.736) dan sering tanpa laba induk, jadi diganti laporan Q4-nya.
+        $dolar = fn ($r) => (bool) preg_match('/usd|dollar/i', (string) ($r->currency ?? ''));
+        $pelaporDolar = isset($this->pelaporDolar[$code]) || $items->contains($dolar);
+        if ($pelaporDolar) {
+            $adaQ4 = $items->filter(fn ($r) => str_contains(strtoupper((string) ($r->quarter ?? '')), 'Q4'))->pluck('year')->map(fn ($y) => (int) $y)->all();
+            $annualItemsForCode = $annualItemsForCode->reject(fn ($r) => !$dolar($r) && in_array((int) $r->year, $adaQ4, true))->values();
+        }
+
         // Resilient fallback: Synthesize annual from Q4 if missing
         $existingAnnYears = $annualItemsForCode->pluck('year')->map(fn($y) => (int)$y)->toArray();
         $q4Items = $items->filter(function ($fItem) {
@@ -924,7 +940,7 @@ class BuildTerminalDataCommand extends Command
             $c = strtolower(trim((string)($item->currency ?? '')));
             return str_contains($c, 'usd') || str_contains($c, 'dollar');
         })->count();
-        $isOriginallyUsd = $usdCount > 0;
+        $isOriginallyUsd = $usdCount > 0 || $pelaporDolar;
 
         $populateOperatingProfit = function ($rec) {
             if ((!isset($rec->operating_profit) || $rec->operating_profit === null)
@@ -943,6 +959,18 @@ class BuildTerminalDataCommand extends Command
             foreach ($daftar as $item) $semuaLaporan[spl_object_id($item)] = $item;
         }
         $skalaLaporan = \App\Services\FinancialScalingService::skalaLaporan($semuaLaporan, $expectedCapOrEquity, $marketCapInBillion, $stockShares);
+
+        if ($isOriginallyUsd) {
+            $keDolar = function ($item) use (&$skalaLaporan, $dolar) {
+                if ($dolar($item)) return $item;
+                $s = $skalaLaporan[spl_object_id($item)];
+                $baru = \App\Services\FinancialScalingService::kembalikanDolar($item, $s['skala']);
+                $skalaLaporan[spl_object_id($baru)] = ['skala' => null, 'ragu' => $s['ragu']];
+                return $baru;
+            };
+            $allFinancials = $allFinancials->map($keDolar);
+            $annualItemsForCode = $annualItemsForCode->map($keDolar);
+        }
 
         $convertRecordFields = function ($item) use ($expectedCapOrEquity, $populateOperatingProfit, $skalaLaporan) {
             return \App\Services\FinancialScalingService::convertRecord($populateOperatingProfit(clone $item), null, $expectedCapOrEquity, $skalaLaporan[spl_object_id($item)]['skala'] ?? null);
