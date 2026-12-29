@@ -5,23 +5,48 @@ import { readFileSync } from 'node:fs';
 
 const baca = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const sumber = baca('resources/js/Composables/useKontrasIsi.js').replace(/import[^\n]+\n/, '').replace(/^export /gm, '');
-const { uraiWarna, warnaPengganti, latarTampil } = new Function(`${sumber}; return { uraiWarna, warnaPengganti, latarTampil };`)();
+const { uraiWarna, warnaPengganti, rapikanKontras, langkahKontras } = new Function(`${sumber}; return { uraiWarna, warnaPengganti, rapikanKontras, langkahKontras };`)();
 const w = uraiWarna;
 const bulat = c => c && c.map(v => Math.round(v * 100) / 100).map((v, i) => (i < 3 ? Math.round(v) : v));
 
-// elemen tiruan secukupnya: gaya, induk, dan anak
-const el = (gaya = {}, anak = [], media = false) => {
-  const e = { gaya, anak, media, parentElement: null };
+// DOM tiruan secukupnya, jumlah pembacaan gaya ikut dihitung
+const el = (css = {}, anak = [], tag = 'div') => {
+  const atribut = {};
+  const sebaris = {};
+  const e = {
+    css, anak, tag, atribut, sebaris, parentElement: null, isConnected: true, offsetHeight: 0,
+    firstChild: css.teks ? { nodeType: 3, data: 'Teks', nextSibling: null } : null,
+    semua: () => anak.flatMap(a => [a, ...a.semua()]),
+    matches: pilihan => pilihan.split(', ').includes(tag),
+    querySelectorAll: p => (p === '*' ? e.semua() : e.semua().filter(x => 'data-kontras' in x.atribut)),
+    querySelector: p => e.querySelectorAll(p)[0] || null,
+    getBoundingClientRect: () => ({ width: 0, left: 0, right: 0, top: 0, bottom: 0 }),
+    hasAttribute: n => n in atribut,
+    getAttribute: n => atribut[n] ?? null,
+    setAttribute: (n, v) => { atribut[n] = v; },
+    removeAttribute: n => { delete atribut[n]; },
+    style: {
+      getPropertyValue: n => sebaris[n] || '',
+      getPropertyPriority: () => '',
+      setProperty: (n, v) => { sebaris[n] = v; },
+      removeProperty: n => { delete sebaris[n]; },
+    },
+  };
   anak.forEach(a => { a.parentElement = e; });
-  e.semua = () => anak.flatMap(a => [a, ...a.semua()]);
-  e.querySelectorAll = () => e.semua();
-  e.contains = x => x === e || e.semua().includes(x);
-  e.matches = () => media;
-  e.getBoundingClientRect = () => ({ width: 0 });
   return e;
 };
-const gaya = (e, semu) => (semu ? e.gaya[semu] : { position: 'static', backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)', ...e.gaya });
-const latar = (kotak, teks) => latarTampil(teks, el({}, [kotak]), gaya);
+const DASAR = { position: 'static', backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)' };
+let dibaca = 0;
+const gaya = (e, semu) => {
+  dibaca++;
+  if (semu) return e.css[semu];
+  let warna = '';
+  for (let x = e; x && !warna; x = x.parentElement) warna = x.sebaris.color || x.css.color || '';
+  return { ...DASAR, ...e.css, color: warna || 'rgb(23, 33, 26)' };
+};
+const GELAP = 'rgb(15, 31, 23)';
+const TERANG = 'rgb(244, 248, 245)';
+const rapikan = kotak => rapikanKontras(el({}, [kotak]), gaya);
 
 test('warna rgb, oklch bawaan Tailwind, dan hasil color-mix terbaca', () => {
   assert.deepEqual(bulat(w('rgba(1, 2, 3, 0.5)')), [1, 2, 3, 0.5]);
@@ -40,22 +65,47 @@ test('hanya teks yang sulit dibaca yang diganti', () => {
 });
 
 test('latar dinilai dari kotak di dalam isi riset, bukan dari halaman', () => {
-  const t = el();
-  assert.deepEqual(latar(el({ backgroundColor: 'rgb(16, 23, 19)' }, [t]), t), [[16, 23, 19, 1]]);
-  const u = el();
-  assert.equal(latar(el({}, [u]), u), null);
+  const t = el({ teks: 1 });
+  assert.equal(rapikan(el({ backgroundColor: GELAP }, [t])), 1);
+  assert.equal(t.sebaris.color, TERANG);
+  assert.equal(rapikan(el({ color: 'rgb(255, 255, 255)' }, [el({ teks: 1 })])), 0);
 });
 
 test('judul di atas foto dibiarkan', () => {
-  const dariFoto = (kotak, teks) => assert.equal(latar(kotak, teks), null);
-  const a = el({ position: 'relative' });
-  dariFoto(el({ backgroundColor: 'rgb(238, 238, 238)' }, [el({ position: 'absolute' }, [], true), a]), a);
-  const b = el();
-  dariFoto(el({ backgroundColor: 'rgb(238, 238, 238)' }, [el({}, [], true), el({ position: 'absolute' }, [b])]), b);
-  const c = el();
-  dariFoto(el({ backgroundColor: 'rgb(238, 238, 238)', '::before': { content: '""', position: 'absolute', backgroundImage: 'url("a.jpg")' } }, [c]), c);
-  const d = el();
-  dariFoto(el({ backgroundImage: 'url("a.jpg")', backgroundColor: 'rgb(238, 238, 238)' }, [d]), d);
+  const muda = { backgroundColor: 'rgb(238, 238, 238)', color: 'rgb(255, 255, 255)' };
+  const teks = () => el({ teks: 1 });
+  assert.equal(rapikan(el(muda, [teks()])), 1); // pembanding tanpa foto
+  assert.equal(rapikan(el(muda, [el({ position: 'absolute' }, [], 'img'), teks()])), 0);
+  assert.equal(rapikan(el(muda, [el({}, [], 'img'), el({ position: 'absolute' }, [teks()])])), 0);
+  assert.equal(rapikan(el({ ...muda, '::before': { content: '""', position: 'absolute', backgroundImage: 'url("a.jpg")' } }, [teks()])), 0);
+  assert.equal(rapikan(el({ ...muda, backgroundImage: 'url("a.jpg")' }, [teks()])), 0);
+});
+
+test('dihitung ulang tidak mengubah hasil, dan warna kembali kalau kotaknya sudah tidak gelap', () => {
+  const t = el({ teks: 1 });
+  const kotak = el({ backgroundColor: GELAP }, [t]);
+  const wadah = el({}, [kotak]);
+  rapikanKontras(wadah, gaya);
+  rapikanKontras(wadah, gaya);
+  assert.equal(t.sebaris.color, TERANG);
+  kotak.css.backgroundColor = 'rgb(255, 255, 255)';
+  rapikanKontras(wadah, gaya);
+  assert.deepEqual([t.sebaris, t.atribut], [{}, {}]);
+});
+
+test('kerjanya sebanding dengan panjang laporan dan terbagi jadi banyak langkah', () => {
+  const tabel = baris => el({ backgroundColor: 'rgb(255, 255, 255)' }, Array.from({ length: baris }, (_, i) => (
+    el(i % 2 ? { backgroundColor: GELAP } : {}, Array.from({ length: 8 }, () => el({ teks: 1 }))))));
+  [200, 2000].forEach(baris => {
+    dibaca = 0;
+    const kerja = langkahKontras(el({}, [tabel(baris)]), gaya);
+    let langkah = 0;
+    let r = kerja.next();
+    for (; !r.done; r = kerja.next()) langkah++;
+    assert.equal(r.value, baris * 4); // tulisan di baris gelap
+    assert.ok(dibaca <= (baris * 9 + 1) * 3, `${dibaca} pembacaan gaya`);
+    assert.ok(langkah > (baris * 9) / 50, `${langkah} langkah`);
+  });
 });
 
 test('tombol dan tab dilewati, dan penilaian jalan sesudah skrip isi riset', () => {
