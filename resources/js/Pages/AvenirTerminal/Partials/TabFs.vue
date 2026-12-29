@@ -5,7 +5,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PilihMenu from './PilihMenu.vue';
-import { satuan } from '@/terminal/satuan.mjs';
+import { satuan, TINGKAT_KMBT } from '@/terminal/satuan.mjs';
 
 const JENIS = [['income', 'Laba Rugi'], ['balance', 'Neraca'], ['cashflow', 'Arus Kas']];
 const PERIODE = [['tahunan', 'Tahunan'], ['kuartalan', 'Kuartalan'], ['kumulatif', 'Kumulatif']];
@@ -22,6 +22,8 @@ const gagal = ref(false);
 const cari = ref('');
 const lipat = ref({}); // kunci judul -> true kalau ditutup
 const rinci = ref(null);
+const layarHp = window.matchMedia('(max-width: 767px)'), hp = ref(layarHp.matches), gantiLayar = e => { hp.value = e.matches; };
+const utuh = ref(null); // di HP: akun yang namanya sedang ditampilkan lengkap
 const simpanan = new Map();
 let giliran = 0, bagan = null, pengamat = null;
 
@@ -80,6 +82,33 @@ const baris = computed(() => {
 });
 const terbuka = b => punyaAnak.value.has(b.k) && (!!cari.value.trim() || !tertutup(b));
 
+// ---- nama akun di HP ----
+/** Bagian depan yang sama dengan judul di atasnya diganti "…", supaya yang membedakan akunnya tetap terbaca di dua baris. Nama lengkapnya saat diketuk. */
+const kata = s => s.split(' '), polos = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+function namaPendek(b, perKunci) {
+  const jumlah = /^jumlah /i.test(b.nama), k = kata(jumlah ? b.nama.slice(7) : b.nama);
+  const judul = jumlah && laporan.value.baris.find(j => j.peran === 'HEADING' && polos(j.nama) === polos(b.nama.slice(7)));
+  if (judul) { const s = namaPendek(judul, perKunci); return s === judul.nama ? b.nama : `Jumlah ${s}`; }
+  let sama = 0;
+  for (let i = perKunci.get(b.induk); i; i = perKunci.get(i.induk)) {
+    const j = kata(i.nama);
+    let n = 0;
+    while (n < k.length && n < j.length && polos(k[n]) === polos(j[n])) n++;
+    sama = Math.max(sama, n);
+  }
+  return sama >= 3 && sama < k.length ? `${jumlah ? 'Jumlah ' : ''}… ${k.slice(sama).join(' ')}` : b.nama;
+}
+const pendek = computed(() => {
+  if (!hp.value) return new Map();
+  const perKunci = new Map(laporan.value.baris.map(b => [b.k, b]));
+  return new Map(laporan.value.baris.map(b => [b.k, namaPendek(b, perKunci)]));
+});
+const namaTampil = b => (utuh.value === b.k ? b.nama : pendek.value.get(b.k) ?? b.nama);
+function ketuk(b) {
+  if (hp.value) utuh.value = utuh.value === b.k ? null : b.k;
+  lipatSatu(b);
+}
+
 // ---- angka ----
 const perSaham = b => b.peran === 'EPS';
 /** Pembagi tampilan persen: pendapatan untuk laba rugi dan arus kas, jumlah aset untuk neraca. */
@@ -89,7 +118,7 @@ const pembagi = computed(() => {
   return kolom.value.map(p => per.get(p.kunci) ?? null);
 });
 const dasarPersen = computed(() => (jenis.value === 'balance' ? 'jumlah aset' : data.value?.laporan?.income?.grafik?.dasar ?? 'pendapatan'));
-const uang = v => satuan(v, { tetap: Math.abs(v) >= 1e12 });
+const uang = (v, tetap = Math.abs(v) >= 1e12) => satuan(v, { tetap, tingkat: TINGKAT_KMBT });
 const angka = (v, d) => v.toLocaleString('id-ID', { maximumFractionDigits: d });
 function isi(b, i) {
   let v = b.nilai[i];
@@ -103,7 +132,8 @@ function isi(b, i) {
 }
 const merah = (b, i) => b.nilai[i] < 0 && !b.kurang && !/^(beban|pembayaran|pembentukan)/i.test(b.nama);
 const kosong = (b, i) => b.nilai[i] === null || b.nilai[i] === undefined;
-const kelas = b => ({ 'row-bold': b.peran === 'HEADING' && b.lvl < 2, 'row-highlight': b.peran === 'TOTAL', 'row-parent': punyaAnak.value.has(b.k), 'fs-pecahan': punyaAnak.value.has(b.k) && b.lvl >= 2 && b.dihitung !== 'jumlah', 'sub-row': b.peran === 'DETAIL' && b.lvl > 0 });
+const tanpaAngka = b => b.peran === 'HEADING' && terbuka(b) && b.nilai.every((_, i) => isi(b, i) === '' && !(b.tahan?.[i] && !b.dihitung));
+const kelas = b => ({ 'fs-judul': tanpaAngka(b), 'row-bold': b.peran === 'HEADING' && b.lvl < 2, 'row-highlight': b.peran === 'TOTAL', 'row-parent': punyaAnak.value.has(b.k), 'fs-pecahan': punyaAnak.value.has(b.k) && b.lvl >= 2 && b.dihitung !== 'jumlah', 'sub-row': b.peran === 'DETAIL' && b.lvl > 0 });
 
 // ---- asal angka, dibuka dengan mengetuk angkanya ----
 /** Angka kuartal yang tidak bisa dipisahkan karena akunnya hanya ada di salah satu dari dua laporan yang diselisihkan. */
@@ -189,7 +219,7 @@ function gambar() {
         },
         scales: {
           x: { ticks: { color: abu }, grid },
-          y: { position: 'left', ticks: { color: abu, callback: v => satuan(v) }, grid },
+          y: { position: 'left', ticks: { color: abu, callback: v => uang(v, false) }, grid },
           ...(jenis.value === 'income' ? { y1: { position: 'right', ticks: { color: '#4DD0E1', callback: v => `${v}%` }, grid: { drawOnChartArea: false } } } : {}),
         },
       },
@@ -215,7 +245,8 @@ onMounted(() => {
     pengamat.observe(el, { childList: true, characterData: true, subtree: true });
   }
 });
-onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
+onMounted(() => layarHp.addEventListener('change', gantiLayar));
+onBeforeUnmount(() => { layarHp.removeEventListener('change', gantiLayar); pengamat?.disconnect(); bagan?.destroy(); });
 </script>
 
 <template>
@@ -252,11 +283,12 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
         </div>
       </div>
 
-      <div class="card fs-content-card">
+      <div class="card fs-content-card" :class="{ 'fs-padat': tampilan === 'table' }">
         <div class="chd" style="margin-bottom:14px">
           <div class="chd-left">
             <div class="t">Laporan Keuangan {{ kode }}</div>
             <div class="h">{{ { income: 'Laba rugi', balance: 'Neraca', cashflow: 'Arus kas' }[jenis] }} &middot; {{ periode }} &middot; {{ mode === 'currency' ? uangTampil : 'Persentase' }}<template v-if="data?.terakhir"> &middot; laporan terakhir {{ data.terakhir }}</template></div>
+            <div v-if="mode === 'currency' && kolom.length" class="h fs-huruf">K ribu, M juta, B miliar, T triliun</div>
           </div>
           <div v-if="tampilan === 'table' && kolom.length" class="fs-kanan">
             <input v-model="cari" type="search" class="fs-cari" placeholder="Cari akun" aria-label="Cari akun" autocomplete="off">
@@ -293,11 +325,11 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="b in baris" :key="b.k" :class="kelas(b)" @click="lipatSatu(b)">
+                <tr v-for="b in baris" :key="b.k" :class="kelas(b)" @click="ketuk(b)">
                   <td>
-                    <span class="fs-nama" :style="{ paddingLeft: `${b.lvl * 12}px` }">
-                      <button v-if="punyaAnak.has(b.k)" type="button" class="fs-buka" :aria-expanded="terbuka(b)" :title="b.en"><span class="chevron">{{ terbuka(b) ? '▼' : '▶' }}</span>{{ b.nama }}</button>
-                      <span v-else :title="b.en">{{ b.nama }}</span>
+                    <span class="fs-nama" :class="{ 'fs-utuh': utuh === b.k }" :style="{ paddingLeft: `${b.lvl * (hp ? 5 : 12)}px` }">
+                      <button v-if="punyaAnak.has(b.k)" type="button" class="fs-buka" :aria-expanded="terbuka(b)" :title="b.en"><span class="chevron">{{ terbuka(b) ? '▼' : '▶' }}</span><span class="fs-teks">{{ namaTampil(b) }}</span></button>
+                      <span v-else class="fs-teks" :title="b.en">{{ namaTampil(b) }}</span>
                     </span>
                   </td>
                   <td v-for="(p, i) in kolom" :key="p.kunci" :class="{ neg: merah(b, i), 'fs-kosong': kosong(b, i) }">
@@ -686,6 +718,77 @@ onBeforeUnmount(() => { pengamat?.disconnect(); bagan?.destroy(); });
   #v-fs .fs-table tbody td:first-child:last-child {
     position: static;
     box-shadow: none;
+  }
+}
+/* Di desktop lebar tabel mengikuti banyaknya periode, supaya nama akun dan angkanya berdekatan. */
+@media (min-width: 768px) {
+  #v-fs .fs-control-card,
+  #v-fs .fs-padat {
+    grid-column: 1 / -1 !important;
+    justify-self: start;
+    width: fit-content !important;
+    min-width: min(772px, 100%) !important;
+    max-width: 100%;
+  }
+  .fs-padat .fs-table {
+    width: max-content;
+    min-width: 100%;
+  }
+  .fs-padat .col-item {
+    width: 400px;
+  }
+  .fs-padat .fs-nama {
+    max-width: 376px;
+  }
+  .fs-padat .fs-catatan {
+    width: 0;
+    min-width: 100%;
+  }
+}
+/* Di HP kolom nama sempit dan paling banyak dua baris, supaya layar terpakai untuk angkanya. Nama lengkapnya muncul saat diketuk. */
+@media (max-width: 767px) {
+  #v-fs .fs-table tr > :first-child {
+    width: clamp(118px, 33vw, 150px) !important;
+    min-width: clamp(118px, 33vw, 150px) !important;
+    max-width: clamp(118px, 33vw, 150px) !important;
+    padding-left: 0 !important;
+  }
+  #v-fs .fs-table :is(td, th) {
+    padding: 4px !important;
+    font-size: 11.5px !important;
+    line-height: 1.25;
+  }
+  #v-fs .fs-table .col-val {
+    min-width: 58px !important;
+  }
+  .fs-nama:not(.fs-utuh) .fs-teks {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .row-highlight .fs-nama:not(.fs-utuh) .fs-teks {
+    -webkit-line-clamp: 3;
+  }
+  /* Judul yang barisnya memang tanpa angka memakai lebar layar, jadi cukup satu baris. */
+  .fs-judul .fs-nama:not(.fs-utuh) .fs-teks {
+    display: block;
+    width: max-content;
+    max-width: calc(100vw - 64px);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .fs-judul .fs-utuh .fs-teks {
+    width: calc(100vw - 64px);
+  }
+  .fs-buka {
+    display: flex;
+    align-items: baseline;
+  }
+  .fs-buka .chevron {
+    flex: none;
+    width: 11px;
+    margin-right: 2px;
   }
 }
 @media (min-width: 768px) and (max-width: 1100px) {
