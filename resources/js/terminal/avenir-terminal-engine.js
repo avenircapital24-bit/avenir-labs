@@ -11739,163 +11739,11 @@ function satuanMeragukan(code) {
   return lompat(Q?.as) && (lompat(Q?.rev_q) || lompat(Q?.eq));
 }
 
-/* Rincian pendapatan per segmen dari data kuartalan, dicocokkan dengan pendapatan kuartal itu. */
-function _skSegmen(f, qIdxs, rev) {
-  const segMap = new Map();
-  const PARENT_SEG_RE = /^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i;
-  const SUB_SEG_RE = /^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i;
-  const CANON_SEG = {
-    'ethanol': 'Etanol',
-    'etanol': 'Etanol',
-    'carbon dioxide': 'Karbon dioksida',
-    'karbon dioksida': 'Karbon dioksida',
-    'fertilizer': 'Pupuk',
-    'fertilizers': 'Pupuk',
-    'pupuk': 'Pupuk',
-    'others': 'Lainnya',
-    'other': 'Lainnya',
-    'lain lain': 'Lainnya',
-    'lainnya': 'Lainnya',
-    'coal': 'Batubara',
-    'coal sales': 'Penjualan batubara',
-    'penjualan batubara': 'Penjualan batubara',
-    'logistics': 'Logistik',
-    'logistik': 'Logistik',
-    'gold': 'Emas',
-    'emas': 'Emas',
-    'nickel ore': 'Bijih nikel',
-    'bijih nikel': 'Bijih nikel',
-    'ferronickel': 'Feronikel',
-    'feronikel': 'Feronikel',
-  };
-  const cleanSegLabel = (s) => String(s || '').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[.,;:\-]+|[.,;:\-]+$/g, '').trim();
-  const canonSegKey = (s) => {
-    let k = cleanSegLabel(s).toLowerCase()
-      .replace(/\bservices\b/g, 'service')
-      .replace(/\bproducts\b/g, 'product')
-      .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (CANON_SEG[k]) return CANON_SEG[k].toLowerCase();
-    return k;
-  };
-  const segLabels = new Map();
-  const canonSegName = (s) => {
-    const clean = cleanSegLabel(s);
-    const key = canonSegKey(clean);
-    const mapped = CANON_SEG[key];
-    const preferred = mapped || clean;
-    if (!segLabels.has(key)) {
-      segLabels.set(key, preferred);
-    } else {
-      const cur = segLabels.get(key);
-      if (!mapped && /[A-Z]/.test(preferred) && /^[a-z\s]+$/.test(cur)) {
-        segLabels.set(key, preferred);
-      }
-    }
-    return key;
-  };
-  let allQuartersHaveSegs = qIdxs.length > 0;
-  const _getCleanSegs = (idx) => {
-    if (!Array.isArray(f.rev_segments) || idx < 0 || idx >= f.rev_segments.length) return [];
-    const arr = Array.isArray(f.rev_segments[idx]) ? f.rev_segments[idx] : [];
-    const hasLeaf = arr.some(s => {
-      const nm = cleanSegLabel(s?.name || s?.label || '');
-      const val = Number(s?.value ?? s?.val ?? 0);
-      return nm && val > 0 && !PARENT_SEG_RE.test(nm) && !SUB_SEG_RE.test(nm);
-    });
-    const merged = new Map();
-    arr.forEach(s => {
-      const nm = cleanSegLabel(s?.name || s?.label || '');
-      const val = Number(s?.value ?? s?.val ?? 0);
-      if (!nm || val <= 0 || PARENT_SEG_RE.test(nm)) return;
-      if (hasLeaf && SUB_SEG_RE.test(nm)) return;
-      const key = canonSegName(nm);
-      merged.set(key, (merged.get(key) || 0) + val);
-    });
-    return Array.from(merged.entries()).map(([name, val]) => ({ name, val }));
-  };
-  const _parseYrQ = (lbl) => {
-    const mm = String(lbl || '').match(/(\d{2,4})\s*Q([1-4])/i);
-    return mm ? { y: mm[1], q: Number(mm[2]) } : null;
-  };
-  const _ytdRevFor = (idx) => {
-    const cur = _parseYrQ(f.labels[idx]);
-    if (!cur) return (Number(f.rev_q?.[idx]) || 0) * 1000;
-    let sum = 0;
-    for (let j = 0; j <= idx; j++) {
-      const p = _parseYrQ(f.labels[j]);
-      if (p && p.y === cur.y && p.q <= cur.q) sum += (Number(f.rev_q?.[j]) || 0);
-    }
-    return sum * 1000;
-  };
-  const _alignUnit = (segs, targetRevK) => {
-    const rawS = segs.reduce((a, s) => a + s.val, 0);
-    if (rawS <= 0 || targetRevK <= 0) return { segs, factor: 1, isYtd: false };
-    const factors = [1e-6, 1e-3, 1, 1e3, 1e6];
-    let bestF = 1, bestErr = Infinity;
-    factors.forEach(fc => {
-      const err = Math.abs(Math.log10((rawS * fc) / targetRevK));
-      if (err < bestErr) { bestErr = err; bestF = fc; }
-    });
-    return {
-      segs: segs.map(s => ({ name: s.name, val: s.val * bestF })),
-      factor: bestF,
-      sum: rawS * bestF,
-    };
-  };
-
-  let validQCount = 0;
-  let partialReconciled = false;
-  if (Array.isArray(f.rev_segments)) {
-    qIdxs.forEach(idx => {
-      const curClean = _getCleanSegs(idx);
-      if (curClean.length < 2) return;
-      const revK = (Number(f.rev_q?.[idx]) || 0) * 1000;
-      const ytdK = _ytdRevFor(idx);
-      const curInfo = _parseYrQ(f.labels[idx]);
-      // Cek apakah raw segs merupakan YTD kumulatif (misal Q2/Q3/Q4 > 1.25x rev_q standalone dan dekat dengan ytdK)
-      const asStandalone = _alignUnit(curClean, revK);
-      const asYtd = _alignUnit(curClean, ytdK);
-      const isYtd = curInfo && curInfo.q > 1 && ytdK > revK * 1.25 &&
-        Math.abs(asYtd.sum - ytdK) / Math.max(ytdK, 1) < Math.abs(asStandalone.sum - revK) / Math.max(revK, 1);
-
-      if (isYtd && idx > 0) {
-        const prevClean = _getCleanSegs(idx - 1);
-        const prevInfo = _parseYrQ(f.labels[idx - 1]);
-        if (prevClean.length >= 2 && prevInfo && prevInfo.y === curInfo.y) {
-          const prevYtdK = _ytdRevFor(idx - 1);
-          const prevAligned = _alignUnit(prevClean, prevYtdK);
-          const prevMap = new Map();
-          prevAligned.segs.forEach(s => prevMap.set(s.name, (prevMap.get(s.name) || 0) + s.val));
-          let qDiffSum = 0;
-          const diffs = [];
-          asYtd.segs.forEach(s => {
-            const diff = s.val - (prevMap.get(s.name) || 0);
-            if (diff > 0) { diffs.push({ name: s.name, val: diff }); qDiffSum += diff; }
-          });
-          if (revK > 0 && Math.abs(qDiffSum - revK) / revK <= 0.04) {
-            diffs.forEach(d => segMap.set(d.name, (segMap.get(d.name) || 0) + d.val));
-            validQCount++;
-            partialReconciled = true;
-            return;
-          }
-        }
-      }
-
-      const bench = isYtd ? ytdK : revK;
-      const chosen = isYtd ? asYtd : asStandalone;
-      if (bench > 0 && Math.abs(chosen.sum - bench) / bench <= 0.04) {
-        chosen.segs.forEach(s => segMap.set(s.name, (segMap.get(s.name) || 0) + s.val));
-        validQCount++;
-        partialReconciled = true;
-      }
-    });
-  }
-  const validSegs = Array.from(segMap.entries()).map(([key, val]) => ({ name: segLabels.get(key) || key, val }));
-  const rawSum = validSegs.reduce((a, s) => a + s.val, 0);
-  const fullReconciled = validQCount === qIdxs.length && validSegs.length >= 2 && rawSum > 0 && (Math.abs(rawSum - rev) / rev <= 0.035);
-  return { validSegs, rawSum, fullReconciled, partialReconciled, validQCount };
+/* Jenis pendapatan dari catatan xlsx (rev_segments), untuk "banyak" kuartal yang berakhir di "nomor". Aturan cocoknya ada di arus-laba-rugi.mjs.
+   Laporan dolar di ringkasan sudah dirupiahkan dengan kurs tiap kuartal, jadi baru bisa dicocokkan kalau pendapatan aslinya (rev_lapor) ikut dikirim. */
+function _skJenisPendapatan(f, nomor, banyak, acuan) {
+  if (!Array.isArray(f?.rev_segments) || !Array.isArray(f.labels) || (!acuan && f.usd && !f.rev_lapor?.length)) return null;
+  return window.avenirArus?.jenisRingkasan?.({ nomor: f.labels.map((_, j) => nomorKuartal(f, j)), pendapatan: f.rev_q || [], segmen: f.rev_segments, lapor: f.usd ? f.rev_lapor : null }, nomor, banyak, acuan) || null;
 }
 
 /* ---------- Sankey dari xlsx IDX ----------
@@ -11920,16 +11768,9 @@ const _skMataUang = u => (u === 'USD' ? 'US$' : !u || u === 'IDR' ? 'Rp' : u + '
 
 function _skBuildDariLaporan(code, data, isDetailed) {
   // Segmen tidak ada di laba rugi xlsx, jadi hanya dipakai kalau kuartalnya sama dan jumlahnya cocok dengan pendapatan di laporan
-  const segmen = ({ akhir, kuartal, pendapatan, uang }) => {
-    if (satuanMeragukan(code)) return null;
-    const f = getOrBuildFinData(code), n = (f?.labels || []).findIndex(l => trQ(l) === akhir), qIdxs = Array.from({ length: kuartal }, (_, x) => n - kuartal + 1 + x);
-    if (n < 0 || qIdxs[0] < 0 || !Array.isArray(f.rev_segments) || qIdxs.some((j, x) => x && nomorKuartal(f, j) !== nomorKuartal(f, j - 1) + 1)) return null;
-    const rev = qIdxs.reduce((a, j) => a + (Number(f.rev_q?.[j]) || 0) * 1000, 0), S = rev > 0 ? _skSegmen(f, qIdxs, rev) : null;
-    // Ringkasannya sudah dirupiahkan, jadi laporan dolar hanya bisa dicocokkan porsinya
-    if (!S?.fullReconciled || (uang === 'IDR' && Math.abs(rev * 1e6 - pendapatan) > pendapatan * 0.01)) return null;
-    const besar = S.validSegs.filter(x => x.val / S.rawSum >= 0.02).sort((a, b) => b.val - a.val), kecil = S.rawSum - besar.reduce((a, x) => a + x.val, 0);
-    if (kecil > 0) besar.push({ name: 'Jenis lainnya', val: kecil });
-    return besar.length > 1 ? besar.map(x => ({ nama: x.name, porsi: x.val / S.rawSum })) : null;
+  const segmen = ({ akhir, kuartal, acuan }) => {
+    const f = getOrBuildFinData(code), n = (f?.labels || []).findIndex(l => trQ(l) === akhir);
+    return n < 0 ? null : _skJenisPendapatan(f, nomorKuartal(f, n), kuartal, acuan);
   };
   const m = window.avenirArus.susunArus(data, { basis: ['q', 'ytd'].includes(FCH.snkB) ? FCH.snkB : 'ttm', rinci: isDetailed, padat: !isDetailed && _skHp(), segmen });
   if (!m || m.kosong) return null;
@@ -11937,10 +11778,12 @@ function _skBuildDariLaporan(code, data, isDetailed) {
   m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x); };
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
-  const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd' });
+  const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd', segmen });
+  m.bukaYtd = !!(segmenYtd && segmenYtd.rincian);
   m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.rincian === 'segmen' ? `Segmen operasi dari ${m.sumberSegmen}.`
     : m.rincian === 'jenis' ? 'Kolom paling kiri adalah jenis pendapatan dari catatan xlsx, bukan segmen operasi.'
-    : segmenYtd?.rincian === 'segmen' ? 'Segmen operasi emiten ini ada untuk angka sejak awal tahun, buka YTD.' : 'Segmen operasi tidak dimuat di xlsx IDX, jadi baru tampil kalau catatan laporan keuangannya sudah dimasukkan.');
+    : segmenYtd?.rincian === 'segmen' ? 'Segmen operasi emiten ini ada untuk angka sejak awal tahun, buka YTD.'
+    : segmenYtd?.rincian === 'jenis' ? 'Jenis pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : 'Segmen operasi tidak dimuat di xlsx IDX, jadi baru tampil kalau catatan laporan keuangannya sudah dimasukkan.');
   return m;
 }
 
@@ -11955,6 +11798,15 @@ function _skJenisKeuangan(code) {
 }
 
 const _skSyariah = code => /syariah/i.test(byCode.get(code)?.n || '') || ['BRIS', 'BTPS', 'PNBS', 'BANK'].includes(code);
+
+/* Selama pengguna belum memilih tombolnya, diagram dibuka di TTM. Kalau rincian pendapatannya baru lengkap untuk angka sejak awal tahun, dibuka di YTD. */
+let _skBasisDipilih = false;
+function _skBasisAwal(code) {
+  if (_skBasisDipilih) return;
+  FCH.snkB = 'ttm';
+  if (_skBuildModel(code, 'detailed')?.bukaYtd) FCH.snkB = 'ytd';
+  document.getElementById('snkBasis')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.b === FCH.snkB));
+}
 
 function _skBuildModel(code, modeOverride) {
   const viewMode = modeOverride || _skViewMode || "detailed";
@@ -11982,7 +11834,9 @@ function _skBuildModel(code, modeOverride) {
     let qIdxs = akhirQ < 0 ? [] : [akhirQ];
     if (akhirQ >= 0 && FCH.snkB !== 'q') {
       let k = akhirQ; while (k >= 3 && !(empatBerurutan(f, k) && [0, 1, 2, 3].every(n => punya(k - n)))) k--;
-      if (k >= 3) qIdxs = [k - 3, k - 2, k - 1, k];
+      const awal = akhirQ - (nomorKuartal(f, akhirQ) - 1) % 4, sejakAwal = Array.from({ length: akhirQ - awal + 1 }, (_, x) => awal + x);
+      if (FCH.snkB === 'ytd' && awal >= 0 && sejakAwal.every((j, x) => punya(j) && nomorKuartal(f, j) === nomorKuartal(f, awal) + x)) qIdxs = sejakAwal;
+      else if (k >= 3) qIdxs = [k - 3, k - 2, k - 1, k];
       else while (qIdxs[0] > 0 && punya(qIdxs[0] - 1) && nomorKuartal(f, qIdxs[0] - 1) === nomorKuartal(f, qIdxs[0]) - 1) qIdxs.unshift(qIdxs[0] - 1);
     }
     if (qIdxs.length) {
@@ -12019,11 +11873,10 @@ function _skBuildModel(code, modeOverride) {
         const N = [], L = [];
         const addN = (id, l, c, v, k, o, signed) => N.push({ id, l, c, v: Math.max(Math.abs(v), 0.1), k, o, signed: signed != null ? signed : v });
 
-        // 0. Rincian pendapatan (Revenue Segments) TTM (hanya dari 4Q TTM, tanpa fallback kuartal lama & tanpa proportional scaling paksa)
         let c0 = 0;
-        const { validSegs, rawSum, fullReconciled, partialReconciled, validQCount } = _skSegmen(f, qIdxs, rev);
+        const nomorAkhir = nomorKuartal(f, qIdxs[qIdxs.length - 1]);
         // Segmen operasi dari catatan laporan keuangan didahulukan. Kuartal dan pendapatannya harus sama dengan ringkasan ini.
-        const operasi = !bank && !padat && window.avenirArus?.segmenRingkasan?.(lap?.segmen, nomorKuartal(f, qIdxs[qIdxs.length - 1]), qIdxs.length, rev * 1e6);
+        const operasi = !bank && !padat && window.avenirArus?.segmenRingkasan?.(lap?.segmen, nomorAkhir, qIdxs.length, rev * 1e6);
         if (operasi) {
           const jumlah = operasi.eliminasi < 0 ? "jumlah_segmen" : "rev", el = -operasi.eliminasi / 1e6;
           [...operasi.segmen].sort((a, b) => b.v - a.v).forEach((x, idx) => { addN("r" + idx, x.nama, 0, x.v / 1e6, "p", idx); L.push(["r" + idx, jumlah, x.v / 1e6]); });
@@ -12034,26 +11887,12 @@ function _skBuildModel(code, modeOverride) {
             c0 = 2;
           }
         }
-        const useSegs = !operasi && !bank && !padat && (fullReconciled || (partialReconciled && validSegs.length >= 2 && rawSum > 0));
-        if (useSegs) {
-          const factor = fullReconciled ? 1 : (rev / rawSum);
-          const major = [];
-          let otherSeg = 0;
-          validSegs.forEach(s => {
-            const val = s.val * factor;
-            if (val / rev < 0.02) otherSeg += val;
-            else major.push({ name: s.name, val });
-          });
-          if (otherSeg > 0) major.push({ name: "Lainnya", val: otherSeg });
-          if (major.length >= 2) {
-            major.sort((a, b) => b.val - a.val);
-            major.forEach((s, idx) => {
-              addN("r" + idx, s.name, 0, s.val, "p", idx);
-              L.push(["r" + idx, "rev", s.val]);
-            });
-            c0 = 1;
-          }
+        const jenis = !operasi && !bank && !padat ? _skJenisPendapatan(f, nomorAkhir, qIdxs.length) : null;
+        if (jenis) {
+          jenis.forEach((x, idx) => { addN("r" + idx, x.nama, 0, x.porsi * rev, "p", idx); L.push(["r" + idx, "rev", x.porsi * rev]); });
+          c0 = 1;
         }
+        const jenisYtd = !operasi && !jenis && !bank && !padat && FCH.snkB !== 'ytd' && _skJenisPendapatan(f, nomorKuartal(f, akhirQ), (nomorKuartal(f, akhirQ) - 1) % 4 + 1);
         addN("rev", dariLaba ? "Laba sebelum pajak" : bank ? namaBunga : "Pendapatan", c0, rev, "p", 0);
 
         const stages = [];
@@ -12214,10 +12053,9 @@ function _skBuildModel(code, modeOverride) {
 
         const qFirst = f.labels[qIdxs[0]] || "";
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
-        const perLabel = qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
-        // Segmen yang datanya hanya ada di sebagian kuartal dipakai sebagai porsi perkiraan, jadi disebutkan.
-        const porsi = c0 && !operasi && !fullReconciled ? ` \u00b7 porsi segmen perkiraan dari ${validQCount} kuartal` : '';
-        return { N, L, per: perLabel + porsi + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, sumberSegmen: operasi ? `Segmen operasi dari ${operasi.sumber}` + (operasi.kurs ? `, dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan, sekitar Rp${Math.round(operasi.kurs).toLocaleString('id-ID')} per dolar.` : '.') : null,
+        const perLabel = FCH.snkB === 'ytd' && qIdxs.length === (nomorAkhir - 1) % 4 + 1 ? `${qIdxs.length === 4 ? 'FY' : qIdxs.length * 3 + 'M'}${String(qFirst).match(/\d{2}(?=\s*Q)/)?.[0] ?? ''} \u00b7 ${qIdxs.length === 4 ? 'setahun penuh' : 'sejak awal tahun'}` : qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
+        return { N, L, per: perLabel + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, bukaYtd: !!jenisYtd, sumberSegmen: operasi ? `Segmen operasi dari ${operasi.sumber}` + (operasi.kurs ? `, dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan, sekitar Rp${Math.round(operasi.kurs).toLocaleString('id-ID')} per dolar.` : '.')
+          : jenis ? 'Kolom paling kiri adalah jenis pendapatan dari catatan xlsx, bukan segmen operasi.' : jenisYtd ? 'Jenis pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : null,
           kurang: dariLaba ? namaBunga.toLowerCase() : rinci === 2 ? namaBebanBunga.toLowerCase() : rinci === 1 ? 'laba operasional' : null };
       }
     }
@@ -12931,7 +12769,9 @@ function drawSankey(code) {
     if (i) i.textContent = cadangan;
   };
   if (!container.offsetWidth && !_skLaporan.has(code)) return;
-  const lap = _skAmbilLaporan(code), m = lap.memuat ? { memuat: true } : _skBuildModel(code);
+  const lap = _skAmbilLaporan(code);
+  if (!lap.memuat) _skBasisAwal(code);
+  const m = lap.memuat ? { memuat: true } : _skBuildModel(code);
   const pesan = !m ? 'Data Arus Laba Rugi belum tersedia untuk emiten ini.' : m.memuat ? 'Memuat laporan…' : m.ditahan ? PESAN_SATUAN
     : !m.tunggu ? null : lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server, dan ringkasan kuartalannya tidak cukup untuk digambar.`
     : lap.masuk ? 'Laporan emiten ini sedang dimasukkan. Arusnya tampil setelah selesai.'
@@ -13058,7 +12898,7 @@ function wireFinCards() {
   };
   bindB('isBasis', 'isB', () => drawIncome(active));
   bindB('cfBasis', 'cfB', () => drawCashflow(active));
-  bindB('snkBasis', 'snkB', () => drawSankey(active));
+  bindB('snkBasis', 'snkB', () => { _skBasisDipilih = true; drawSankey(active); });
   bind('ixTabs', 'ixM', () => drawIndustry(active));
   bind('ftTabs', 'ftM', () => {
     if (typeof VAL !== 'undefined') VAL.fmMetric = FCH.ftM;
@@ -13397,6 +13237,8 @@ function getFin(code) {
       op_q: q.op || [],
       ebitda_q: q.ebitda || [],
       rev_segments: q.rev_segments || [],
+      rev_lapor: q.rev_lapor || [],
+      usd: q.report_currency === 'USD',
       selling_expenses: q.selling_expenses || [],
       general_admin_expenses: q.general_admin_expenses || [],
       other_operating_income: q.other_operating_income || [],

@@ -875,6 +875,8 @@ class BuildTerminalDataCommand extends Command
         $final_tax_expense = [];
         $depreciation = [];
         $rev_segments = [];
+        $rev_lapor = [];
+        $pendapatanLapor = $allFinancials->pluck('revenue', 'id');
         $shortTermLiab = [];
         $longTermLiab = [];
         $debt = [];
@@ -1373,7 +1375,9 @@ class BuildTerminalDataCommand extends Command
             $rawSegs = !empty($f->rev_segments)
                 ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : (array)$f->rev_segments)
                 : [];
-            $rev_segments[] = is_array($rawSegs) ? $this->normalizeRevSegmentsForBuild($rawSegs) : [];
+            $rev_segments[] = is_array($rawSegs) ? $this->normalizeRevSegmentsForBuild($rawSegs, (float) ($pendapatanLapor[$f->id] ?? 0)) : [];
+            // Pendapatan kumulatif dalam mata uang laporannya, untuk mencocokkan jumlah segmen di Sankey (angka lainnya sudah dirupiahkan)
+            $rev_lapor[] = $isOriginallyUsd && isset($pendapatanLapor[$f->id]) ? (float) $pendapatanLapor[$f->id] : null;
             $shortTermLiab[] = (isset($f->short_term_liabilities) && $f->short_term_liabilities !== null) ? (float)$f->short_term_liabilities : null;
             $longTermLiab[] = (isset($f->long_term_liabilities) && $f->long_term_liabilities !== null) ? (float)$f->long_term_liabilities : null;
             $debt[] = $debtVal;
@@ -1697,6 +1701,7 @@ class BuildTerminalDataCommand extends Command
             'final_tax_expense' => array_values($final_tax_expense),
             'depreciation' => array_values($depreciation),
             'rev_segments' => array_values($rev_segments),
+            'rev_lapor' => $isOriginallyUsd ? $rev_lapor : [],
             'pbt' => array_values($ebt),
             'ni' => array_values($ni),
             'ni_q' => array_values($ni),
@@ -2444,7 +2449,7 @@ class BuildTerminalDataCommand extends Command
      * case-insensitive, trim, hapus tanda kurung kosong/tanda baca berlebih,
      * normalisasi jamak/sinonim umum, dan gabungkan duplikat per kuartal.
      */
-    private function normalizeRevSegmentsForBuild(array $rawSegs): array
+    private function normalizeRevSegmentsForBuild(array $rawSegs, float $pendapatan = 0): array
     {
         $parentRe = '/^(tipe pendapatan|type of revenue|jumlah pendapatan|total revenue|total|jumlah|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i';
         $subRe = '/^(pendapatan dari produk|pendapatan dari jasa|pendapatan produk|pendapatan jasa|revenue from products|revenue from services|total produk|total jasa|jumlah produk|jumlah jasa)$/i';
@@ -2485,6 +2490,16 @@ class BuildTerminalDataCommand extends Command
                 $hasLeaf = true;
                 break;
             }
+        }
+
+        // "Pendapatan jasa" bisa induk dari baris lain, bisa juga jenis tersendiri. Kalau semua barisnya dijumlahkan sama dengan pendapatan, tidak ada yang induk.
+        if ($hasLeaf && $pendapatan > 0) {
+            $jumlah = 0.0;
+            foreach ($rawSegs as $s) {
+                $val = (float)($s['value'] ?? $s['val'] ?? 0);
+                $jumlah += $val > 0 && !preg_match($parentRe, trim((string)($s['name'] ?? $s['label'] ?? ''))) ? $val : 0;
+            }
+            $hasLeaf = abs($jumlah / $pendapatan - 1) > 0.01;
         }
 
         $grouped = [];

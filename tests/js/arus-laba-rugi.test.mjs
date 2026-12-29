@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { susunArus, pilihKolom, namaPendek, segmenOperasi, segmenRingkasan } from '../../resources/js/terminal/arus-laba-rugi.mjs';
+import { susunArus, pilihKolom, namaPendek, segmenOperasi, segmenRingkasan, jenisPendapatan, jenisRingkasan } from '../../resources/js/terminal/arus-laba-rugi.mjs';
 import { satuan } from '../../resources/js/terminal/satuan.mjs';
 
 const contoh = JSON.parse(fs.readFileSync(new URL('./arus-laba-rugi.json', import.meta.url), 'utf8'));
@@ -124,8 +124,8 @@ const mesin = fs.readFileSync(new URL('../../resources/js/terminal/avenir-termin
 const potong = (a, b) => { const i = mesin.indexOf(a), j = mesin.indexOf(b, i); assert.ok(i >= 0 && j > i, `penanda tidak ada: ${a}`); return mesin.slice(i, j); };
 const kuartal = (n, x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Array(n).fill(v)]));
 function kotak({ emiten = {}, ringkasan = {} } = {}) {
-  const c = vm.createContext({ window: { avenirArus: { susunArus, segmenRingkasan }, avenirSatuan: { satuan } }, QREAL: {}, FCH: { snkB: 'ttm' }, active: 'X', drawSankey() {}, byCode: new Map(Object.entries(emiten)), getOrBuildFinData: k => ringkasan[k] ?? { empty: true }, ebitdaTaksiran: () => false });
-  vm.runInContext(potong('const trQ =', '/* opsi angka') + potong('function nomorKuartal(', 'function ttmPada(') + potong('const SANKEY_DET = {', 'function _skRenderSvg(') + ';this._skLaporan=_skLaporan;this._skBuildModel=_skBuildModel;this._skComputeLayout=_skComputeLayout;this._skBuildSvgMarkup=_skBuildSvgMarkup;', c);
+  const c = vm.createContext({ window: { avenirArus: { susunArus, segmenRingkasan, jenisRingkasan }, avenirSatuan: { satuan } }, QREAL: {}, FCH: { snkB: 'ttm' }, active: 'X', drawSankey() {}, document: { getElementById: () => null }, byCode: new Map(Object.entries(emiten)), getOrBuildFinData: k => ringkasan[k] ?? { empty: true }, ebitdaTaksiran: () => false });
+  vm.runInContext(potong('const trQ =', '/* opsi angka') + potong('function nomorKuartal(', 'function ttmPada(') + potong('const SANKEY_DET = {', 'function _skRenderSvg(') + ';this._skLaporan=_skLaporan;this._skBuildModel=_skBuildModel;this._skBasisAwal=_skBasisAwal;this._skComputeLayout=_skComputeLayout;this._skBuildSvgMarkup=_skBuildSvgMarkup;', c);
   return c;
 }
 const Bank = { s: 'Financials', si: 'Banks' }, label = ['25 Q1', '25 Q2', '25 Q3', '25 Q4'];
@@ -171,9 +171,9 @@ test('mesin: segmen hanya ikut kalau kuartal dan jumlahnya cocok dengan laporan'
   const rev = i.baris.find(b => /^penjualan dan pendapatan usaha/i.test(b.nama)).nilai[0] / 1e9 / 4;
   const f = seg => ({ labels: label, ...kuartal(4, { rev_q: rev }), rev_segments: Array(4).fill(seg) });
   const coba = seg => { const c = kotak({ emiten: { ASII: { s: 'Industrials', si: 'x' } }, ringkasan: { ASII: f(seg) } }); c._skLaporan.set('ASII', { data: d }); return c._skBuildModel('ASII', 'detailed').N.filter(x => /^segmen/.test(x.id)); };
-  const pas = coba([{ name: 'Barang', value: rev * 700 }, { name: 'Jasa', value: rev * 300 }]);
+  const pas = coba([{ name: 'Barang', value: rev * 2800 }, { name: 'Jasa', value: rev * 1200 }]);
   assert.deepEqual(pas.map(x => x.l), ['Barang', 'Jasa']); assert.ok(Math.abs(pas[0].v + pas[1].v - rev * 4e9) < 1e3);
-  assert.equal(coba([{ name: 'Barang', value: rev * 700 }, { name: 'Jasa', value: rev * 100 }]).length, 0);
+  assert.equal(coba([{ name: 'Barang', value: rev * 2800 }, { name: 'Jasa', value: rev * 1100 }]).length, 0);
 });
 
 test('mesin: tidak ada node sekolom yang bertumpuk, semua di dalam bidang gambar', () => {
@@ -256,4 +256,53 @@ test('segmen operasi di diagram: segmen, jumlah segmen, eliminasi, lalu pendapat
   assert.equal(m.rincian, 'segmen'); assert.equal(node(m, 'Jumlah segmen').v, (rev + 5000) * 1e9); assert.equal(node(m, 'Eliminasi antarsegmen').v, 5000e9); assert.equal(node(m, 'Pendapatan').v, rev * 1e9);
   assert.ok(m.cek.every(c => c.pas)); assert.equal(node(m, 'Laba bersih').v, node(susunArus(contoh.ASII, { basis: 'ytd' }), 'Laba bersih').v);
   assert.equal(susunArus(d, { basis: 'ttm' }).rincian, null);
+});
+
+// ---- jenis pendapatan dari catatan xlsx (rev_segments), kumulatif sejak awal tahun ----
+const jenis = (...x) => x.map(([name, value]) => ({ name, value })), bulat = x => x?.map(({ nama, porsi }) => [nama, Math.round(porsi * 1000) / 10]);
+
+test('jenis pendapatan: porsi dari satu laporan, satuannya boleh beda kelipatan seribu, jumlahnya harus cocok 1%', () => {
+  const a = jenis(['Sawit', 880], ['Inti sawit', 119], ['Lain-lain', 1]);
+  assert.deepEqual(bulat(jenisPendapatan([{ segmen: a, pendapatan: 1e6, t: 1 }])), [['Sawit', 88], ['Inti sawit', 11.9], ['Lainnya', 0.1]]);
+  assert.equal(jenisPendapatan([{ segmen: a, pendapatan: 1.02e6, t: 1 }]), null); assert.equal(jenisPendapatan([{ segmen: a, pendapatan: 5e6, t: 1 }]), null);
+  assert.equal(jenisPendapatan([{ segmen: [], pendapatan: 1e6, t: 1 }]), null); assert.equal(jenisPendapatan([{ segmen: jenis(['Sawit', 1000]), pendapatan: 1000, t: 1 }]), null, 'satu jenis saja bukan rincian');
+  assert.deepEqual(bulat(jenisPendapatan([{ segmen: jenis(['Alumina', 100], ['Emas', 800], ['ALUMINA', 100], ['Jumlah pendapatan', 1000]), pendapatan: 1000, t: 1 }])), [['Emas', 80], ['Alumina', 20]]);
+  // "Pendapatan jasa" bisa jenis tersendiri atau jumlah dari baris lain, dibedakan dari cocok tidaknya jumlahnya
+  assert.deepEqual(bulat(jenisPendapatan([{ segmen: jenis(['Barang', 700], ['Pendapatan jasa', 300]), pendapatan: 1000, t: 1 }])), [['Barang', 70], ['Pendapatan jasa', 30]]);
+  assert.deepEqual(bulat(jenisPendapatan([{ segmen: jenis(['Sewa', 700], ['Iklan', 300], ['Pendapatan jasa', 1000]), pendapatan: 1000, t: 1 }])), [['Sewa', 70], ['Iklan', 30]]);
+});
+
+test('jenis pendapatan: TTM dan satu kuartal dari pengurangan laporan, dan hanya kalau susunannya sama', () => {
+  const r = { nomor: [100, 101, 102, 103, 104, 105, 106, 107], pendapatan: [9, 100, 100, 100, 100, 200, 200, 200], segmen: [[], jenis(['A', 60], ['B', 40]), jenis(['A', 120], ['B', 80]), jenis(['A', 180], ['B', 120]), jenis(['A', 200], ['B', 200]), jenis(['A', 100], ['B', 100]), jenis(['a', 100e3], ['B', 300e3]), jenis(['A', 150], ['B', 450])] };
+  assert.deepEqual(bulat(jenisRingkasan(r, 107, 3)), [['B', 75], ['A', 25]]);
+  assert.deepEqual(bulat(jenisRingkasan(r, 107, 1)), [['B', 75], ['A', 25]]);
+  assert.deepEqual(bulat(jenisRingkasan(r, 107, 4)), [['B', 75.7], ['A', 24.3]]); // 150 + 200 - 180 dari 700
+  assert.deepEqual(bulat(jenisRingkasan(r, 104, 4)), [['A', 50], ['B', 50]]); assert.equal(jenisRingkasan(r, 104, 1).length, 2);
+  assert.equal(jenisRingkasan(r, 103, 4), null, 'tahun sebelumnya tidak lengkap'); assert.equal(jenisRingkasan(r, 105, 2), null);
+  const ganti = (i, x) => ({ ...r, segmen: r.segmen.map((s, n) => (n === i ? x : s)) });
+  assert.equal(jenisRingkasan(ganti(6, jenis(['A', 200], ['Baru', 200])), 107, 1), null, 'nama jenisnya berubah');
+  assert.deepEqual(bulat(jenisRingkasan(ganti(6, jenis(['A', 100], ['B', 299], ['Kecil', 1])), 107, 1)).map(x => x[0]), ['B', 'A'], 'jenis kecil yang hilang tidak menahan');
+  assert.equal(jenisRingkasan(ganti(6, jenis(['A', 200], ['B', 200])), 107, 1), null, 'A menyusut dari 200 ke 150: kuartalnya minus');
+  assert.equal(jenisRingkasan(ganti(6, []), 107, 1), null); assert.ok(jenisRingkasan(ganti(6, []), 107, 3));
+  // tanda baca, huruf besar, dan salah ketik satu huruf disamakan; istilah lain tidak
+  const dua = (a, b) => jenisRingkasan({ nomor: [105, 106], pendapatan: [100, 100], segmen: [jenis([a, 60], ['Lain', 40]), jenis([b, 120], ['Lain', 80])] }, 106, 1);
+  for (const [a, b] of [['Jasa kontruksi', 'Jasa Konstruksi'], ['Takri', 'Taksi'], ['Beton siap-pakai', 'Beton siap pakai'], ['Kelapa / Sawit', 'Kelapa/Sawit']]) assert.deepEqual(bulat(dua(a, b)).map(x => x[1]), [60, 40], a);
+  for (const [a, b] of [['Alat berat', 'Mesin konstruksi'], ['Unit 1', 'Unit 2'], ['Produk susu', 'Dairy products'], ['Jasa keuangan', 'Jasa keuangan dan asuransi']]) assert.equal(dua(a, b), null, a);
+  // laporan dolar: dicocokkan dengan pendapatan aslinya, bukan yang sudah dirupiahkan
+  const usd = { nomor: [105], pendapatan: [16200], segmen: [jenis(['Batu bara', 0.9e6], ['Emas', 0.1e6])], lapor: [1e6] };
+  assert.deepEqual(bulat(jenisRingkasan(usd, 105, 1)), [['Batu bara', 90], ['Emas', 10]]); assert.equal(jenisRingkasan({ ...usd, lapor: [1.1e6] }, 105, 1), null); assert.equal(jenisRingkasan({ ...usd, lapor: null }, 105, 1), null);
+  assert.equal(jenisRingkasan(usd, 105, 1, new Map([[105, 1e6]])).length, 2, 'pendapatan dari xlsx yang dipakai'); assert.equal(jenisRingkasan(usd, 105, 1, new Map([[104, 1e6]])), null);
+});
+
+test('mesin: jenis pendapatan di ringkasan, tiga tombol, dan pembukaan pertama di YTD kalau TTM belum punya rincian', () => {
+  const labels = ['25 Q1', '25 Q2', '25 Q3', '25 Q4', '26 Q1', '26 Q2'], seg = n => jenis(['A', 700 * n], ['B', 300 * n]);
+  const f = { labels, ...kuartal(6, { rev_q: 1, gp_q: 0.4, op_q: 0.2, ebt_q: 0.2, ni_q: 0.1, po_q: 0.1 }), rev_segments: [[], seg(2), [], [], seg(1), seg(2)] };
+  const c = kotak({ emiten: { XX: { s: 'Energy', si: 'x' } }, ringkasan: { XX: f } }), lihat = (b, x) => { c.FCH.snkB = b; return c._skBuildModel('XX', x || 'detailed'); }, kiri = m => salin([...m.N].filter(n => /^r\d/.test(n.id)).map(n => [n.l, Math.round(n.v)]));
+  assert.deepEqual(kiri(lihat('ytd')), [['A', 1400], ['B', 600]]); assert.match(lihat('ytd').per, /^6M26 · sejak awal tahun/); assert.match(lihat('ytd').sumberSegmen, /bukan segmen operasi/);
+  assert.deepEqual(kiri(lihat('q')), [['A', 700], ['B', 300]]); assert.match(lihat('q').per, /^2Q26 · kuartalan/);
+  assert.deepEqual(kiri(lihat('ttm')), []); assert.ok(lihat('ttm').bukaYtd && !lihat('q').bukaYtd); assert.match(lihat('ttm').sumberSegmen, /buka YTD/);
+  c._skBasisAwal('XX'); assert.equal(c.FCH.snkB, 'ytd');
+  f.rev_segments[3] = seg(4); c._skBasisAwal('XX'); assert.equal(c.FCH.snkB, 'ttm'); assert.deepEqual(kiri(lihat('ttm')), [['A', 2800], ['B', 1200]]); assert.match(lihat('ttm').per, /^TTM/);
+  assert.deepEqual(kiri(lihat('ytd', 'simple')).length > 0, true);
+  f.usd = true; assert.deepEqual(kiri(lihat('ytd')), [], 'laporan dolar tanpa pendapatan aslinya'); f.rev_lapor = [null, null, null, null, 1000, 2000]; assert.equal(kiri(lihat('ytd')).length, 2);
 });

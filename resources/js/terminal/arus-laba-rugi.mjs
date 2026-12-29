@@ -182,6 +182,85 @@ export function segmenRingkasan(daftar, nomor, banyak, rupiah) {
   return { segmen: s.segmen.map(x => ({ nama: x.nama, v: x.v * kurs })), eliminasi: s.eliminasi * kurs, sumber: s.sumber, kurs: uang === 'USD' ? kurs : null };
 }
 
+/** Label jumlah, dan label induk yang rinciannya bisa ada di baris lain. */
+const JENIS_JUMLAH = /^(tipe pendapatan|type of revenue|jumlah( pendapatan)?|total( revenue)?|subtotal|penjualan dan pendapatan usaha|sales and revenue)$/i;
+const JENIS_INDUK = /^(pendapatan dari (produk|jasa)|pendapatan (produk|jasa)|revenue from (products|services)|(total|jumlah) (produk|jasa))$/i;
+const JENIS_SAMA = { ethanol: 'Etanol', 'carbon dioxide': 'Karbon dioksida', fertilizer: 'Pupuk', fertilizers: 'Pupuk', others: 'Lainnya', other: 'Lainnya', 'lain lain': 'Lainnya', lainnya: 'Lainnya', coal: 'Batubara', 'coal sales': 'Penjualan batubara', logistics: 'Logistik', gold: 'Emas', 'nickel ore': 'Bijih nikel', ferronickel: 'Feronikel' };
+
+/** Porsi tiap jenis pendapatan di satu laporan, atau null kalau jumlahnya beda lebih dari 1% dengan pendapatan laporan itu. Satuannya boleh beda kelipatan seribu. */
+function porsiJenis(segmen, pendapatan) {
+  if (!(pendapatan > 0)) return null;
+  const semua = (segmen || []).map(x => ({ nama: String(x?.name ?? x?.label ?? '').replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.,;:-]+|[\s.,;:-]+$/g, ''), v: Number(x?.value ?? x?.val ?? 0) })).filter(x => x.nama && x.v > 0 && !JENIS_JUMLAH.test(x.nama));
+  for (const isi of [semua, semua.filter(x => !JENIS_INDUK.test(x.nama))]) {
+    const jumlah = isi.reduce((a, x) => a + x.v, 0);
+    if (!jumlah || ![1, 1e3, 1e6, 1e9, 1e-3, 1e-6, 1e-9].some(k => Math.abs(jumlah * k / pendapatan - 1) <= 0.01)) continue;
+    const hasil = new Map();
+    for (const x of isi) {
+      const kata = x.nama.toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\b(service|product)s\b/g, '$1').replace(/\s+/g, ' ').trim(), nama = JENIS_SAMA[kata] ?? x.nama, k = nama.toLowerCase() === x.nama.toLowerCase() ? kata : nama.toLowerCase();
+      hasil.set(k, { nama: hasil.get(k)?.nama ?? nama, porsi: (hasil.get(k)?.porsi ?? 0) + x.v / jumlah });
+    }
+    return hasil;
+  }
+  return null;
+}
+
+/** Salah ketik satu huruf di satu kata panjang, misalnya "jasa kontruksi" dan "jasa konstruksi". Istilah yang memang berbeda tidak disamakan. */
+function salahKetik(a, b) {
+  const x = a.split(' '), y = b.split(' '), beda = x.flatMap((k, i) => (k === y[i] ? [] : [i]));
+  if (x.length !== y.length || beda.length !== 1) return false;
+  const [p, q] = [x[beda[0]], y[beda[0]]].sort((m, n) => m.length - n.length), i = [...q].findIndex((h, n) => h !== p[n]);
+  return p.length >= 5 && !/\d/.test(p + q) && q.length - p.length <= 1 && (p.length === q.length ? p.slice(i + 1) : p.slice(i)) === q.slice(i + 1);
+}
+
+/**
+ * Pendapatan per jenis dari catatan xlsx (kolom rev_segments). Catatannya kumulatif sejak awal tahun, jadi TTM dan satu kuartal dihitung dari
+ * laporan yang sama seperti akunnya. Yang dipakai porsinya, dan tiap laporan harus cocok sendiri dengan pendapatannya. Kalau susunan jenisnya berubah
+ * di antara laporan itu, atau hasil pengurangannya minus, tidak ditampilkan. Paling banyak delapan jenis terbesar yang punya node sendiri, sisanya digabung.
+ * @param isi [{ segmen: [{name, value}], pendapatan, t: 1 | -1, lapor }] lapor = pendapatan dalam mata uang laporan, kalau pendapatan sudah dirupiahkan
+ * @returns [{ nama, porsi }] atau null
+ */
+export function jenisPendapatan(isi) {
+  const kolom = isi.map(x => porsiJenis(x.segmen, x.lapor ?? x.pendapatan)), total = isi.reduce((a, x) => a + x.t * x.pendapatan, 0);
+  if (!isi.length || kolom.some(x => !x) || !(total > 0)) return null;
+  // Nama yang sama tapi salah ketik di salah satu laporan disatukan, asal keduanya tidak pernah muncul di laporan yang sama
+  const nama = () => [...new Set(kolom.flatMap(x => [...x.keys()]))];
+  for (const a of nama()) for (const b of nama()) {
+    if (a === b || !salahKetik(a, b) || !kolom.some(x => x.has(a)) || kolom.some(x => x.has(a) && x.has(b))) continue;
+    for (const x of kolom) if (x.has(b)) { x.set(a, x.get(b)); x.delete(b); }
+  }
+  const besar = [], kecil = [];
+  for (const k of nama()) {
+    const ada = kolom.filter(x => x.has(k)).map(x => x.get(k)), porsi = isi.reduce((a, x, n) => a + x.t * x.pendapatan * (kolom[n].get(k)?.porsi ?? 0), 0) / total;
+    if (porsi < -0.005 || (ada.length < kolom.length && ada.some(x => x.porsi > 0.02))) return null;
+    (porsi < 0.005 || ada.length < kolom.length ? kecil : besar).push({ nama: ada[0].nama, porsi });
+  }
+  besar.sort((a, b) => b.porsi - a.porsi);
+  kecil.push(...besar.splice(8));
+  const sisa = 1 - besar.reduce((a, x) => a + x.porsi, 0), lain = besar.find(x => x.nama === 'Lainnya');
+  if (sisa > 1e-6 && lain) lain.porsi += sisa;
+  else if (sisa > 1e-6) besar.push({ nama: kecil.filter(x => x.porsi > 0).length === 1 ? kecil.find(x => x.porsi > 0).nama : 'Jenis lainnya', porsi: sisa });
+  else for (const x of besar) x.porsi /= 1 - sisa;
+  return besar.length > 1 ? besar : null;
+}
+
+/**
+ * Jenis pendapatan untuk rentang kuartal di ringkasan. Pendapatan sejak awal tahun dijumlahkan dari kuartalnya.
+ * @param ringkas { nomor: [tahun dua angka * 4 + kuartal], pendapatan: [per kuartal], segmen: [per kuartal], lapor: [pendapatan kumulatif di laporannya] }, sejajar
+ * @param acuan pendapatan tiap laporan menurut xlsx, Map nomor => angka; menggantikan pendapatan ringkasan
+ */
+export function jenisRingkasan(ringkas, nomor, banyak, acuan = null) {
+  const q = (nomor - 1) % 4 + 1, awal = nomor - q, pakai = banyak === q ? [[nomor, 1]] : banyak === 4 ? [[nomor, 1], [awal, 1], [nomor - 4, -1]] : banyak === 1 ? [[nomor, 1], [nomor - 1, -1]] : null;
+  if (!nomor || !pakai) return null;
+  const letak = new Map(ringkas.nomor.map((n, i) => [n, i]));
+  const isi = pakai.map(([n, t]) => {
+    const i = letak.get(n), mulai = n - (n - 1) % 4, kuartal = Array.from({ length: n - mulai + 1 }, (_, x) => ringkas.pendapatan[letak.get(mulai + x)]);
+    if (i === undefined || (acuan ? !acuan.has(n) : kuartal.some(v => v == null))) return null;
+    const lapor = ringkas.lapor?.[i];
+    return { segmen: ringkas.segmen?.[i], t, pendapatan: acuan ? acuan.get(n) : kuartal.reduce((a, v) => a + Number(v), 0), ...(acuan || !(lapor > 0) ? {} : { lapor: Number(lapor) }) };
+  });
+  return isi.some(x => !x) ? null : jenisPendapatan(isi);
+}
+
 /** Kelipatan angka di laporan: file "Jutaan" semua angkanya habis dibagi sejuta. Dipakai untuk batas pembulatan. */
 const kelipatan = angka => [1e9, 1e6, 1e3].find(k => angka.every(v => v % k === 0)) ?? 1;
 
@@ -205,7 +284,7 @@ function tandai(baris, i, jumlah) {
 
 /**
  * @param data jawaban /api/terminal/laporan-keuangan?periode=kumulatif
- * @param opsi basis 'ttm' | 'q' | 'ytd'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = jenis pendapatan dari catatan xlsx, [{nama, porsi}] atau fungsi ({akhir, kuartal, pendapatan, uang}) => daftar itu; hanya rincian yang jumlahnya sudah cocok dengan pendapatan, dan hanya kalau segmen operasinya tidak ada
+ * @param opsi basis 'ttm' | 'q' | 'ytd'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = jenis pendapatan dari catatan xlsx, [{nama, porsi}] atau fungsi ({akhir, kuartal, acuan, uang}) => daftar itu, acuan = pendapatan tiap laporan; hanya rincian yang jumlahnya sudah cocok dengan pendapatan, dan hanya kalau segmen operasinya tidak ada
  * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, dasar, jenis, cara, lembar, cek, catatan }
  */
 export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, segmen = null } = {}) {
@@ -247,7 +326,9 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
   // Kiri: rincian sumbernya. Satu sumber saja langsung jadi node utama.
   let kol = 0, utama = 'pokok';
   const kunci = pakai.map(([i, t]) => [lap.periode[i].kunci, t]), operasi = padat ? null : segmenOperasi(data.segmen_operasi, kunci, ukuran, data.mata_uang);
-  const porsi = operasi || !['umum', 'bank'].includes(jenis) || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, pendapatan: ukuran, uang: data.mata_uang }) : segmen;
+  // Pendapatan tiap laporan yang dipakai, untuk mencocokkan catatannya satu per satu. Nomornya tahun dua angka * 4 + kuartal.
+  const acuan = new Map(pakai.map(([i], j) => { const { y, q } = urutan(lap.periode[i]); return [y % 100 * 4 + q, pokok.reduce((a, p) => a + kolomTanda[j].isi[atas.findIndex(b => b.k === p.k)], 0)]; }));
+  const porsi = operasi || !['umum', 'bank'].includes(jenis) || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, acuan, uang: data.mata_uang }) : segmen;
   const bagian = operasi ? operasi.segmen.map((x, n) => ({ k: `segmen${n}`, nama: x.nama, l: x.nama, v: x.v, asal: `Segmen operasi: ${x.nama}`, ket: operasi.sumber }))
     : porsi?.length > 1 ? porsi.map((x, n) => ({ k: `segmen${n}`, nama: x.nama, l: x.nama, v: x.porsi * ukuran, asal: `Jenis pendapatan: ${x.nama}`, ket: 'Dari catatan rincian pendapatan di xlsx, bukan segmen operasi' }))
     : pokok.length > 1 && !padat ? pokok : [];
