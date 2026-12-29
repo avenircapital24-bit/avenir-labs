@@ -4,13 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { susunArus, pilihKolom, namaPendek } from '../../resources/js/terminal/arus-laba-rugi.mjs';
+import { susunArus, pilihKolom, namaPendek, segmenOperasi } from '../../resources/js/terminal/arus-laba-rugi.mjs';
 import { satuan } from '../../resources/js/terminal/satuan.mjs';
 
 const contoh = JSON.parse(fs.readFileSync(new URL('./arus-laba-rugi.json', import.meta.url), 'utf8'));
 const salin = x => JSON.parse(JSON.stringify(x));
 const node = (m, l) => m.N.find(n => n.l === l);
-const semua = Object.keys(contoh).flatMap(k => ['ttm', 'q'].flatMap(basis => [['detail', { rinci: true }], ['ringkas', { rinci: false }], ['ringkas HP', { rinci: false, padat: true }]].map(([n, o]) => [`${k} ${basis} ${n}`, susunArus(contoh[k], { basis, ...o })])));
+const semua = Object.keys(contoh).flatMap(k => ['ttm', 'q', 'ytd'].flatMap(basis => [['detail', { rinci: true }], ['ringkas', { rinci: false }], ['ringkas HP', { rinci: false, padat: true }]].map(([n, o]) => [`${k} ${basis} ${n}`, susunArus(contoh[k], { basis, ...o })])));
 
 test('jumlah tiap tahap sama dengan jumlah yang tertulis di laporan', () => {
   for (const [nama, m] of semua) {
@@ -153,4 +153,47 @@ test('mesin: tidak ada node sekolom yang bertumpuk, semua di dalam bidang gambar
     }
     assert.ok(!/NaN|undefined/.test(Object.values(c._skBuildSvgMarkup(t, true)).join('')), nama);
   }
+});
+
+test('mesin: Detail di HP memuat semua akun selebar layar, tanpa label terpotong atau bertumpuk', () => {
+  const c = kotak();
+  for (const [nama, m] of semua.filter(([n]) => n.endsWith('detail'))) for (const W of [296, 326, 356]) {
+    m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
+    const t = c._skComputeLayout(m, { tegak: true, W }, null), label = t.N.map(x => { const n = t.baris(x).length, cy = x.y + x.h / 2; return { x, atas: cy - 17 - (n - 1) * 7, bawah: cy + 17 + (n - 1) * 7, kiri: x.x + x.w, kanan: x.x + x.w + 8 + Math.max(...t.baris(x).map(b => b.length)) * 6.6 }; }).sort((a, b) => a.atas - b.atas);
+    assert.equal(t.N.length, m.N.length, nama);
+    label.forEach((a, n) => {
+      assert.ok(a.atas >= 0 && a.bawah <= t.H + 1, `${nama} ${W}: ${a.x.l} keluar atas atau bawah`);
+      assert.ok(a.kanan <= W + 6 || !a.x.l.includes(' '), `${nama} ${W}: ${a.x.l} terpotong di kanan`);
+      if (n) assert.ok(a.atas >= label[n - 1].bawah - 1.5, `${nama} ${W}: ${label[n - 1].x.l} dan ${a.x.l} bertumpuk`);
+    });
+    assert.ok(!/NaN|undefined/.test(Object.values(c._skBuildSvgMarkup(t, false)).join('')), nama);
+  }
+});
+
+// ---- segmen operasi ----
+const catatan = JSON.parse(fs.readFileSync(new URL('../../resources/data/segmen-operasi.json', import.meta.url), 'utf8'));
+const seg = (periode, a, b, eliminasi) => ({ periode, mata_uang: 'IDR', satuan: 1e9, segmen: [{ nama: 'A', nilai: a }, { nama: 'B', nilai: b }], eliminasi, konsolidasi: a + b + eliminasi, sumber: `Catatan ${periode}` });
+
+test('data segmen operasi: tiap baris punya sumber dan jumlahnya sama dengan konsolidasi', () => {
+  for (const [kode, daftar] of Object.entries(catatan)) for (const x of daftar) {
+    assert.match(x.periode, /^\d{4}-[1-4]$/); assert.ok(x.sumber, kode); assert.ok(x.eliminasi <= 0, kode);
+    assert.equal(x.segmen.reduce((a, s) => a + s.nilai, 0) + x.eliminasi, x.konsolidasi, `${kode} ${x.periode}`);
+  }
+});
+
+test('segmen operasi: eliminasi dipisah, TTM hanya kalau ketiga catatannya ada', () => {
+  const d = [seg('2025-4', 200, 100, -10), seg('2026-2', 110, 60, -6), seg('2025-2', 90, 50, -4)], ttm = [['2026-2', 1], ['2025-4', 1], ['2025-2', -1]];
+  const s = segmenOperasi(d, ttm, 318e9, 'IDR');
+  assert.deepEqual(s.segmen, [{ nama: 'A', v: 220e9 }, { nama: 'B', v: 110e9 }]); assert.equal(s.eliminasi, -12e9);
+  assert.equal(segmenOperasi(d.slice(0, 2), ttm, 318e9, 'IDR'), null);
+  assert.equal(segmenOperasi(d, ttm, 330e9, 'IDR'), null, 'jumlahnya tidak sama dengan pendapatan di xlsx');
+  assert.equal(segmenOperasi(d, ttm, 318e9, 'USD'), null);
+});
+
+test('segmen operasi di diagram: segmen, jumlah segmen, eliminasi, lalu pendapatan konsolidasi', () => {
+  const d = salin(contoh.ASII), rev = susunArus(d, { basis: 'ytd' }).ukuran / 1e9; d.segmen_operasi = [seg(d.laporan.income.periode[0].kunci, rev, 5000, -5000)];
+  const m = susunArus(d, { basis: 'ytd' });
+  assert.equal(m.rincian, 'segmen'); assert.equal(node(m, 'Jumlah segmen').v, (rev + 5000) * 1e9); assert.equal(node(m, 'Eliminasi antarsegmen').v, 5000e9); assert.equal(node(m, 'Pendapatan').v, rev * 1e9);
+  assert.ok(m.cek.every(c => c.pas)); assert.equal(node(m, 'Laba bersih').v, node(susunArus(contoh.ASII, { basis: 'ytd' }), 'Laba bersih').v);
+  assert.equal(susunArus(d, { basis: 'ttm' }).rincian, null);
 });

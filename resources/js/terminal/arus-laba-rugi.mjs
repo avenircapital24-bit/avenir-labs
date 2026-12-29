@@ -116,6 +116,10 @@ const label = (y, q) => `${q}Q${String(y % 100).padStart(2, '0')}`;
 export function pilihKolom(periode, basis) {
   const ada = new Map(periode.map((p, i) => [p.kunci, i])), sama = (...i) => new Set(i.map(n => periode[n].kurs === undefined)).size === 1;
   if (!periode.length) return null;
+  if (basis === 'ytd') {
+    const { y, q } = urutan(periode[0]);
+    return { pakai: [[0, 1]], per: `${q === 4 ? 'FY' : `${q * 3}M`}${String(y % 100).padStart(2, '0')} · ${q === 4 ? 'setahun penuh' : 'sejak awal tahun'}`, cara: periode[0].label, akhir: label(y, q), kuartal: q };
+  }
   if (basis === 'q') {
     const { y, q } = urutan(periode[0]), lalu = ada.get(`${y}-${q - 1}`);
     if (q === 1) return { pakai: [[0, 1]], per: `${label(y, 1)} · kuartalan`, cara: periode[0].label, akhir: label(y, 1), kuartal: 1 };
@@ -132,6 +136,23 @@ export function pilihKolom(periode, basis) {
   }
   const { y, q } = urutan(periode[0]);
   return { pakai: [[0, 1]], per: `${q * 3}M ${y} · sejak awal tahun`, cara: periode[0].label, akhir: label(y, q), kuartal: q };
+}
+
+/**
+ * Pendapatan per segmen operasi dari catatan laporan keuangan resmi (xlsx IDX tidak memuat tabelnya, lihat resources/data/segmen-operasi.json).
+ * Catatan itu kumulatif sejak awal tahun, jadi TTM dan satu kuartal dihitung dengan cara yang sama seperti akunnya. Satu laporan saja tidak ada catatannya,
+ * nama segmennya berubah, atau jumlahnya tidak sama dengan pendapatan di xlsx: tidak ditampilkan.
+ * @param pakai [[kunci periode, 1 | -1]]
+ */
+export function segmenOperasi(daftar, pakai, pendapatan, uang) {
+  const isi = pakai.map(([k, t]) => [daftar?.find(x => x.periode === k), t]);
+  if (!isi.length || isi.some(([x]) => !x || x.mata_uang !== uang)) return null;
+  const nama = isi[0][0].segmen.map(x => x.nama), jumlah = f => isi.reduce((a, [x, t]) => a + t * f(x) * x.satuan, 0);
+  if (isi.some(([x]) => x.segmen.length !== nama.length || nama.some(n => !x.segmen.some(y => y.nama === n)))) return null;
+  const segmen = nama.map(n => ({ nama: n, v: jumlah(x => x.segmen.find(y => y.nama === n).nilai) })), eliminasi = jumlah(x => x.eliminasi ?? 0);
+  const batas = isi.reduce((a, [x]) => a + x.satuan * (nama.length + 1), 0);
+  if (nama.length < 2 || segmen.some(x => x.v <= 0) || eliminasi > 0 || Math.abs(segmen.reduce((a, x) => a + x.v, 0) + eliminasi - pendapatan) > batas) return null;
+  return { segmen, eliminasi, sumber: [...new Set(isi.map(([x]) => x.sumber))].join('; ') };
 }
 
 /** Kelipatan angka di laporan: file "Jutaan" semua angkanya habis dibagi sejuta. Dipakai untuk batas pembulatan. */
@@ -157,7 +178,7 @@ function tandai(baris, i, jumlah) {
 
 /**
  * @param data jawaban /api/terminal/laporan-keuangan?periode=kumulatif
- * @param opsi basis 'ttm' | 'q'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = [{nama, porsi}] atau fungsi ({akhir, kuartal, pendapatan, uang}) => daftar itu; hanya rincian yang jumlahnya sudah cocok dengan pendapatan
+ * @param opsi basis 'ttm' | 'q' | 'ytd'; rinci false = pos sejenis di tiap tahap digabung; padat true = Ringkas dengan tahap sesedikit mungkin, untuk layar HP; segmen = jenis pendapatan dari catatan xlsx, [{nama, porsi}] atau fungsi ({akhir, kuartal, pendapatan, uang}) => daftar itu; hanya rincian yang jumlahnya sudah cocok dengan pendapatan, dan hanya kalau segmen operasinya tidak ada
  * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, dasar, jenis, cara, lembar, cek, catatan }
  */
 export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, segmen = null } = {}) {
@@ -198,15 +219,21 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
 
   // Kiri: rincian sumbernya. Satu sumber saja langsung jadi node utama.
   let kol = 0, utama = 'pokok';
-  const porsi = jenis !== 'umum' || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, pendapatan: ukuran, uang: data.mata_uang }) : segmen;
-  const bagian = porsi?.length > 1 ? porsi.map((s, n) => ({ k: `segmen${n}`, nama: s.nama, l: s.nama, v: s.porsi * ukuran, segmen: true })) : pokok.length > 1 && !padat ? pokok : [];
+  const kunci = pakai.map(([i, t]) => [lap.periode[i].kunci, t]), operasi = padat ? null : segmenOperasi(data.segmen_operasi, kunci, ukuran, data.mata_uang);
+  const porsi = operasi || !['umum', 'bank'].includes(jenis) || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, pendapatan: ukuran, uang: data.mata_uang }) : segmen;
+  const bagian = operasi ? operasi.segmen.map((x, n) => ({ k: `segmen${n}`, nama: x.nama, l: x.nama, v: x.v, asal: `Segmen operasi: ${x.nama}`, ket: operasi.sumber }))
+    : porsi?.length > 1 ? porsi.map((x, n) => ({ k: `segmen${n}`, nama: x.nama, l: x.nama, v: x.porsi * ukuran, asal: `Jenis pendapatan: ${x.nama}`, ket: 'Dari catatan rincian pendapatan di xlsx, bukan segmen operasi' }))
+    : pokok.length > 1 && !padat ? pokok : [];
   if (bagian.length) {
-    bagian.forEach((b, n) => { node(b.k, b.l ?? namaPendek(b.nama, b.v), 0, b.v, 'p', n, b.segmen ? { penuh: `Segmen: ${b.nama}` } : penuh(b)); L.push([b.k, utama, b.v]); });
+    bagian.forEach((b, n) => { node(b.k, b.l ?? namaPendek(b.nama, b.v), 0, b.v, 'p', n, b.asal ? { penuh: b.asal, ket: b.ket } : penuh(b)); L.push([b.k, utama, b.v]); });
     kol = 1;
   }
-  node(utama, bagian.length || pokok.length > 1 || jenis === 'umum' ? S.nama : namaPendek(pokok[0].nama, pokok[0].v), kol, ukuran, 'p', 0, { utama: true, ...(pokok.length > 1 && !porsi ? { penuh: `${S.nama} (jumlah ${pokok.length} akun)` } : penuh(pokok[0])) });
+  // Transaksi antarsegmen dihitung dua kali di jumlah segmen, jadi eliminasinya dikurangkan dulu sebelum sampai ke pendapatan konsolidasi.
+  const eliminasi = operasi?.eliminasi || 0, namaPokok = bagian.length || pokok.length > 1 || jenis === 'umum' ? S.nama : namaPendek(pokok[0].nama, pokok[0].v);
+  const penuhPokok = pokok.length > 1 ? { penuh: `${S.nama} (jumlah ${pokok.length} akun)` } : penuh(pokok[0]);
+  node(utama, eliminasi ? 'Jumlah segmen' : namaPokok, kol, ukuran - eliminasi, 'p', 0, { utama: true, ...(eliminasi ? { penuh: 'Jumlah pendapatan segmen sebelum eliminasi', ket: operasi.sumber } : penuhPokok) });
 
-  let v0 = ukuran, titipan = [];
+  let v0 = ukuran - eliminasi, titipan = [], nomor = 0;
   const tahap = (nama, isi, akhir, { hitungan = false, lewat = false, penuh: p = null } = {}) => {
     const dasar = v0 + titipan.reduce((a, b) => a + b.v, 0), seharusnya = akhir ?? dasar + isi.reduce((a, b) => a + b.v, 0), selisih = seharusnya - dasar - isi.reduce((a, b) => a + b.v, 0);
     if (akhir !== null && akhir !== undefined) cek.push({ nama: nama[0], laporan: akhir, hitungan: akhir - selisih, selisih, pas: Math.abs(selisih) <= kecil });
@@ -240,7 +267,7 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
     utama = id; kol = c; v0 = seharusnya;
   };
 
-  let nomor = 0;
+  if (eliminasi) tahap([namaPokok, namaPokok, 'Eliminasi antarsegmen'], [{ k: 'eliminasi', nama: 'Eliminasi antarsegmen', v: eliminasi, ket: operasi.sumber }], ukuran, { penuh: penuhPokok.penuh });
   for (const t of S.tahap) {
     const akhir = t.sampai ? jumlah(t.sampai) : null, batas = t.sampai ? per.get(JUMLAH[t.sampai])?.n : undefined;
     if (t.sampai && (akhir === null || batas === undefined)) continue; // laporan tanpa laba bruto: tahapnya dilewati, akunnya masuk tahap berikutnya
@@ -262,5 +289,5 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
       node(k, l, kol + 1, v, v >= 0 ? 'p' : 'c', o, { hasil: true, penuh: per.get(k)?.nama ?? l, sel: per.get(k)?.sel?.[pakai[0][0]] ?? null }); L.push([utama, k, Math.abs(v), Math.abs(v) * Math.min(1, Math.abs(v0) / total), Math.abs(v)]);
     });
   }
-  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, dasar: S.dasar, ukuran, jenis, cek, catatan, file: pakai.map(([i]) => lap.periode[i].file) };
+  return { N, L, per: kolom.per, cara: kolom.cara, akhir: kolom.akhir, kuartal: kolom.kuartal, lembar, uang: data.mata_uang, dasar: S.dasar, ukuran, jenis, cek, catatan, rincian: operasi ? 'segmen' : porsi?.length > 1 ? 'jenis' : null, sumberSegmen: operasi?.sumber, file: pakai.map(([i]) => lap.periode[i].file) };
 }
