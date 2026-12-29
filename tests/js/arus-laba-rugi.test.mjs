@@ -176,6 +176,27 @@ test('mesin: segmen hanya ikut kalau kuartal dan jumlahnya cocok dengan laporan'
   assert.equal(coba([{ name: 'Barang', value: rev * 2800 }, { name: 'Jasa', value: rev * 1100 }]).length, 0);
 });
 
+test('mesin: laporan di antaranya belum masuk, Per kuartal dan TTM memakai ringkasan kuartalan dengan label yang benar', () => {
+  const tanpa = (...buang) => { const d = salin(contoh.ASII), i = d.laporan.income, n = i.periode.map((_, j) => j).filter(j => !buang.includes(i.periode[j].kunci)); i.periode = n.map(j => i.periode[j]); for (const b of i.baris) { b.nilai = n.map(j => b.nilai[j]); b.sel = n.map(j => b.sel?.[j]); } return d; };
+  const label = ['25 Q3', '25 Q4', '26 Q1', '26 Q2'], f = { labels: label, ...kuartal(4, { gp_q: 18000, op_q: 9000, ebt_q: 10000, ni_q: 8000, po_q: 7000 }), rev_q: [80000, 81000, 82000, 83000] };
+  const coba = (d, basis, ringkasan = { ASII: f }) => { const c = kotak({ emiten: { ASII: { s: 'Industrials', si: 'x' } }, ringkasan }); c.FCH.snkB = basis; c._skLaporan.set('ASII', { data: d }); return c._skBuildModel('ASII', 'detailed'); };
+  const rev = m => m.N.find(x => x.id === 'rev').v;
+
+  const q = coba(tanpa('2026-1'), 'q');
+  assert.match(q.per, /^2Q26 · kuartalan/); assert.equal(q.ringkasan, true); assert.deepEqual([...q.bolong.laporan], ['3M26']);
+  assert.ok(Math.abs(rev(coba(tanpa('2026-1'), 'q')) / rev(coba(tanpa('2025-4'), 'ttm')) - 83 / 326) < 1e-9);
+  // Tanpa angka kuartalan sama sekali: pesan yang jelas, bukan angka sejak awal tahun
+  const kosong = coba(tanpa('2026-1'), 'q', {}); assert.ok(!kosong.N); assert.match(kosong.kosong, /^Angka 2Q26 saja belum bisa dihitung karena laporan 3M26 belum masuk/);
+  // Ringkasan yang lebih lama dari laporan terbaru tidak dipakai
+  assert.ok(!coba(tanpa('2026-1'), 'q', { ASII: { ...f, labels: ['25 Q2', '25 Q3', '25 Q4', '26 Q1'] } }).N);
+
+  const ttm = coba(tanpa('2025-4'), 'ttm');
+  assert.match(ttm.per, /^TTM \(3Q25–2Q26\)/); assert.equal(ttm.ringkasan, true); assert.deepEqual([...ttm.bolong.laporan], ['FY25']);
+  // Laporannya lengkap: tetap rincian xlsx. YTD tidak pernah berpindah
+  for (const b of ['q', 'ttm', 'ytd']) assert.ok(!coba(contoh.ASII, b).ringkasan, b);
+  assert.ok(!coba(tanpa('2026-1', '2025-4'), 'ytd').ringkasan);
+});
+
 test('mesin: tidak ada node sekolom yang bertumpuk, semua di dalam bidang gambar', () => {
   const c = kotak();
   for (const [nama, m] of semua) for (const k of [400, 640]) {

@@ -11879,6 +11879,14 @@ function _skAmbilLaporan(code) {
 const _skEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const _skMataUang = u => (u === 'USD' ? 'US$' : !u || u === 'IDR' ? 'Rp' : u + ' ');
 
+/* Laporan di antaranya yang belum masuk, sehingga satu kuartal atau TTM sampai laporan terbaru tidak bisa dihitung dari xlsx. null = tidak ada yang bolong. */
+function _skLaporanBolong(periode, m) {
+  const [y, q] = periode[0].kunci.split('-').map(Number), nama = (t, k) => (k === 4 ? 'FY' : k * 3 + 'M') + String(t % 100).padStart(2, '0');
+  const kuartalan = FCH.snkB === 'q', perlu = kuartalan ? [[y, q - 1]] : [[y - 1, 4], [y - 1, q]];
+  if (FCH.snkB === 'ytd' || (kuartalan ? m.kuartal === 1 : m.kuartal === 4 && m.akhir === `${q}Q${String(y % 100).padStart(2, '0')}`)) return null;
+  return { terbaru: `${q}Q${String(y % 100).padStart(2, '0')}`, laporan: perlu.filter(([t, k]) => !periode.some(p => p.kunci === `${t}-${k}`)).map(x => nama(...x)) };
+}
+
 function _skBuildDariLaporan(code, data, isDetailed) {
   // Segmen tidak ada di laba rugi xlsx, jadi hanya dipakai kalau kuartalnya sama dan jumlahnya cocok dengan pendapatan di laporan
   const segmen = ({ akhir, kuartal, acuan }) => {
@@ -11891,6 +11899,7 @@ function _skBuildDariLaporan(code, data, isDetailed) {
   m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x); };
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
+  m.bolong = _skLaporanBolong(data.laporan.income.periode, m);
   const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd', segmen });
   m.bukaYtd = !!(segmenYtd && segmenYtd.rincian);
   m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.rincian === 'segmen' ? `Segmen operasi dari ${m.sumberSegmen}.`
@@ -11927,8 +11936,19 @@ function _skBuildModel(code, modeOverride) {
   const lap = _skLaporan.get(code);
   if (lap?.data) {
     const m = _skBuildDariLaporan(code, lap.data, isDetailed);
-    if (m) return m;
+    if (m && !m.bolong) return m;
+    if (m) {
+      // Angka sejak awal tahun tidak dipasang di tombol Per kuartal, dan TTM lama tidak menutupi yang baru, selama ringkasan kuartalan punya angkanya
+      const r = _skBuildDariRingkasan(code, isDetailed, lap), nomor = x => { const [, q, y] = String(x || '').match(/^(\d)Q(\d\d)$/) || []; return q ? y * 4 + +q : 0; }, cukup = FCH.snkB === 'q' ? 1 : 4;
+      if (r?.N && r.kuartal === cukup && nomor(r.akhir) >= nomor(m.bolong.terbaru)) return Object.assign(r, { bolong: m.bolong, bukaYtd: m.bukaYtd || r.bukaYtd });
+      if (FCH.snkB !== 'q') return m;
+      return { kosong: `Angka ${m.bolong.terbaru} saja belum bisa dihitung${m.bolong.laporan.length ? ` karena laporan ${m.bolong.laporan.join(' dan ')} belum masuk` : ''}. Angka sejak awal tahun ada di YTD.` };
+    }
   }
+  return _skBuildDariRingkasan(code, isDetailed, lap);
+}
+
+function _skBuildDariRingkasan(code, isDetailed, lap) {
   const padat = !isDetailed && _skHp(), keuangan = _skJenisKeuangan(code), bank = keuangan === 'bank', syariah = bank && _skSyariah(code), namaBunga = syariah ? 'Pendapatan syariah' : 'Pendapatan bunga', namaBebanBunga = syariah ? 'Bagi hasil' : 'Beban bunga';
   if (keuangan === 'lain') return { tunggu: true };
   if (satuanMeragukan(code)) return { ditahan: true };
@@ -12167,7 +12187,7 @@ function _skBuildModel(code, modeOverride) {
         const qFirst = f.labels[qIdxs[0]] || "";
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
         const perLabel = FCH.snkB === 'ytd' && qIdxs.length === (nomorAkhir - 1) % 4 + 1 ? `${qIdxs.length === 4 ? 'FY' : qIdxs.length * 3 + 'M'}${String(qFirst).match(/\d{2}(?=\s*Q)/)?.[0] ?? ''} \u00b7 ${qIdxs.length === 4 ? 'setahun penuh' : 'sejak awal tahun'}` : qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
-        return { N, L, per: perLabel + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, bukaYtd: !!jenisYtd, sumberSegmen: operasi ? `Segmen operasi dari ${operasi.sumber}` + (operasi.kurs ? `, dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan, sekitar Rp${Math.round(operasi.kurs).toLocaleString('id-ID')} per dolar.` : '.')
+        return { N, L, per: perLabel + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, akhir: trQ(qLast), kuartal: qIdxs.length, bukaYtd: !!jenisYtd, sumberSegmen: operasi ? `Segmen operasi dari ${operasi.sumber}` + (operasi.kurs ? `, dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan, sekitar Rp${Math.round(operasi.kurs).toLocaleString('id-ID')} per dolar.` : '.')
           : jenis ? 'Kolom paling kiri adalah jenis pendapatan dari catatan xlsx, bukan segmen operasi.' : jenisYtd ? 'Jenis pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : null,
           kurang: dariLaba ? namaBunga.toLowerCase() : rinci === 2 ? namaBebanBunga.toLowerCase() : rinci === 1 ? 'laba operasional' : null };
       }
@@ -12819,7 +12839,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       try { localStorage.setItem('avn_sankey_mode', _skViewMode); } catch (er) {}
       if (opts.isFullscreen) {
         const nextM = _skBuildModel(code, _skViewMode);
-        if (nextM) _skMountInteractiveCanvas(container, nextM, code, opts);
+        if (nextM?.N) _skMountInteractiveCanvas(container, nextM, code, opts);
       } else {
         drawSankey(code);
       }
@@ -12943,7 +12963,7 @@ function drawSankey(code) {
   const lap = _skAmbilLaporan(code);
   if (!lap.memuat) _skBasisAwal(code);
   const m = lap.memuat ? { memuat: true } : _skBuildModel(code);
-  const pesan = !m ? 'Data Arus Laba Rugi belum tersedia untuk emiten ini.' : m.memuat ? 'Memuat laporan…' : m.ditahan ? PESAN_SATUAN
+  const pesan = !m ? 'Data Arus Laba Rugi belum tersedia untuk emiten ini.' : m.memuat ? 'Memuat laporan…' : m.ditahan ? PESAN_SATUAN : m.kosong ? m.kosong
     : !m.tunggu ? null : lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server, dan ringkasan kuartalannya tidak cukup untuk digambar.`
     : lap.masuk ? 'Laporan emiten ini sedang dimasukkan. Arusnya tampil setelah selesai.'
     : `Laporan lengkap ${_skEsc(code)} (xlsx IDX) belum masuk ke Terminal, dan ringkasan kuartalannya tidak cukup untuk digambar.`;
@@ -12961,12 +12981,12 @@ function drawSankey(code) {
   if (perEl) perEl.textContent = m.per + (m.ringkasan ? ' \u00b7 ringkasan' : '');
   if (hd) hd.innerHTML = "";
   if (nt) nt.innerHTML = "";
-  sumber(m.sumber || m.sumberSegmen || '', m.ringkasan ? 'Diagram ini dari ringkasan kuartalan, jadi belum semua akun punya node. ' + (lap.gagal ? 'Laporan lengkapnya belum berhasil dimuat, coba buka lagi sebentar lagi.' : 'Rinciannya tampil setelah xlsx IDX emiten ini masuk.') : '');
+  sumber(m.sumber || m.sumberSegmen || '', m.ringkasan ? 'Diagram ini dari ringkasan kuartalan, jadi belum semua akun punya node. ' + (lap.gagal ? 'Laporan lengkapnya belum berhasil dimuat, coba buka lagi sebentar lagi.' : m.bolong?.laporan.length ? `Rinciannya tampil setelah laporan ${m.bolong.laporan.join(' dan ')} masuk.` : 'Rinciannya tampil setelah xlsx IDX emiten ini masuk.') : '');
 
   container.onclick = null;
   container.style.cursor = "";
   // Ringkasan tidak boleh terbaca sebagai rincian lengkap
-  const kabar = m.ringkasan ? `<div class="sk-belum" style="margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(217,150,40,.45);background:rgba(217,150,40,.1);font-size:11.5px;line-height:1.45">Belum rincian lengkap. ${lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server` : `Laporan xlsx IDX ${_skEsc(code)} belum masuk`}, jadi ini dari ringkasan kuartalan${m.kurang ? `, tanpa ${m.kurang}` : ''}.</div>` : '';
+  const kabar = m.ringkasan ? `<div class="sk-belum" style="margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(217,150,40,.45);background:rgba(217,150,40,.1);font-size:11.5px;line-height:1.45">Belum rincian lengkap. ${lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server` : `Laporan xlsx IDX ${_skEsc(code)}${m.bolong?.laporan.length ? ' ' + m.bolong.laporan.join(' dan ') : ''} belum masuk`}, jadi ini dari ringkasan kuartalan${m.kurang ? `, tanpa ${m.kurang}` : ''}.</div>` : '';
   _skMountInteractiveCanvas(container, m, code, { isFullscreen: false, kabar });
 }
 
