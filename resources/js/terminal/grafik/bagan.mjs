@@ -10,7 +10,7 @@
  */
 import { angkaBulat, bukaPengganti, dalamPiksel, lukisBatang, lukisCandle, tahanNol, tandaWaktu, ukuranCandle } from './candle.mjs';
 import { ALAT, kenaGambar, lukisGambar, TITIK } from './gambar.mjs';
-import { bawaan, letakLabel, rapikan, teksTanggal, temaDengan, tintaDi } from './pengaturan.mjs';
+import { bawaan, letakLabel, rapikan, teksTanggal, temaDengan, tintaDi, uraiWarna } from './pengaturan.mjs';
 
 export const JENIS = [
   ['candle', 'Candle'], ['hollow', 'Candle berongga'], ['bars', 'Bar'], ['heikin', 'Heikin Ashi'],
@@ -277,7 +277,7 @@ export function buatBagan(kanvas, opsi = {}) {
 
     const K = S.kiri, L = ujung(), dasar = H() - BAWAH, [a, b] = dilihat();
     let alas = T.bg; if (tp.latar === 'gradasi') { alas = ctx.createLinearGradient(0, 0, 0, H()); alas.addColorStop(0, T.bg); alas.addColorStop(1, T.bg2); }
-    ctx.fillStyle = alas; ctx.fillRect(0, 0, W(), H()); if (tp.airmark !== 'mati') lukisAirmark(T, p);
+    const tembus = [T.bg, ...(tp.latar === 'gradasi' ? [T.bg2] : [])].some(w => uraiWarna(w).alfa < 1); lukisAlas(alas, tembus, [[0, 0, W(), H()]]); if (tp.airmark !== 'mati') lukisAirmark(T, p);
     ctx.font = huruf(); ctx.textBaseline = 'middle'; ctx.lineWidth = 1 / dpr * Math.max(1, Math.floor(dpr));
 
     /* garis bantu dan sumbu */
@@ -319,7 +319,7 @@ export function buatBagan(kanvas, opsi = {}) {
     if (opsi.hias?.atas) { ctx.save(); ctx.beginPath(); ctx.rect(K, 0, L - K, dasar); ctx.clip(); opsi.hias.atas(hias); ctx.restore(); }
 
     /* sumbu harga dan waktu */
-    ctx.fillStyle = alas; ctx.fillRect(L, 0, S.kanan, H()); ctx.fillRect(0, dasar, W(), BAWAH); if (K) ctx.fillRect(0, 0, K, H());
+    lukisAlas(alas, tembus, [[L, 0, S.kanan, H()], [0, dasar, W(), BAWAH], [0, 0, K, H()]]);
     ctx.strokeStyle = T.axis; if (S.kanan) garisTajam(ctx, tajam(L), 0, tajam(L), dasar); garisTajam(ctx, 0, tajam(dasar), W(), tajam(dasar)); if (K) garisTajam(ctx, tajam(K), 0, tajam(K), dasar);
     ctx.strokeStyle = T.sekat; P.slice(1).forEach(q => { garisTajam(ctx, L, tajam(q.top - SEKAT), W(), tajam(q.top - SEKAT)); if (K) garisTajam(ctx, 0, tajam(q.top - SEKAT), K, tajam(q.top - SEKAT)); });
     // letak tulisan: sumbu harga di satu sisi, sumbu tambahan di sisi seberangnya
@@ -369,6 +369,14 @@ export function buatBagan(kanvas, opsi = {}) {
       if (yl == null) return; label(ctx, yl, teksSumbu(v), warna, tinta);
       if (nama) { const l = ctx.measureText(nama).width + 12, x = balik() ? S.kiri + 1 : ujung() - l - 1; ctx.fillStyle = warna; ctx.beginPath(); ctx.roundRect(x, yl - 9, l, 18, 3); ctx.fill(); ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.fillText(nama, x + l / 2, yl + 0.5); }
     });
+  }
+  /**
+   * Latar satu bingkai. Warna latar pilihan pemakai bisa tembus pandang, jadi dasarnya ditutup warna tema yang pekat dulu;
+   * tanpa itu bingkai sebelumnya tetap terlihat dan candle membayang waktu digeser. Kotak yang bertumpuk diisi sekali saja.
+   */
+  function lukisAlas(alas, tembus, kotak) {
+    ctx.fillStyle = alas; if (!tembus) return kotak.forEach(k => ctx.fillRect(...k));
+    ctx.beginPath(); kotak.forEach(k => ctx.rect(...k)); ctx.fillStyle = window.getTerminalChartTheme().bg; ctx.fill(); ctx.fillStyle = alas; ctx.fill();
   }
   /** Kode emiten besar di belakang candle. */
   function lukisAirmark(T, p) {
@@ -519,7 +527,8 @@ export function buatBagan(kanvas, opsi = {}) {
     }
     if (mode === 'harga' && mula.geser) { S.yManual = true; const f = Math.exp(dy / 170); if (S.logY) { const m = (ln(mula.lo) + ln(mula.hi)) / 2, r = (ln(mula.hi) - ln(mula.lo)) / 2 * f; S.yMin = Math.exp(m - r); S.yMax = Math.exp(m + r); } else { const m = (mula.lo + mula.hi) / 2, r = (mula.hi - mula.lo) / 2 * f; S.yMin = m - r; S.yMax = m + r; } S.rasioNilai = null; panggil('onSkala', false); return minta(); }
     if (mode === 'faktor' && mula.geser) { S.faktor[mula.nama] = Math.max(0.05, Math.min(20, mula.f * Math.exp(dy / 170))); return minta(); }
-    if (mode === 'waktu') { const t = (mula.i1 - mula.i0) * Math.exp(-dx / 200); S.i1 = mula.i1; S.i0 = S.i1 - t; batasi(); return minta(); }
+    // seperti di TradingView: sumbu tanggal ditarik ke kiri membesar, ke kanan mengecil, dengan tepi kanan tetap di tempatnya
+    if (mode === 'waktu') { const t = (mula.i1 - mula.i0) * Math.exp(dx / 200); S.i1 = mula.i1; S.i0 = S.i1 - t; batasi(); return minta(); }
     if (mode === 'pisah') {
       // garisnya memindahkan ruang antara panel di atas dan di bawahnya; panel yang ditarik sampai habis dilipat, dan ditarik lagi terbuka
       const ruang = H() - ATAS - BAWAH, k = mula.k, bawahnya = S.panel[k], atasnya = S.panel[k - 1], jumlah = mula.tinggi[k - 1] + mula.tinggi[k];
