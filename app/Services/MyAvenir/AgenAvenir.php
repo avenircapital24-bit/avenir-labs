@@ -14,7 +14,7 @@ class AgenAvenir extends AgenContoh
 {
     protected const BATAS_LAIN = ' Bisa juga batas angka makro, misalnya "USD/IDR di atas 18.500", atau "big money jual bersih" dan "ada riset baru".';
 
-    public function __construct(DataContoh $contoh, private DataAvenir $asli, private KodeEmiten $pembaca, private DataMakro $makro, private DataRiset $riset)
+    public function __construct(DataContoh $contoh, private DataAvenir $asli, private KodeEmiten $pembaca, private DataMakro $makro, private DataRiset $riset, private AlatPasar $pasar)
     {
         parent::__construct($contoh);
     }
@@ -59,6 +59,12 @@ class AgenAvenir extends AgenContoh
             return;
         }
         ['kode' => $kode, 'lain' => $lain, 'asing' => $asing, 'biasa' => $biasa, 'sisa' => $t] = $this->pembaca->baca($isi);
+        if (! $kode && ! preg_match('/\bDEMO\b/', $isi) && ! preg_match('/\b'.self::PANTAU.'\b/iu', $isi) && ! self::mintaKabar($isi) && ($h = $this->pasar->dariKalimat($isi))) {
+            $r->pesan('pengguna', $isi);
+            $r->pesan('agen', ...$h);
+
+            return;
+        }
         if (! $kode && ($asing || $biasa)) {
             $this->tanyaEmiten($r, $isi, $asing, $biasa);
 
@@ -105,7 +111,7 @@ class AgenAvenir extends AgenContoh
             $k = $this->kartu($kode);
             $r->pesan('agen', $satu.($k['baris'] ? "Ini $kode menurut data terakhir yang ada." : "$kode belum bisa kuringkas. {$k['catatan']}"), $k['baris'] ? $k : null);
         } else {
-            $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, pemegang saham, flow, atau risetnya, membaca angka makro, dan memantau margin, harga, flow, angka makro, atau riset baru.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
+            $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: menyaring saham, meringkas satu emiten, membaca laporan keuangan, teknikal, pemegang saham, flow, atau risetnya, membaca angka makro, dan memantau margin, harga, flow, angka makro, atau riset baru.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
         }
     }
 
@@ -366,6 +372,14 @@ class AgenAvenir extends AgenContoh
         [$b, $h] = collect([[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']])->first(fn ($t) => abs($x) >= $t[0]) ?? [1, ''];
 
         return ($x > 0 ? 'beli' : 'jual').' bersih Rp'.trim(DataContoh::angka(abs($x) / $b, 2)." $h");
+    }
+
+    /** Rupiah penuh jadi Rp12,5 B atau Rp1,2 T */
+    public static function rupiah(float $x): string
+    {
+        [$b, $h] = collect([[1e12, ' T'], [1e9, ' B'], [1e6, ' M'], [1e3, ' K']])->first(fn ($t) => abs($x) >= $t[0]) ?? [1, ''];
+
+        return ($x < 0 ? '-' : '').'Rp'.DataContoh::angka(abs($x) / $b, abs($x) / $b >= 100 ? 0 : 2).$h;
     }
 
     private function pemegang(string $kode): array

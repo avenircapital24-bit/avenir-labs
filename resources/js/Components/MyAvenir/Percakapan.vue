@@ -65,9 +65,10 @@ async function kirimkan(teks = isi.value) {
 /** Di HP percakapannya tersembunyi waktu tab lain dibuka, dan tombol Hentikan ikut tersembunyi */
 const terlihat = () => !!daftar.value?.getClientRects().length;
 function pindahTab() { nextTick(() => { if (!terlihat()) { selesai('Percakapannya berhenti karena tabnya ditinggal.'); diam(); } }); }
-function tinggiKotak() { nextTick(() => { const k = kotak.value; if (k) { k.style.height = 'auto'; k.style.height = `${Math.min(k.scrollHeight, 132)}px`; } }); }
+function tinggiKotak() { nextTick(() => { const k = kotak.value; if (k) { k.style.height = 'auto'; const t = k.scrollHeight + k.offsetHeight - k.clientHeight; k.style.height = `${Math.min(t, 132)}px`; k.style.overflowY = t > 132 ? 'auto' : 'hidden'; } }); }
 function enter(e) { if (!e.shiftKey && !e.isComposing) { e.preventDefault(); kirimkan(); } }
-const keBawah = () => nextTick(() => { if (daftar.value) daftar.value.scrollTop = daftar.value.scrollHeight; });
+// Kartu daftar bisa lebih tinggi dari layarnya, jadi berhenti di awal jawabannya supaya intinya tetap terbaca
+const keBawah = () => nextTick(() => { const d = daftar.value; if (!d) return; d.scrollTop = d.scrollHeight; const a = d.lastElementChild; if (props.pesan.at(-1)?.lampiran?.daftar && !props.terkirim && a?.offsetHeight > d.clientHeight) d.scrollTop = a.offsetTop - d.offsetTop; });
 onMounted(keBawah);
 watch(() => [props.pesan.at(-1)?.id, props.terkirim, props.jawaban, props.tahap], keBawah);
 const dolar = (x) => `US$${angka(x, 2)}`;
@@ -112,7 +113,20 @@ defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); k
             <button v-else type="button" class="utama" :disabled="!!sibuk" @click="emit('revisi', p.lampiran.kejadian_id)">Tambahkan ke risiko tesis</button>
           </div>
           <div v-else-if="p.lampiran.jenis === 'saran'" class="saran"><button v-for="s in p.lampiran.isi" :key="s" type="button" :disabled="!!sibuk" @click="kirimkan(s)">{{ s }}</button></div>
-          <ul v-if="p.lampiran.rujukan?.length" class="rujukan" aria-label="Sumber data"><li v-for="x in p.lampiran.rujukan" :key="x.nama"><button type="button" class="tautan" @click="emit('data', x.panel, x.kode)">{{ x.nama }}</button><span v-if="x.per">{{ x.per }}</span></li></ul>
+          <div v-if="p.lampiran.daftar" class="kartu">
+            <h3>{{ p.lampiran.daftar.judul }}</h3>
+            <p v-if="p.lampiran.daftar.per" class="per">{{ p.lampiran.daftar.per }}</p>
+            <ol v-if="p.lampiran.daftar.baris" class="emiten">
+              <li v-for="[k, n, h, u, s] in p.lampiran.daftar.baris" :key="k"><button type="button" :aria-label="`Buka ${k}, ${n}`" @click="emit('data', 'teknikal', k)">
+                <span class="nama"><b>{{ k }}</b><small>{{ n }}</small><small v-if="s" class="sebab">{{ s }}</small></span>
+                <span class="harga"><b>{{ h }}</b><small v-if="u !== null" :class="u > 0 ? 'naik' : u < 0 ? 'turun' : ''">{{ u > 0 ? '+' : '' }}{{ angka(u, 2) }}%</small></span>
+              </button></li>
+            </ol>
+            <ul v-if="p.lampiran.daftar.tautan" class="judul"><li v-for="[t, s, a] in p.lampiran.daftar.tautan" :key="a"><a :href="a" target="_blank" rel="noopener">{{ t }}</a><small>{{ s }}</small></li></ul>
+            <p v-if="p.lampiran.daftar.ket" class="ket">Kriteria: {{ p.lampiran.daftar.ket }}</p>
+            <p v-if="p.lampiran.daftar.catatan" class="ket">{{ p.lampiran.daftar.catatan }}</p>
+          </div>
+          <ul v-if="p.lampiran.rujukan?.length" class="rujukan" aria-label="Sumber data"><li v-for="x in p.lampiran.rujukan" :key="x.nama"><button v-if="x.panel" type="button" class="tautan" @click="emit('data', x.panel, x.kode)">{{ x.nama }}</button><span v-else>{{ x.nama }}</span><span v-if="x.per">{{ x.per }}</span></li></ul>
           <p v-if="p.lampiran.jenis === 'ai' && p.lampiran.catatan" class="ket">{{ p.lampiran.catatan }}</p>
           <p v-if="p.lampiran.sebab" class="ket">{{ p.lampiran.sebab }}, jadi ini jawaban dari aturan tetap.</p>
           <p v-if="p.lampiran.sumber" class="sumber"><button v-if="p.lampiran.jenis === 'sumber'" type="button" class="tautan" @click="emit('data', p.lampiran.panel, p.lampiran.kode)">{{ p.lampiran.sumber }}</button><template v-else>{{ p.lampiran.sumber }}</template>, {{ p.lampiran.per }}</p>
@@ -188,6 +202,19 @@ td:last-child { font-weight: 700; }
 .satu-data span { flex: none; color: var(--brand-muted); }
 .satu-data b { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .ma .kartu .asal { display: block; margin-top: 3px; padding: 0; font-size: 11.5px; font-weight: 400; line-height: 1.4; text-align: left; color: var(--brand-muted); }
+.per { font-size: 12px; color: var(--brand-muted); }
+.kartu .emiten, .kartu .judul { margin-top: 6px; list-style: none; }
+.kartu .emiten li, .kartu .judul li { padding: 0; border-top: 1px solid var(--brand-border); }
+.kartu .emiten li::before, .kartu .judul li::before { content: none; }
+.ma .kartu .emiten button { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; width: 100%; padding: 7px 2px; border: 0; border-radius: 4px; background: none; text-align: left; font-size: 13px; font-weight: 400; line-height: 1.35; }
+.ma .kartu .emiten button:hover { background: var(--brand-soft); }
+.emiten .nama { flex: 1; min-width: 0; } .emiten .harga { flex: none; text-align: right; }
+.emiten small { display: block; } .emiten .nama small:not(.sebab) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emiten b { font-weight: 700; }
+.emiten small, .judul small { font-size: 11.5px; color: var(--brand-muted); }
+.emiten .naik { color: var(--status-up); } .emiten .turun { color: var(--status-down); }
+.judul li { display: flex; flex-direction: column; padding: 6px 0; font-size: 13px; line-height: 1.4; }
+.judul a { color: var(--brand-link); font-weight: 600; }
 .rujukan { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--brand-muted); }
 .rujukan li { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .ma .rujukan button { padding: 0; font-size: 12px; font-weight: 500; }
@@ -198,7 +225,7 @@ td:last-child { font-weight: 700; }
 .saran button { text-align: left; font-weight: 500; }
 .bawah { padding: 10px 16px 8px; border-top: 1px solid var(--brand-border); background: var(--brand-surface); }
 form { display: flex; align-items: flex-end; gap: 8px; max-width: 620px; margin: 0 auto; }
-form textarea { flex: 1; min-width: 0; resize: none; }
+form textarea { flex: 1; min-width: 0; resize: none; overflow-y: hidden; scrollbar-width: thin; }
 .ikon { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; }
 .bilah { display: flex; align-items: center; gap: 10px; max-width: 620px; min-height: 40px; margin: 0 auto; }
 .ucapan { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; }

@@ -4,6 +4,7 @@ namespace App\Services\MyAvenir;
 
 use App\Models\User;
 use Illuminate\Support\Arr;
+use Throwable;
 
 /**
  * Alat yang boleh dipilih AI. Semuanya cuma membaca, lewat pembaca data yang sama dengan panel di halaman, dan hak akunnya diperiksa lagi tiap dipanggil.
@@ -11,7 +12,9 @@ use Illuminate\Support\Arr;
  */
 class AlatBaca
 {
-    /** nama => [keterangan untuk model, isian, tulisan selagi menunggu] */
+    private const PERIODE = 'Hari atau rentang apa adanya dari pengguna, misalnya Senin kemarin, minggu lalu, 3 bulan, sejak awal tahun, atau 2026-12-28. Kosongkan untuk sesi terakhir';
+
+    /** nama => [keterangan untuk model, isian, tulisan selagi menunggu]. Isian yang diawali tanda tanya boleh dikosongkan. */
     private const ALAT = [
         'cari_emiten' => ['Mencari kode emiten dari nama perusahaan atau kode yang kurang jelas.', ['kata' => 'Nama atau kode yang dicari'], 'Mencari emiten'],
         'ringkasan_emiten' => ['Harga penutupan, laporan kuartal terakhir, RSI, dan pemegang terbesar satu emiten. Pakai ini untuk pertanyaan umum.', ['kode' => null], 'Membaca ringkasan'],
@@ -21,24 +24,47 @@ class AlatBaca
         'flow' => ['Beli atau jual bersih big money, broker asing, dan broker ritel di sesi terakhir, dan big money lima sesi terakhir.', ['kode' => null], 'Membaca flow'],
         'riset' => ['Judul riset dan artikel Avenir yang sudah terbit untuk satu emiten.', ['kode' => null], 'Membaca daftar riset'],
         'makro' => ['Angka makro Indonesia dan global terakhir, dengan angka sebelumnya.', [], 'Membaca angka makro'],
+        'screening' => ['Menyaring dan mengurutkan seluruh pasar. Pakai untuk saham menarik, top gainer atau loser, asing atau broker borong apa, breakout, RSI rendah, PER kecil, dan sejenisnya. Kosongkan yang tidak diminta; tanpa isian apa pun kriteria bawaannya dipakai.', [
+            '?gaya' => 'Salah satu: menarik, naik, turun, teraktif, volume, asing_beli, asing_jual, broker_beli, broker_jual, breakout, tren_naik, oversold, overbought, rasio_rendah, tumbuh, roe_tinggi, terbesar',
+            '?saringan' => 'Kriteria sendiri dipisah titik koma. Kolom: ubah, harga, nilai, volume (kali rata-rata), asing, broker, rsi, macd, ma20, ma50, ma200, breakout, per, pbv, roe, laba_yoy, pendapatan_yoy, kapitalisasi. Contoh: per < 15; roe > 15; harga > ma20; nilai > 10 B',
+            '?urut' => 'Kolom untuk mengurutkan, misalnya roe terbesar', '?sektor' => 'Nama sektor, misalnya perbankan', '?indeks' => 'LQ45, IDX30, atau syariah', '?periode' => self::PERIODE, '?jumlah' => 'Banyaknya emiten, paling banyak 15'], 'Menyaring seluruh pasar'],
+        'pasar' => ['Keadaan pasar satu hari atau satu rentang: IHSG, jumlah emiten naik dan turun, nilai transaksi, net asing, dan emiten dengan kenaikan, penurunan, dan aliran asing terbesar.', ['?periode' => self::PERIODE], 'Membaca keadaan pasar'],
+        'sektor' => ['Perubahan harga semua sektor, atau emiten terbesar di satu sektor.', ['?sektor' => 'Nama sektor. Kosongkan untuk semua sektor', '?periode' => self::PERIODE], 'Membaca sektor'],
+        'broker' => ['Broker pembeli dan penjual bersih terbesar. Isi kode untuk satu emiten, isi broker untuk melihat emiten yang dibeli dan dijual broker itu, atau kosongkan keduanya untuk seluruh pasar.', ['?kode' => null, '?broker' => 'Kode dua huruf atau nama broker, misalnya YP atau Mandiri', '?periode' => self::PERIODE], 'Membaca broker'],
+        'bandingkan' => ['Membandingkan 2 sampai 6 emiten: harga, perubahan sehari, sebulan, dan sejak awal tahun, PER, PBV, ROE, pertumbuhan laba, RSI, dan net asing.', ['kode_emiten' => 'Kode dipisah koma, misalnya BBCA, BBRI, BMRI'], 'Membandingkan emiten'],
+        'kinerja_harga' => ['Perubahan harga, tertinggi, terendah, dan net asing satu emiten di hari atau rentang tertentu.', ['kode' => null, '?periode' => self::PERIODE], 'Membaca riwayat harga'],
+        'rasio' => ['PER, PBV, ROE, kapitalisasi pasar, dan nilai tengah sektornya.', ['kode' => null], 'Menghitung rasio'],
+        'berita' => ['Judul berita terbaru di Avenir, untuk satu emiten atau semuanya, ditambah riset dan artikel Avenir terbaru.', ['?kode' => null], 'Membaca berita'],
+        'kalender' => ['Jadwal rilis makro tiga hari ke belakang sampai tiga minggu ke depan.', [], 'Membaca kalender'],
+        'profil' => ['Bidang usaha, sektor, papan, tanggal tercatat, direksi, dan komisaris satu emiten.', ['kode' => null], 'Membaca profil'],
         'watchlist' => ['Watchlist pengguna ini, dengan harga penutupan terakhirnya.', [], 'Membaca watchlist'],
         'hitung' => ['Menghitung selisih, perubahan persen, atau perbandingan dua angka dari hasil alat lain. Tulis angkanya persis seperti di hasil alat, lengkap dengan satuannya.', ['dari' => 'Angka pertama, misalnya Rp1,03 T', 'ke' => 'Angka kedua', 'cara' => 'selisih, persen, atau kali'], 'Menghitung'],
     ];
 
+    private const PASAR = ['screening', 'pasar', 'sektor', 'broker', 'bandingkan', 'kinerja_harga', 'rasio', 'berita', 'kalender', 'profil'];
+
     private const PANEL = ['ringkasan_emiten' => 'fundamental', 'keuangan' => 'fundamental', 'teknikal' => 'teknikal', 'pemegang_saham' => 'kepemilikan', 'flow' => 'flow', 'riset' => 'riset'];
 
-    public function __construct(private DataAvenir $data, private DataMakro $makro, private DataRiset $riset) {}
+    public function __construct(private DataAvenir $data, private DataMakro $makro, private DataRiset $riset, private AlatPasar $pasar) {}
+
+    /** Daftar emiten dari alat yang terakhir dipakai, untuk kartu di bawah jawabannya. Sesudah diambil dikosongkan. */
+    public function kartu(): ?array
+    {
+        [$k, $this->pasar->kartu] = [$this->pasar->kartu, null];
+
+        return $k;
+    }
 
     public static function daftar(): array
     {
         return array_map(fn ($n, $x) => ['type' => 'function', 'function' => ['name' => $n, 'description' => $x[0], 'parameters' => [
-            'type' => 'object', 'properties' => (object) array_map(fn ($k) => ['type' => 'string', 'description' => $k ?? 'Kode saham empat huruf, misalnya SIDO'], $x[1]), 'required' => array_keys($x[1]), 'additionalProperties' => false,
+            'type' => 'object', 'properties' => (object) collect($x[1])->mapWithKeys(fn ($v, $k) => [ltrim($k, '?') => ['type' => 'string', 'description' => $v ?? 'Kode saham empat huruf, misalnya SIDO']])->all(), 'required' => array_values(array_filter(array_keys($x[1]), fn ($k) => $k[0] !== '?')), 'additionalProperties' => false,
         ]]], array_keys(self::ALAT), self::ALAT);
     }
 
     public static function tahap(string $nama, array $x): string
     {
-        return (self::ALAT[$nama][2] ?? 'Membaca data').(isset(self::ALAT[$nama][1]['kode']) || array_key_exists('kode', self::ALAT[$nama][1] ?? []) ? ' '.substr(preg_replace('/[^A-Z]/', '', strtoupper((string) ($x['kode'] ?? ''))), 0, 4) : '');
+        return (self::ALAT[$nama][2] ?? 'Membaca data').rtrim(array_key_exists('kode', self::ALAT[$nama][1] ?? []) || array_key_exists('?kode', self::ALAT[$nama][1] ?? []) ? ' '.substr(preg_replace('/[^A-Z]/', '', strtoupper((string) ($x['kode'] ?? ''))), 0, 4) : '');
     }
 
     /** @param  list<array>  $rujukan  asal tiap data yang dibaca, ditulis di bawah jawabannya */
@@ -49,11 +75,26 @@ class AlatBaca
         }
         $x = array_map(fn ($v) => trim((string) $v), $x);
         $kode = null;
-        if (array_key_exists('kode', self::ALAT[$nama][1])) {
+        if (array_key_exists('kode', self::ALAT[$nama][1]) || ($x['kode'] ?? '') !== '') {
             $kode = strtoupper(preg_replace('/\.JK$/i', '', $x['kode'] ?? ''));
             if ($this->data->nama($kode) === null) {
-                return ['tidak_ada' => 'Kode itu tidak ada di daftar Avenir. Tanyakan lagi ke pengguna, jangan diganti sendiri.', 'mirip' => $this->data->mirip($kode)];
+                return ['tidak_ada' => 'Kode itu tidak ada di daftar Avenir. Kalau salah satu yang mirip jelas maksudnya, pakai itu dan sebutkan. Kalau tidak, coba cari_emiten.', 'mirip' => $this->data->mirip($kode)];
             }
+        }
+
+        if (in_array($nama, self::PASAR, true)) {
+            try {
+                [$o, $asal] = $this->pasar->jalankan($nama, $x, $kode);
+            } catch (Throwable $e) {
+                report($e);
+
+                return ['tidak_ada' => 'Bagian ini gagal dibaca. Bilang gagal dibaca, bukan tidak ada, dan pakai alat lain yang masih bisa menjawab sebagian.'];
+            }
+            if ($asal && ! in_array($asal[0], array_column($rujukan, 'nama'), true)) {
+                $rujukan[] = ['nama' => $asal[0], 'per' => $asal[1], 'panel' => $kode ? 'teknikal' : null, 'kode' => $kode];
+            }
+
+            return $o;
         }
 
         return match ($nama) {

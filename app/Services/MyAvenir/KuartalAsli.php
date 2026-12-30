@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class KuartalAsli
 {
-    private const AKUN = ['revenue', 'gross_profit', 'operating_profit', 'net_profit'];
+    private const AKUN = ['revenue', 'gross_profit', 'operating_profit', 'net_profit', 'net_profit_parent'];
 
     /** Angka berlabel miliar yang sebesar ini berarti Rp10.000 T, jadi labelnya yang salah */
     private const MILIAR_MUSTAHIL = 1e7;
@@ -27,7 +27,7 @@ class KuartalAsli
     /** Beda paling besar, dalam pangkat sepuluh, supaya laporan tanpa bukti sendiri masih jelas satuannya sama dengan laporan lain yang berbukti: total aset, lalu pendapatan */
     private const SEBANDING = ['total_assets' => 1.0, 'revenue' => 1.4];
 
-    /** @return list<object> dari yang terbaru: year, quarter, data_source, satuan_pasti, dan keempat akunnya */
+    /** @return list<object> dari yang terbaru: year, quarter, data_source, satuan_pasti, ekuitas, dan tiap akunnya */
     public function untuk(string $kode): array
     {
         $kuartalan = $this->baris($kode, 'Quarterly');
@@ -60,7 +60,8 @@ class KuartalAsli
                 unset($hasil['revenue'][$q], $hasil['gross_profit'][$q]);
             }
 
-            return $isi->map(fn ($r, $q) => (object) (['year' => $tahun, 'quarter' => "Q$q", 'data_source' => $r->data_source ?? null, 'satuan_pasti' => $r->satuan_pasti]
+            return $isi->map(fn ($r, $q) => (object) (['year' => $tahun, 'quarter' => "Q$q", 'data_source' => $r->data_source ?? null, 'satuan_pasti' => $r->satuan_pasti,
+                'ekuitas' => $r->satuan_pasti && isset($r->total_equity) ? round($r->total_equity * ($dolar ? CurrencyExchangeService::getQuarterRates($tahun, "Q$q")['closing'] : 1) / 1e9, 2) : null]
                 + array_map(fn ($x) => isset($x[$q]) ? round($x[$q] / 1e9, 2) : null, $hasil)))->values();
         })->sortByDesc(fn ($r) => $r->year * 10 + $r->quarter[1])->values()->all();
     }
@@ -223,7 +224,7 @@ class KuartalAsli
     private static function kosongkanRagu(object $r): object
     {
         $r = clone $r;
-        foreach ($r->satuan_pasti ? [] : [...self::AKUN, 'net_profit_parent', 'selling_expenses', 'general_admin_expenses', 'eps'] as $pos) {
+        foreach ($r->satuan_pasti ? [] : [...self::AKUN, 'selling_expenses', 'general_admin_expenses', 'eps'] as $pos) {
             $r->$pos = null;
         }
 

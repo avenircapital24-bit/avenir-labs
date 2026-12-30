@@ -139,7 +139,7 @@ class OtakAiTest extends CmsTestCase
         $this->assertSame([true, 900, 'anthropic/claude-haiku-5.5', ['enabled' => false]], [$x['stream'], $x['max_tokens'], $x['model'], $x['reasoning']]);
         $this->assertArrayNotHasKey('temperature', $x);
         $this->assertArrayNotHasKey('user', $x);
-        $this->assertSame(['cari_emiten', 'ringkasan_emiten', 'keuangan', 'teknikal', 'pemegang_saham', 'flow', 'riset', 'makro', 'watchlist', 'hitung'], array_map(fn ($a) => $a['function']['name'], $x['tools']));
+        $this->assertSame(['cari_emiten', 'ringkasan_emiten', 'keuangan', 'teknikal', 'pemegang_saham', 'flow', 'riset', 'makro', 'screening', 'pasar', 'sektor', 'broker', 'bandingkan', 'kinerja_harga', 'rasio', 'berita', 'kalender', 'profil', 'watchlist', 'hitung'], array_map(fn ($a) => $a['function']['name'], $x['tools']));
         $this->assertStringContainsString('"properties":{}', $semua);
         $this->assertTrue($this->dikirim[0]->hasHeader('Authorization', 'Bearer '.self::KUNCI));
     }
