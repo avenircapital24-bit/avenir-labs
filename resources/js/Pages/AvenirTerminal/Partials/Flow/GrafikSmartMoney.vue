@@ -208,9 +208,9 @@ watch(() => props.lapisan, () => { if (bagan) { pasangLapisan(); bagan.draw(); }
         <div class="gt-leg" :style="{ left: `${sisi[1] + 7}px`, maxWidth: `calc(100% - ${sisi[0] + sisi[1] + 12}px)` }">
           <BarisStatus v-if="info" v-bind="status.isi" :tampil="tampil" />
         </div>
-        <div v-for="t in diBawah" :key="t.id" class="gt-leg sub" :class="{ lipat: t.lipat }" :style="{ top: `${t.top + 2}px`, left: `${sisi[1] + 7}px` }">
-          <div class="gt-ind"><button type="button" class="gt-buka" :aria-expanded="!t.lipat" :aria-label="t.lipat ? `Buka panel ${JUDUL[t.id]}` : `Lipat panel ${JUDUL[t.id]}`" @click="bagan.lipat(t.id)"><Ikon n="lipat" /></button><span v-if="tampil.judul" class="gt-nm">{{ JUDUL[t.id] }}</span>
-            <span v-if="tampil.nilai && t.id === 'int' && !t.lipat" class="gt-nl"><b class="naik">↑ <s class="lb">net </s>beli</b><b class="turun">↓ <s class="lb">net </s>jual</b><b :style="{ color: nilaiBawah.warna }">{{ nilaiBawah.int }}</b></span><span v-else-if="tampil.nilai && !t.lipat" class="gt-nl"><b :style="{ color: LPM }">{{ nilaiBawah.inv }} lot</b><b :style="{ color: MODAL }">avg cost {{ nilaiBawah.avg }}</b></span></div>
+        <div v-for="t in diBawah" :key="t.id" class="gt-leg sub" :class="{ lipat: t.lipat }" :style="{ top: `${t.top + 2}px`, left: `${sisi[1] + 7}px`, maxWidth: `calc(100% - ${sisi[0] + sisi[1] + 8}px)` }">
+          <div class="gt-ind"><button type="button" class="gt-buka" :aria-expanded="!t.lipat" :aria-label="t.lipat ? `Buka panel ${JUDUL[t.id]}` : `Lipat panel ${JUDUL[t.id]}`" @click="bagan.lipat(t.id)"><Ikon n="lipat" /></button><span v-if="tampil.judul" class="gt-nm">{{ JUDUL[t.id].split(' ')[0] }}<s class="lb"> big money</s></span>
+            <span v-if="tampil.nilai && t.id === 'int' && !t.lipat" class="gt-nl"><b class="naik">↑ <s class="lb">net </s>beli</b><b class="turun">↓ <s class="lb">net </s>jual</b><b :style="{ color: nilaiBawah.warna }">{{ nilaiBawah.int }}</b></span><span v-else-if="tampil.nilai && !t.lipat" class="gt-nl"><b :style="{ color: LPM }">{{ nilaiBawah.inv }} lot</b><b :style="{ color: MODAL }">avg <s class="lb">cost </s>{{ nilaiBawah.avg }}</b></span></div>
         </div>
         <div v-if="isi" class="flw-nilai" :style="letak">
           <b>{{ hariIni(isi.d) }}</b>

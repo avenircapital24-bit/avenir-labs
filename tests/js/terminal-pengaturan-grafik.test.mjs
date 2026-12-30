@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BAGIAN, BAWAAN, DAFTAR, TEMPLAT_MAKS, WARNA, bacaTampilan, bacaTemplat, barisTampil, bawaan, gabungWarna, hapusTemplat, letakLabel, rapikan, simpanTampilan, simpanTemplat, teksTanggal, teksVolume, temaDengan, tintaDi, uraiWarna } from '../../resources/js/terminal/grafik/pengaturan.mjs';
+import { BAGIAN, BAWAAN, DAFTAR, TEGAS, TEMPLAT_MAKS, WARNA, alasPekat, bacaTampilan, bacaTemplat, barisTampil, bawaan, gabungWarna, hapusTemplat, letakLabel, rapikan, simpanTampilan, simpanTemplat, teksTanggal, teksVolume, temaDengan, tintaDi, uraiWarna } from '../../resources/js/terminal/grafik/pengaturan.mjs';
 import { lukisCandle } from '../../resources/js/terminal/grafik/candle.mjs';
 
 const gudang = () => { const m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; return m; };
@@ -14,21 +14,35 @@ test('setiap baris dialog punya pilihan yang dikenal, dan setiap pilihan punya b
   const warna = new Set(isi.flatMap(b => [...(b.warna ?? []), ...(b.warnaLagi?.({ tampil: { latar: 'gradasi' } }) ?? [])])); assert.deepEqual(WARNA.filter(w => !warna.has(w)), []);
 });
 
-test('tanpa pengaturan, temanya sama dengan tema grafik', () => {
-  const t = temaDengan(T, bawaan(), false); Object.keys(T).forEach(k => assert.equal(t[k], T[k], k));
-  assert.deepEqual([t.tegak, t.datar, t.sekat, t.tepiNaik, t.sumbuTurun, t.garis], ['g', 'g', 'a', T.up, T.dn, null]);
+test('tanpa pengaturan, warnanya memakai tampilan tegas di kedua tema, dan garis bantunya mati', () => {
+  assert.deepEqual([BAWAAN.tegak, BAWAAN.datar], [false, false]); assert.deepEqual(Object.keys(TEGAS.gelap), Object.keys(TEGAS.terang));
+  for (const [terang, G] of [[false, TEGAS.gelap], [true, TEGAS.terang]]) {
+    const t = temaDengan(T, bawaan(), terang); Object.keys(G).forEach(k => assert.equal(t[k], G[k], k)); assert.equal(alasPekat(terang), G.bg);
+    assert.deepEqual([t.tegak, t.datar, t.tepiNaik, t.sumbuTurun, t.garis], ['g', 'g', G.up, G.dn, null]);
+  }
+});
+
+test('pengaturan yang sudah disimpan menang atas tampilan tegas', () => {
+  const lama = rapikan({ tegak: true, datar: true, warna: { gelap: { naik: '#123456', latar: '#0a0a0a', pemisah: '#445566' } } }), t = temaDengan(T, lama, false);
+  assert.deepEqual([lama.tegak, lama.datar, t.up, t.bg, t.sekat, t.dn], [true, true, '#123456', '#0a0a0a', '#445566', TEGAS.gelap.dn]);
+});
+
+test('angka sumbu, candle, dan pemisah panel cukup kontras dengan latarnya', () => {
+  const terang = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const beda = (a, b) => { const [x, y] = [terang(a), terang(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const G of Object.values(TEGAS)) { assert.ok(beda(G.muted, G.bg) >= 7); assert.ok(beda(G.up, G.bg) >= 4 && beda(G.dn, G.bg) >= 4); assert.ok(beda(G.sekat, G.bg) >= 2.5); }
 });
 
 test('warna terang dan gelap terpisah, tepi dan sumbu mengikuti badan', () => {
   const t = bawaan(); t.warna.gelap.naik = '#ffffff';
-  assert.equal(temaDengan(T, t, false).tepiNaik, '#ffffff'); assert.equal(temaDengan(T, t, true).tepiNaik, T.up);
+  assert.equal(temaDengan(T, t, false).tepiNaik, '#ffffff'); assert.equal(temaDengan(T, t, true).tepiNaik, TEGAS.terang.up);
   t.warna.gelap.tepiNaik = '#000000'; assert.equal(temaDengan(T, t, false).sumbuNaik, '#ffffff'); assert.equal(temaDengan(T, t, false).tepiNaik, '#000000');
 });
 
 test('isi simpanan yang rusak atau asing dibuang', () => {
   assert.deepEqual(rapikan(null), bawaan()); assert.deepEqual(rapikan('x'), bawaan());
-  const t = rapikan({ letak: 'atas', desimal: 9, tegak: 'ya', kanan: 10, latarTulisan: 999, asing: 1, hari: true, warna: { gelap: { naik: 'red;background:url(x)', turun: '#abc', asing: '#fff' }, terang: 5 } });
-  assert.deepEqual([t.letak, t.desimal, t.tegak, t.kanan, t.latarTulisan, t.hari, 'asing' in t], ['kanan', null, true, 10, 100, true, false]); assert.deepEqual(t.warna, { gelap: { turun: '#abc' }, terang: {} });
+  const t = rapikan({ letak: 'atas', desimal: 9, tegak: 'ya', datar: 1, kanan: 10, latarTulisan: 999, asing: 1, hari: true, warna: { gelap: { naik: 'red;background:url(x)', turun: '#abc', asing: '#fff' }, terang: 5 } });
+  assert.deepEqual([t.letak, t.desimal, t.tegak, t.kanan, t.latarTulisan, t.hari, 'asing' in t], ['kanan', null, false, 10, 100, true, false]); assert.deepEqual(t.warna, { gelap: { turun: '#abc' }, terang: {} });
 });
 
 test('tampilan dan templat disimpan per akun', () => {

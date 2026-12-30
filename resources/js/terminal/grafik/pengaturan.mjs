@@ -1,6 +1,6 @@
 /**
  * Pengaturan tampilan grafik Technical dan Smart Money: daftar pilihannya, nilai bawaannya, dan penyimpanannya per akun di perangkat ini.
- * `BAWAAN` menghasilkan gambar yang sama persis dengan grafik tanpa pengaturan. Warna yang tidak diganti bernilai kosong dan mengikuti tema,
+ * `BAWAAN` dan `TEGAS` adalah tampilan grafik tanpa pengaturan. Warna yang tidak diganti bernilai kosong dan mengikuti `TEGAS`,
  * dan warna yang diganti disimpan terpisah untuk tema gelap dan terang.
  */
 const TAMPIL = [['semua', 'Label dan garis'], ['label', 'Label saja'], ['garis', 'Garis saja'], ['mati', 'Tidak tampil']];
@@ -29,10 +29,17 @@ export const BAWAAN = {
   lalu: false, badan: true, tepi: true, sumbu: true, desimal: null, tebal: 2,
   nama: 'kode', interval: true, tanggal: true, ohlc: true, beda: true, vol: false, judul: true, isian: true, nilai: true, latarTulisan: 0,
   letak: 'kanan', hargaSaja: false, akhir: 'semua', akhirNama: false, kemarin: 'mati', ujung: 'mati', labelInd: true, format: 'panjang', hari: false,
-  latar: 'polos', tegak: true, datar: true, silang: true, silangTebal: 1, silangGaya: 'putus', airmark: 'mati', ukuran: null, navigasi: false, atas: null, bawah: null, kanan: null,
+  latar: 'polos', tegak: false, datar: false, silang: true, silangTebal: 1, silangGaya: 'putus', airmark: 'mati', ukuran: null, navigasi: false, atas: null, bawah: null, kanan: null,
 };
 export const bawaan = () => ({ ...BAWAAN, warna: { gelap: {}, terang: {} } });
-const LATAR2 = { gelap: '#14281E', terang: '#DCE7E0' };
+const LATAR2 = { gelap: '#1f2823', terang: '#E6ECE8' };
+/** Warna bawaan kedua grafik ini: latar polos, candle padat, serta angka sumbu dan pemisah panel yang jelas. Grafik lain tetap memakai tema Terminal. */
+export const TEGAS = {
+  gelap: { bg: '#131615', axis: '#343c38', sekat: '#59645e', muted: '#c3ccc7', text: '#ffffff', cross: 'rgba(255,255,255,.6)', level: 'rgba(255,255,255,.3)', up: '#00c076', dn: '#ff4056', volUp: 'rgba(0,192,118,.6)', volDn: 'rgba(255,64,86,.6)' },
+  terang: { bg: '#ffffff', axis: '#cbd4cf', sekat: '#8f9c95', muted: '#38443e', text: '#0b110e', cross: 'rgba(11,17,14,.55)', level: 'rgba(11,17,14,.3)', up: '#0a8f4d', dn: '#d92339', volUp: 'rgba(10,143,77,.55)', volDn: 'rgba(217,35,57,.55)' },
+};
+/** Latar pekat di bawah latar pilihan pemakai yang tembus pandang. */
+export const alasPekat = terang => TEGAS[terang ? 'terang' : 'gelap'].bg;
 
 /** Warna sah: #rgb, #rrggbb, #rrggbbaa, atau rgba() berisi angka biasa. */
 export const warnaSah = w => typeof w === 'string' && (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(w) || /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/.test(w));
@@ -51,11 +58,11 @@ export function rapikan(isi) {
 }
 
 /** Tema grafik sesudah warna pilihan pemakai dipasang. `T` dari `getTerminalChartTheme`. */
-export function temaDengan(T, t, terang) {
-  const w = t.warna[terang ? 'terang' : 'gelap'], up = w.naik ?? T.up, dn = w.turun ?? T.dn;
+export function temaDengan(dasar, t, terang) {
+  const T = { ...dasar, ...TEGAS[terang ? 'terang' : 'gelap'] }, w = t.warna[terang ? 'terang' : 'gelap'], up = w.naik ?? T.up, dn = w.turun ?? T.dn;
   return {
     ...T, up, dn, volUp: w.volNaik ?? T.volUp, volDn: w.volTurun ?? T.volDn, tepiNaik: w.tepiNaik ?? up, tepiTurun: w.tepiTurun ?? dn, sumbuNaik: w.sumbuNaik ?? up, sumbuTurun: w.sumbuTurun ?? dn,
-    garis: w.garis ?? null, bg: w.latar ?? T.bg, bg2: w.latar2 ?? LATAR2[terang ? 'terang' : 'gelap'], tegak: w.tegak ?? T.grid, datar: w.datar ?? T.grid, sekat: w.pemisah ?? T.axis, axis: w.skala ?? T.axis,
+    garis: w.garis ?? null, bg: w.latar ?? T.bg, bg2: w.latar2 ?? LATAR2[terang ? 'terang' : 'gelap'], tegak: w.tegak ?? T.grid, datar: w.datar ?? T.grid, sekat: w.pemisah ?? T.sekat, axis: w.skala ?? T.axis,
     cross: w.silang ?? T.cross, muted: w.teks ?? T.muted, text: w.teks ?? T.text, airmark: w.airmark ?? (terang ? 'rgba(16,25,20,.09)' : 'rgba(236,243,238,.09)'),
   };
 }
