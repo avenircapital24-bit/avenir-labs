@@ -128,3 +128,14 @@ console.log('OK: screener, konsensus, Picks, tesis, dan pengurai kriteria.');
   assert.match(baca('index.js'), /pasangDropdown\(akar\)/); assert.ok(!/\.wl-\w+ select\b/.test(baca('gaya.css')), 'gaya dropdown bawaan sudah tidak dipakai');
 }
 console.log('OK: dropdown.');
+
+/* Pola dari Terminal: hanya yang sudah diketahui pada tanggal itu, dan Technical Labs tidak punya pengenal sendiri. */
+{
+  const { berjalan, polaPada } = await import('../../resources/js/WatchlistV3/mesin/pola.js'), p = (t, s, st) => ({ p: 'fwedge', t, s, st, lv: 100, tg: 120, bt: 90 });
+  const isi = { terakhir: '2025-06-30', jenis: { fwedge: { nama: 'Falling Wedge', arah: 1 } }, emiten: { AAAA: [p('2025-03-03', '2025-04-10', 'gagal'), p('2025-06-02', null, 'jalan'), p(null, null, 'calon')], BBBB: [p(null, null, 'calon')] } };
+  assert.equal(polaPada(isi, 'AAAA', '2025-03-01'), null, 'belum tembus'); assert.equal(berjalan(isi, 'AAAA', '2025-04-09').length, 1); assert.equal(berjalan(isi, 'AAAA', '2025-04-10').length, 0);
+  assert.equal(polaPada(isi, 'AAAA', '2025-04-09').status, 'jalan', 'gagalnya belum diketahui'); assert.equal(polaPada(isi, 'AAAA', '2025-04-20').status, 'gagal'); assert.equal(polaPada(isi, 'AAAA', '2025-05-30'), null);
+  assert.equal(polaPada(isi, 'AAAA', '2025-06-30').status, 'jalan'); assert.equal(polaPada(isi, 'BBBB', '2025-06-30').status, 'calon'); assert.equal(polaPada(isi, 'BBBB', '2025-06-27'), null, 'calon hanya untuk hari terakhir'); assert.equal(polaPada(null, 'AAAA', '2025-06-30'), null);
+  for (const d of ['', 'mesin/', 'tampilan/']) for (const f of readdirSync(new URL(`../../resources/js/WatchlistV3/${d}`, import.meta.url)).filter(x => x.endsWith('.js'))) assert.doesNotMatch(readFileSync(new URL(`../../resources/js/WatchlistV3/${d}${f}`, import.meta.url), 'utf8'), /cariPola|zigzag/, f);
+  console.log('OK: pola dari Terminal.');
+}

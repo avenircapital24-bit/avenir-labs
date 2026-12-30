@@ -28,6 +28,8 @@ export function pasang(akar, opsi) {
 
   const ctx = {
     ...opsi, ambil, http, saham: k => ambil('saham/' + k),
+    /** Pola harga dari Terminal. Kalau belum ada, tab lain tetap jalan tanpa pola. */
+    pola: () => ambil('data/pola').catch(() => null),
     dialog(isi) {
       if (dlg.open) dlg.close();
       dlg.innerHTML = `<button type="button" class="wl-tutup" data-tutup aria-label="Tutup">×</button><div class="wl-isi">${isi}</div>`;

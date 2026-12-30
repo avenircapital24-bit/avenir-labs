@@ -7225,7 +7225,7 @@ function btBulanan(dates, equity, from) {
 function sinyalEmiten(D) {
   const H = hargaSetara(D), A = btEvaluate(D, false), n = H.close.length, P = cariPola(H);
   return {
-    H, pendek: !!A.pendek, kejadian: kejadianPola(H, P.jadi),
+    H, P, pendek: !!A.pendek, kejadian: kejadianPola(H, P.jadi),
     algo: A.rows.map(r => ({ r, p: btPosisi(A, r) })).filter(x => x.p.sinyal === A.n - 1).map(({ r, p }) => ({
       f: r.fam, l: r.label, b: p.beli ? 1 : 0, u: r.pass ? 'Lolos' : r.cukup ? 'Gagal' : 'Belum dinilai',
       ...(r.cukup ? { cagr: r.oos.cagr, bh: A.bhOOS.cagr, win: r.oos.winrate, trx: r.oos.trades } : {}) })),
@@ -8102,6 +8102,19 @@ function rangkumPola(kejadian, pasar) {
   });
 }
 
+/* Pola lanjutan atau pembalikan, beserta tren sebelumnya. Wedge tergantung trennya. */
+const polaJenis = p => { const tren = p.tren ?? PAT_DEFS[p.type].dir * (PAT_DEFS[p.type].balik ? -1 : 1); return `${tren === PAT_DEFS[p.type].dir ? 'Lanjutan' : 'Pembalikan'} tren ${tren === 1 ? 'naik' : 'turun'}`; };
+
+/* Pola satu emiten untuk halaman lain (Technical Labs), supaya pengenalnya cuma satu. Yang sudah berakhir sebelum `sejak` tidak ikut.
+   t: hari tembus (null kalau belum), s: hari berakhir (null kalau masih berjalan). Harganya sudah disetarakan dengan harga sekarang. */
+function bagikanPola(H, { jadi, calon }, sejak) {
+  const n = H.close.length, tgl = i => String(H.dates[i]).slice(0, 10), b = x => +x.toFixed(2);
+  return [...jadi.map(p => [p, nasibPola(H, p)]), ...calon.filter(p => Math.abs(p.level / H.close[n - 1] - 1) <= POLA.DEKAT).map(p => [p, null])].filter(([p]) => H.asli[p.confirm ?? n - 1] >= POLA.MIN_HARGA).map(([p, N]) => ({
+    p: p.type, j: polaJenis(p), t: N && tgl(p.confirm), c: b(H.close[p.confirm ?? n - 1]), lv: b(p.level), tg: b(p.target), bt: b(p.batas), st: N ? N.status : 'calon', s: N && !['baru', 'jalan'].includes(N.status) ? tgl(N.i) : null,
+    k: p.pts.map(x => [tgl(x.i), b(x.p)]), g: p.garis.map(([a, y, c, z]) => [tgl(a), b(y), tgl(c), b(z)]), ...(p.mangkuk ? { l: p.mangkuk.map(([x, y]) => [tgl(x), b(y)]) } : {}),
+  })).filter(x => !x.s || x.s >= sejak);
+}
+
 /* ==================== TAB POLA ==================== */
 /* Daftar sinyal semua emiten, dihitung sekali di server sesudah data harian masuk (terminal:sinyal). Diambil sekali, saat menu Algo atau Pola pertama dibuka. */
 const SINYAL = { data: null, janji: null, gagal: null };
@@ -8180,8 +8193,6 @@ function renderPola() {
   if (!SINYAL.data) muatSinyal().then(() => { if (view === 'pola') { drawPola(active, PAT.cache[active] && active === PAT.kode ? PAT.cache[active] : null, true); drawPolaSemua(); } });
 }
 
-/* Pola lanjutan atau pembalikan, beserta tren sebelumnya. Wedge tergantung trennya. */
-const polaJenis = p => { const tren = p.tren ?? PAT_DEFS[p.type].dir * (PAT_DEFS[p.type].balik ? -1 : 1); return `${tren === PAT_DEFS[p.type].dir ? 'Lanjutan' : 'Pembalikan'} tren ${tren === 1 ? 'naik' : 'turun'}`; };
 /* Sudah ditutup di luar garis, tapi baru sehari: tembusnya baru dihitung kalau besoknya bertahan. */
 const patTunggu = (type, level, tutup) => PAT_DEFS[type].dir * (tutup - level) > 0 ? ['Tembus sehari', 'amb'] : ['Belum tembus', 'amb'];
 const patArah = d => d === 1 ? ['Naik', SNY.warna.grn] : ['Turun', SNY.warna.red];

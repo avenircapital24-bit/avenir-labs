@@ -49,6 +49,7 @@ class SinyalTerminalTest extends TestCase
         $proses('fs:isi');   // pembaca xlsx hampir selalu jalan, jadi tidak boleh ditunggu
         $this->artisan('terminal:sinyal')->assertSuccessful();
         $this->assertSame(1, json_decode(File::get(SinyalTerminalCommand::hasil()), true)['hitung']['emiten']);
+        $this->assertArrayHasKey('fwedge', json_decode(gzdecode(File::get(SinyalTerminalCommand::pola())), true)['jenis'], 'pola untuk Technical Labs ditulis di hitungan yang sama');
         $this->assertFalse(SinyalTerminalCommand::perlu(), 'data yang sama tidak dihitung dua kali');
 
         touch($this->folder.'/app/terminal/avenir-terminal-data.js', time() + 60);

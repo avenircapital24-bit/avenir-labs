@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 /**
  * Daftar sinyal semua emiten untuk menu Algo dan Pola di Terminal: strategi yang sinyalnya baru berubah, pola yang baru tembus, dan uji semua jenis pola.
  *
+ * Semua pola tiap emiten ditulis ke pola.json.gz, satu-satunya sumber pola untuk Technical Labs (Tesis dan Avenir Picks).
+ *
  * Dihitung sekali sesudah data Terminal selesai dibangun, bukan di perangkat pemakai. Bahannya berkas emiten yang sudah jadi, jadi database tidak dibaca.
  * Hitungannya sekitar sepuluh detik dengan memori sekitar 150 MB. Hasilnya diganti utuh, dan yang lama tetap tampil kalau hitungan baru gagal.
  * Selama menunggu server lengang, sebabnya tercatat di endpoint menunggu.
@@ -19,7 +21,7 @@ class SinyalTerminalCommand extends Command
 {
     public const PROVIDER = 'sinyal-terminal';
     /** Ganti isinya kalau cara menghitung sinyal atau pola berubah dan hasilnya perlu tampil hari itu juga. */
-    public const VERSI = '2026-12-30-pola-baku';
+    public const VERSI = '2026-12-30-pola-bersama';
     private const TUNDA = 'terminal_sinyal_tunda';
 
     protected $signature = 'terminal:sinyal {--paksa : Hitung walau datanya belum berubah}';
@@ -48,7 +50,7 @@ class SinyalTerminalCommand extends Command
         $mulai = now();
         $umur = filemtime(self::inti());
         Cache::put(self::TUNDA, true, now()->addMinutes(30));
-        $proses = WatchlistStore::node('scripts/terminal_sinyal.mjs', [storage_path('app/terminal/terminal-data'), self::hasil()]);
+        $proses = WatchlistStore::node('scripts/terminal_sinyal.mjs', [storage_path('app/terminal/terminal-data'), self::hasil(), self::pola()]);
         if (!$proses->isSuccessful()) {
             $pesan = Str::limit(trim($proses->getErrorOutput()) ?: 'berhenti tanpa pesan', 500);
             app(WatchlistStore::class)->catat($mulai, 'error', ['gagal' => $pesan], self::PROVIDER);
@@ -57,6 +59,7 @@ class SinyalTerminalCommand extends Command
             return 1;
         }
         @chmod(self::hasil(), 0664);
+        @chmod(self::pola(), 0664);
         file_put_contents(self::tanda(), json_encode([self::VERSI, $umur]));
         Cache::forget(self::TUNDA);
         app(WatchlistStore::class)->catat($mulai, 'success', ['ringkasan' => trim($proses->getOutput())], self::PROVIDER);
@@ -68,6 +71,12 @@ class SinyalTerminalCommand extends Command
     public static function hasil(): string
     {
         return storage_path('app/terminal/sinyal.json');
+    }
+
+    /** Pola tiap emiten sejak awal 2025, terkompresi gzip. */
+    public static function pola(): string
+    {
+        return storage_path('app/terminal/pola.json.gz');
     }
 
     private static function catatan(): ?array

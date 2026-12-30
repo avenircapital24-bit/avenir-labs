@@ -8,7 +8,7 @@ export function grafikTesis(box,T,s,days,at){
  IC.win??=innerWidth<520?66:100;const N=days.length,f=T.fc,lv=T.lv,NSV='http://www.w3.org/2000/svg';
  const mk=(t,a,p)=>{const e=document.createElementNS(NSV,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e;};
  const tx=(p,x,y,t,st,a)=>{const e=mk('text',Object.assign({x,y,'font-size':11,style:'fill:var(--wl-redup)'+(st?';'+st:'')},a||{}),p);e.textContent=t;return e;};
- const ctl=`<div class="wl-kendali"><div class="wl-legenda"><span><i style="background:var(--wl-biru)"></i>MA20</span><span><i style="background:var(--wl-sedang)"></i>MA60</span><span><i class="dash" style="border-color:var(--wl-naik)"></i>Ke R2</span><span><i class="dash" style="border-color:var(--wl-sedang)"></i>Dasar (proyeksi)</span><span><i class="dash" style="border-color:var(--wl-turun)"></i>Ke S2</span></div>
+ const ctl=`<div class="wl-kendali"><div class="wl-legenda"><span><i style="background:var(--wl-biru)"></i>MA20</span><span><i style="background:var(--wl-sedang)"></i>MA60</span>${T.garis?.length?`<span><i style="background:var(--wl-utama)"></i>${T.pola.nama}</span>`:''}<span><i class="dash" style="border-color:var(--wl-naik)"></i>Ke R2</span><span><i class="dash" style="border-color:var(--wl-sedang)"></i>Dasar (proyeksi)</span><span><i class="dash" style="border-color:var(--wl-turun)"></i>Ke S2</span></div>
  <div class="wl-saklar">${[[22,'1 bulan'],[66,'3 bulan'],[100,'100 sesi'],[0,'Semua']].map(([v,l])=>`<button type="button" data-icw="${v}" aria-pressed="${IC.win===v}">${l}</button>`).join('')}${at+1<N?`<button type="button" data-icr="1" aria-pressed="${IC.real}">Realisasi</button>`:''}</div></div>
  <div class="wl-baca" data-baca></div><div class="wl-svg"></div>`;
  box.innerHTML=ctl;const sv=box.querySelector('.wl-svg');
@@ -44,7 +44,10 @@ export function grafikTesis(box,T,s,days,at){
    mk('line',{x1:X(i),x2:X(i),y1:Y(s.h[i]),y2:Y(s.l[i]),style:`stroke:var(${c})`},g);mk('rect',{x:X(i)-cw/2,y:Y(Math.max(s.badan[i],s.c[i])),width:cw,height:Math.max(1,Math.abs(Y(s.badan[i])-Y(s.c[i]))),style:`fill:var(${c})`},g);}
   const line=(arr,c,yf,w,a,b)=>{let d='';for(let i=a;i<=b;i++){if(arr[i]==null)continue;d+=(d?'L':'M')+X(i).toFixed(1)+','+yf(arr[i]).toFixed(1);}mk('path',{d,fill:'none','stroke-width':w||1.3,style:`stroke:var(${c})`},svg);};
   {const cp=mk('clipPath',{id:klip},mk('defs',{},svg));mk('rect',{x:padL,y:top,width:pw,height:hP},cp);}
-  line(s.ma20,'--wl-biru',Y,1.4,from,realEnd);line(s.ma60,'--wl-sedang',Y,1.4,from,realEnd);svg.querySelectorAll('path').forEach((p,k,a)=>{if(k>=a.length-2)p.setAttribute('clip-path','url(#'+klip+')');});
+  line(s.ma20,'--wl-biru',Y,1.4,from,realEnd);line(s.ma60,'--wl-sedang',Y,1.4,from,realEnd);
+  // garis pola dari Terminal: garis batasnya tebal, sudut-sudutnya tipis dengan titik
+  for(const {titik,sudut} of T.garis||[]){mk('path',{d:titik.map(([i,v],k)=>(k?'L':'M')+(padL+stp*(i-from+.5)).toFixed(1)+','+Y(v).toFixed(1)).join(''),fill:'none','stroke-width':sudut?1:2.2,'clip-path':'url(#'+klip+')',style:'stroke:var(--wl-utama);opacity:'+(sudut?.55:1)},svg);if(sudut)titik.forEach(([i,v])=>{if(i>=from)mk('circle',{cx:X(i),cy:Y(v),r:3,'clip-path':'url(#'+klip+')',style:'fill:var(--wl-utama)'},svg);});}
+  svg.querySelectorAll('path').forEach((p,k,a)=>{if(k>=a.length-2-(T.garis?.length||0))p.setAttribute('clip-path','url(#'+klip+')');});
   const head=(y,t,id)=>{mk('line',{x1:0,x2:W,y1:y-20,y2:y-20,style:'stroke:var(--wl-garis)'},svg);tx(svg,0,y-6,t,'fill:var(--wl-tinta);font-weight:700',{'font-size':12});tx(svg,W-2,y-6,'','fill:var(--wl-tinta);font-weight:650',{id,'text-anchor':'end','font-size':12});};
   let vm=0;for(let i=from;i<=realEnd;i++)vm=Math.max(vm,s.v[i]||0);
   head(yV,'VOLUME','icV');for(let i=from;i<=realEnd;i++){const h=(s.v[i]||0)/(vm||1)*hV;mk('rect',{x:X(i)-cw/2,y:yV+hV-h,width:cw,height:h,style:`fill:var(${s.c[i]>=s.badan[i]?'--wl-naik':'--wl-turun'});opacity:${i>at?.45:.8}`},svg);}
@@ -100,6 +103,7 @@ export function kartuPng(cv,T,s,days,at){
  for(let i=from;i<=at;i++){if(!s.live[i])continue;const up=s.c[i]>=s.badan[i],cc=up?COL.green:COL.red;g.strokeStyle=cc;g.fillStyle=cc;g.beginPath();g.moveTo(X(i),Y(s.h[i]));g.lineTo(X(i),Y(s.l[i]));g.stroke();const y1=Y(Math.max(s.badan[i],s.c[i])),y2=Y(Math.min(s.badan[i],s.c[i]));g.fillRect(X(i)-cw/2,y1,cw,Math.max(1,y2-y1));}
  const line=(arr,col)=>{g.beginPath();let st=false;for(let i=from;i<=at;i++){if(arr[i]==null)continue;st?g.lineTo(X(i),Y(arr[i])):g.moveTo(X(i),Y(arr[i]));st=true;}g.strokeStyle=col;g.lineWidth=1.3;g.stroke();g.lineWidth=1;};
  line(s.ma20,COL.ma20);line(s.ma60,COL.ma60);
+ if(T.garis?.length){g.save();g.beginPath();g.rect(L,PT,R-L,PB-PT);g.clip();for(const {titik,sudut} of T.garis){g.beginPath();titik.forEach(([i,v],k)=>k?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.strokeStyle=COL.amber;g.globalAlpha=sudut?.5:1;g.lineWidth=sudut?1:2;g.stroke();}g.restore();txt('— '+T.pola.nama,L+110,PT-6,{s:9,c:COL.amber});}
  // realisasi (jika hari lampau)
  g.fillStyle='rgba(185,194,189,.55)';for(let i=at+1;i<=Math.min(N-1,at+H);i++)if(s.live[i]){g.beginPath();g.arc(X(i),Y(s.c[i]),2,0,7);g.fill();}
  if(f){const x0=X(at),x1=X(at+H);g.fillStyle=COL.cone;g.beginPath();g.moveTo(x0,Y(T.c));g.lineTo(x1,Y(f.hi));g.lineTo(x1,Y(f.lo));g.closePath();g.fill();g.setLineDash([4,3]);g.strokeStyle=COL.ma60;g.beginPath();g.moveTo(x0,Y(T.c));g.lineTo(x1,Y(f.proj));g.stroke();g.setLineDash([]);}

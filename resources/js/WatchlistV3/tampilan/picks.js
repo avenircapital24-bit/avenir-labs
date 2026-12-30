@@ -2,6 +2,8 @@
 import { esc, num, pct, rp, tgl, uang } from '../format.js';
 import { angka, catatan, csv, emiten, kosong, nada, persen, pilihan, saklar, strip, tabel, unduh } from './alat.js';
 import { gambar } from './grafik.js';
+import { polaPada } from '../mesin/pola.js';
+import { kartuPola, labelPola, teksPola } from './pola.js';
 
 const ALASAN = { ENTRY: 'Beli', STOP: 'Cut loss', STOP_GAP: 'Cut loss, gap turun', STOP_TRAIL: 'Trailing stop', CORPORATE: 'Aksi korporasi' };
 const BULAN = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }, UKURAN = 12;
@@ -11,7 +13,8 @@ const hargaOrder = (v, tutup) => rp(v) + (tutup ? '<small>penutupan</small>' : '
 const rupiah = v => `<span class="${nada(v)}">${v < 0 ? '−' : ''}Rp${num(Math.abs(v), 0)}</span>`, jutaan = v => `<span class="${nada(v)}">${uang(v)}</span>`;
 
 export function buatPicks(ctx) {
-  let host, D, h;
+  let host, D, h, P = null;
+  const pola = s => polaPada(P, s, h.p.date);
   const st = { at: null, rentang: 'all', mode: 'return', tab: 'aktif', hal: 1, cari: '', alasan: 'all', tanggal: '' }, $ = s => host.querySelector(s);
 
   /** Keadaan portofolio pada penutupan terpilih, hanya dari kejadian sampai tanggal itu. */
@@ -51,11 +54,11 @@ export function buatPicks(ctx) {
     const B = berhal ? isi.slice((st.hal - 1) * UKURAN, st.hal * UKURAN) : isi, lot = D.aturan.lot;
     $('[data-tab]').innerHTML = saklar('jurnal', [['aktif', `Portofolio ${h.aktif.length}`], ['rencana', `Trading plan ${h.p.plan.length}`], ['realisasi', `Realisasi ${h.selesai.length}`], ['order', `Riwayat order ${h.orders.length}`]], st.tab, 'Isi portofolio');
     $('[data-alasan]').hidden = !berhal;
-    const ket = { aktif: `Posisi per penutupan ${tgl(h.p.date)}. Return sudah termasuk biaya beli.`, rencana: `Rencana untuk pembukaan ${berikut ? tgl(berikut) : 'sesi berikutnya'} dari sinyal penutupan ${tgl(h.p.date)}. Posisi yang sudah ada tetap ditahan sampai SL tersentuh.`, realisasi: `Laba rugi bersih ${uang(h.p.realized)} dari ${h.selesai.length} penjualan.`, order: 'Sinyal penutupan diisi pada pembukaan sesi berikutnya, atau pada penutupannya bila harga pembukaan tidak ada.' }[st.tab];
+    const ket = { aktif: `Posisi per penutupan ${tgl(h.p.date)}. Return sudah termasuk biaya beli. Kolom Pola diambil dari Terminal, hanya keterangan dan tidak ikut menentukan pilihan.`, rencana: `Rencana untuk pembukaan ${berikut ? tgl(berikut) : 'sesi berikutnya'} dari sinyal penutupan ${tgl(h.p.date)}. Posisi yang sudah ada tetap ditahan sampai SL tersentuh. Kolom Pola diambil dari Terminal, hanya keterangan dan tidak ikut menentukan pilihan.`, realisasi: `Laba rugi bersih ${uang(h.p.realized)} dari ${h.selesai.length} penjualan.`, order: 'Sinyal penutupan diisi pada pembukaan sesi berikutnya, atau pada penutupannya bila harga pembukaan tidak ada.' }[st.tab];
     const tek = x => x == null ? '–' : `${x}/4`;
     const isiTabel = {
-      aktif: [['Saham', 'Tanggal beli', 'Sesi', 'Lot', 'Harga beli', 'Terakhir', 'SL', 'TP1', 'Bobot', 'Laba rugi', 'Return', 'Teknikal', ''], x => [sahamBtn(x.symbol), tgl(x.entryDate), x.age, num(x.qty / lot, 0), hargaOrder(x.avgEntry, x.diTutup), rp(x.close), rp(x.stop), x.tpHit ? 'tersentuh' : rp(x.target), num(x.bobot, 1) + '%', rupiah(x.laba), persen(x.ret, 2), tek(x.tek), `<button type="button" class="wl-tautan" data-siklus="${x.cyc}">Order</button>`]],
-      rencana: [['Saham', 'Aksi', 'Bobot target', 'Terakhir', 'SL', 'TP1', 'Sinyal', 'Skor', 'Teknikal'], x => [sahamBtn(x.symbol), 'Beli', '±' + num(100 / D.aturan.slot, 0) + '%', rp(x.last), rp(x.sl), rp(x.tp), x.model, x.net == null ? '–' : `<button type="button" class="wl-skor kuat" data-bukti="${x.symbol}">+${x.net}</button>`, tek(x.tek)]],
+      aktif: [['Saham', 'Pola', 'Tanggal beli', 'Sesi', 'Lot', 'Harga beli', 'Terakhir', 'SL', 'TP1', 'Bobot', 'Laba rugi', 'Return', 'Teknikal', ''], x => [sahamBtn(x.symbol), labelPola(pola(x.symbol)), tgl(x.entryDate), x.age, num(x.qty / lot, 0), hargaOrder(x.avgEntry, x.diTutup), rp(x.close), rp(x.stop), x.tpHit ? 'tersentuh' : rp(x.target), num(x.bobot, 1) + '%', rupiah(x.laba), persen(x.ret, 2), tek(x.tek), `<button type="button" class="wl-tautan" data-siklus="${x.cyc}">Order</button>`]],
+      rencana: [['Saham', 'Pola', 'Aksi', 'Bobot target', 'Terakhir', 'SL', 'TP1', 'Sinyal', 'Skor', 'Teknikal'], x => [sahamBtn(x.symbol), labelPola(pola(x.symbol)), 'Beli', '±' + num(100 / D.aturan.slot, 0) + '%', rp(x.last), rp(x.sl), rp(x.tp), x.model, x.net == null ? '–' : `<button type="button" class="wl-skor kuat" data-bukti="${x.symbol}">+${x.net}</button>`, tek(x.tek)]],
       realisasi: [['Saham', 'Masuk', 'Jual', 'Sesi', 'Lot', 'Harga beli', 'Harga jual', 'Alasan', 'Laba rugi', 'Return', ''], x => [sahamBtn(x.symbol), tgl(x.entryDate), tgl(x.date), x.age, num(x.qty / lot, 0), hargaOrder(x.entryPrice, x.beliDiTutup), rp(x.price), ALASAN[x.reason], rupiah(x.pnl), persen(x.returnPct, 2), `<button type="button" class="wl-tautan" data-siklus="${x.cycleId}">Order</button>`]],
       order: [['Saham', 'Tanggal', 'Aksi', 'Lot', 'Harga', 'Biaya', 'Arus kas', 'Alasan', ''], x => [sahamBtn(x.symbol), tgl(x.date), x.side === 'BUY' ? '<span class="naik">Beli</span>' : '<span class="turun">Jual</span>', num(x.qty / lot, 0), hargaOrder(x.price, x.side === 'BUY' && x.tanpaBuka), 'Rp' + num(x.fee, 0), rupiah(x.cashFlow), x.side === 'BUY' ? x.model : ALASAN[x.reason], `<button type="button" class="wl-tautan" data-siklus="${x.cycleId}">Order</button>`]],
     }[st.tab];
@@ -81,7 +84,7 @@ export function buatPicks(ctx) {
 
   /* ---------- dialog ---------- */
   function aturan() {
-    const a = D.aturan, L = [['Sinyal', `Breakout ${a.puncak} hari (tutup di atas tertinggi ${a.puncak} hari, nilai transaksi minimal ${num(a.kaliNilai, 1)}× rata-rata 20 hari dan ${uang(a.nilaiMin)}, di atas MA50) atau konsensus screener skor ${a.skorKonsensus} ke atas`], ['Prioritas', 'Lolos keduanya, lalu breakout dengan rasio nilai tertinggi, lalu konsensus dengan skor tertinggi'], ['Slot', `${a.slot} posisi, masing-masing sekitar ${num(100 / a.slot, 0)}% nilai portofolio`], ['Filter IHSG', `MA20 di atas MA50: hingga ${a.slot} posisi. Selain itu maksimal ${a.slotLemah} posisi, hanya breakout atau skor ${a.skorSaatLemah} ke atas. Bila data IHSG tidak lengkap, dianggap tidak aktif`], ['Masuk', 'Harga pembukaan sesi setelah sinyal. Bila harga pembukaannya kosong di berkas bursa, dipakai harga penutupan hari itu dan ditandai'], ['Keluar tanpa harga pembukaan', 'Di harga SL atau penutupan hari itu, mana yang lebih rendah'], ['SL awal', `Harga masuk dikurangi ${num(a.atrStop, 1)}× ATR14`], ['TP1', `Harga masuk ditambah ${num(a.atrTarget, 1)}× ATR14. Setelah tersentuh, SL mengikuti ${a.atrTrailing}× ATR di bawah penutupan tertinggi, minimal sedikit di atas harga masuk`], ['Keluar', 'Hanya lewat SL atau trailing stop'], ['Dilewati', `Harga melonjak lebih dari ${num(100 * a.lonjakan, 0)}% dalam ${a.jedaLonjakan} sesi terakhir (dugaan aksi korporasi)`], ['Biaya beli dan jual', `${num(100 * a.beli, 2)}% dan ${num(100 * a.jual, 2)}%`], ['Modal awal', `${uang(a.modal)} pada ${tgl(D.titik[0].date)}`], ['Hari suspensi', a.hitungSuspensi ? 'Ikut dihitung, jadi ATR mengecil dan SL bisa merapat selama saham disuspensi' : 'Dilewati: ATR dan SL tidak bergerak selama saham tidak diperdagangkan'], ['Riwayat harga', `Sejak ${tgl(a.riwayatSejak)}`], ['Pencatatan', `Versi ${D.catatan.versi}, disusun ${tgl(D.catatan.disusun)}. Trade yang sudah tercatat tidak berubah bila data lama dibetulkan`]];
+    const a = D.aturan, L = [['Sinyal', `Breakout ${a.puncak} hari (tutup di atas tertinggi ${a.puncak} hari, nilai transaksi minimal ${num(a.kaliNilai, 1)}× rata-rata 20 hari dan ${uang(a.nilaiMin)}, di atas MA50) atau konsensus screener skor ${a.skorKonsensus} ke atas`], ['Prioritas', 'Lolos keduanya, lalu breakout dengan rasio nilai tertinggi, lalu konsensus dengan skor tertinggi'], ['Slot', `${a.slot} posisi, masing-masing sekitar ${num(100 / a.slot, 0)}% nilai portofolio`], ['Filter IHSG', `MA20 di atas MA50: hingga ${a.slot} posisi. Selain itu maksimal ${a.slotLemah} posisi, hanya breakout atau skor ${a.skorSaatLemah} ke atas. Bila data IHSG tidak lengkap, dianggap tidak aktif`], ['Masuk', 'Harga pembukaan sesi setelah sinyal. Bila harga pembukaannya kosong di berkas bursa, dipakai harga penutupan hari itu dan ditandai'], ['Keluar tanpa harga pembukaan', 'Di harga SL atau penutupan hari itu, mana yang lebih rendah'], ['SL awal', `Harga masuk dikurangi ${num(a.atrStop, 1)}× ATR14`], ['TP1', `Harga masuk ditambah ${num(a.atrTarget, 1)}× ATR14. Setelah tersentuh, SL mengikuti ${a.atrTrailing}× ATR di bawah penutupan tertinggi, minimal sedikit di atas harga masuk`], ['Keluar', 'Hanya lewat SL atau trailing stop'], ['Dilewati', `Harga melonjak lebih dari ${num(100 * a.lonjakan, 0)}% dalam ${a.jedaLonjakan} sesi terakhir (dugaan aksi korporasi)`], ['Pola harga', 'Dari menu Pola di Terminal. Hanya keterangan, tidak ikut menentukan pilihan'], ['Biaya beli dan jual', `${num(100 * a.beli, 2)}% dan ${num(100 * a.jual, 2)}%`], ['Modal awal', `${uang(a.modal)} pada ${tgl(D.titik[0].date)}`], ['Hari suspensi', a.hitungSuspensi ? 'Ikut dihitung, jadi ATR mengecil dan SL bisa merapat selama saham disuspensi' : 'Dilewati: ATR dan SL tidak bergerak selama saham tidak diperdagangkan'], ['Riwayat harga', `Sejak ${tgl(a.riwayatSejak)}`], ['Pencatatan', `Versi ${D.catatan.versi}, disusun ${tgl(D.catatan.disusun)}. Trade yang sudah tercatat tidak berubah bila data lama dibetulkan`]];
     ctx.dialog(`<h2>Aturan portofolio</h2><p>Bobot dan isi portofolio dihitung otomatis dari aturan ini dan tidak bisa diubah pembaca.</p><ul class="wl-daftar tegak">${L.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('')}</ul>`);
   }
   function siklus(id) {
@@ -90,7 +93,7 @@ export function buatPicks(ctx) {
   }
   function bukti(s) {
     const x = h.p.plan.find(r => r.symbol === s);
-    ctx.dialog(`<h2>${s}, skor +${x.net}</h2><p class="wl-sub">${esc(nama(s))}, penutupan ${tgl(h.p.date)}</p><h3>Screener yang menandai</h3><ul class="wl-keping">${(x.positif || []).map(n => `<li class="menarik">${esc(n)}</li>`).join('')}</ul>${x.peringatan?.length ? `<h3>Screener peringatan</h3><ul class="wl-keping">${x.peringatan.map(n => `<li class="hindari">${esc(n)}</li>`).join('')}</ul>` : ''}${catatan(`Teknikal ${x.tek ?? 0}/4: di atas MA5, MA5 di atas MA20, MACD di atas sinyal, dan RSI 50 sampai 75.`)}`);
+    ctx.dialog(`<h2>${s}, skor +${x.net}</h2><p class="wl-sub">${esc(nama(s))}, penutupan ${tgl(h.p.date)}</p><h3>Screener yang menandai</h3><ul class="wl-keping">${(x.positif || []).map(n => `<li class="menarik">${esc(n)}</li>`).join('')}</ul>${x.peringatan?.length ? `<h3>Screener peringatan</h3><ul class="wl-keping">${x.peringatan.map(n => `<li class="hindari">${esc(n)}</li>`).join('')}</ul>` : ''}${catatan(`Teknikal ${x.tek ?? 0}/4: di atas MA5, MA5 di atas MA20, MACD di atas sinyal, dan RSI 50 sampai 75.`)}${kartuPola(pola(s), P, h.p.date)}`);
   }
   function riwayat(s) {
     const a = h.aktif.find(x => x.symbol === s), d = ctx.dialog(`<h2>${s}</h2><p class="wl-sub">${esc(nama(s))}</p><div data-isi>${kosong('Memuat harga…')}</div>`), el = d.querySelector('[data-isi]');
@@ -99,7 +102,7 @@ export function buatPicks(ctx) {
       const T = e.days.map((date, i) => ({ date, c: e.c[i] })).filter(x => x.c && x.date <= h.p.date), n = T.length - 1;
       if (n < 1) { el.innerHTML = kosong('Riwayat harga saham ini tidak ada pada jendela data halaman.', `Halaman menyimpan ${e.days.length} sesi terakhir, sejak ${tgl(e.days[0])}.`); return; }
       const batas = mundur(T[n].date, 1), i0 = Math.max(0, T.findLastIndex(x => x.date <= batas)), ret = k => n - k >= 0 ? 100 * (T[n].c / T[n - k].c - 1) : null, B = T.slice(i0).map((x, i, z) => ({ ...x, hari: i ? 100 * (x.c / z[i - 1].c - 1) : null, kum: 100 * (x.c / z[0].c - 1) }));
-      el.innerHTML = strip([angka('Harga', rp(T[n].c), tgl(T[n].date)), angka('1 hari', persen(ret(1), 2)), angka('5 sesi', persen(ret(5), 2)), angka('1 bulan', persen(B.at(-1).kum, 2), `sejak ${tgl(B[0].date)}`), ...(a ? [angka('Return posisi', persen(a.ret, 2), `sejak ${tgl(a.entryDate)}`)] : [])]) + '<div class="wl-grafik"></div>' + tabel(['Tanggal', 'Penutupan', 'Harian', 'Kumulatif'], B.slice().reverse().map(x => [tgl(x.date), rp(x.c), persen(x.hari, 2), persen(x.kum, 2)]), 'Harga harian satu bulan');
+      el.innerHTML = strip([angka('Harga', rp(T[n].c), tgl(T[n].date)), angka('1 hari', persen(ret(1), 2)), angka('5 sesi', persen(ret(5), 2)), angka('1 bulan', persen(B.at(-1).kum, 2), `sejak ${tgl(B[0].date)}`), ...(a ? [angka('Return posisi', persen(a.ret, 2), `sejak ${tgl(a.entryDate)}`)] : [])]) + '<div class="wl-grafik"></div>' + tabel(['Tanggal', 'Penutupan', 'Harian', 'Kumulatif'], B.slice().reverse().map(x => [tgl(x.date), rp(x.c), persen(x.hari, 2), persen(x.kum, 2)]), 'Harga harian satu bulan') + kartuPola(pola(s), P, h.p.date);
       const g = el.querySelector('.wl-grafik'); gambar(g, { titik: B, garis: [{ kunci: 'c', nama: s, warna: 'var(--wl-utama)' }], isi: true, tinggi: 220, label: 'Harga ' + s });
     }).catch(() => { if (el.isConnected) el.innerHTML = kosong('Riwayat harga belum bisa dimuat.', 'Tutup lalu coba lagi.'); });
   }
@@ -109,14 +112,14 @@ export function buatPicks(ctx) {
     d.querySelector('[data-unduh]').onclick = () => unduh(`Avenir_Picks_simulasi_IHSG_${w.awal.date}_${w.akhir.date}.csv`, csv([keterangan(), [], ['tanggal', 'nilai_portofolio', 'ihsg', 'lq45', 'return_picks_pct', 'return_ihsg_pct', 'return_lq45_pct'], ...w.titik.map(p => [p.date, p.nav, p.ihsgHarga, p.lq45Harga, p.picks, p.ihsg, p.lq45])]));
   }
   function keCsv() {
-    const K = { aktif: ['symbol', 'entryDate', 'age', 'qty', 'avgEntry', 'avgCost', 'close', 'stop', 'target', 'bobot', 'laba', 'ret', 'model'], rencana: ['symbol', 'last', 'sl', 'tp', 'model', 'net', 'tek'] }[st.tab] || ['date', 'symbol', 'cycleId', 'signalDate', 'entryDate', 'side', 'qty', 'price', 'gross', 'fee', 'cashFlow', 'cost', 'pnl', 'returnPct', 'reason', 'stop', 'target', 'model'];
-    unduh(`Avenir_Picks_simulasi_${st.tab}_${h.p.date}.csv`, csv([keterangan(), [], ['tanggal_evaluasi', ...K], ...isiTab().map(r => [h.p.date, ...K.map(k => r[k] ?? '')])]));
+    const K = { aktif: ['symbol', 'entryDate', 'age', 'qty', 'avgEntry', 'avgCost', 'close', 'stop', 'target', 'bobot', 'laba', 'ret', 'model', 'pola'], rencana: ['symbol', 'last', 'sl', 'tp', 'model', 'net', 'tek', 'pola'] }[st.tab] || ['date', 'symbol', 'cycleId', 'signalDate', 'entryDate', 'side', 'qty', 'price', 'gross', 'fee', 'cashFlow', 'cost', 'pnl', 'returnPct', 'reason', 'stop', 'target', 'model'];
+    unduh(`Avenir_Picks_simulasi_${st.tab}_${h.p.date}.csv`, csv([keterangan(), [], ['tanggal_evaluasi', ...K], ...isiTab().map(r => [h.p.date, ...K.map(k => k === 'pola' ? teksPola(pola(r.symbol)) : r[k] ?? '')])]));
   }
 
   return {
     async buka(el) {
       if (D) return;
-      D = await ctx.ambil('data/picks'); host = el; st.at = D.titik.length - 1; lukis();
+      [D, P] = await Promise.all([ctx.ambil('data/picks'), ctx.pola()]); host = el; st.at = D.titik.length - 1; lukis();
       host.addEventListener('change', e => { if (e.target.matches('[data-tanggal]')) { st.at = +e.target.value; st.tanggal = ''; st.hal = 1; lukis(); } else if (e.target.matches('[data-alasan]')) { st.alasan = e.target.value; st.hal = 1; jurnal(); } });
       host.addEventListener('input', e => { if (e.target.matches('[data-cari]')) { st.cari = e.target.value.toUpperCase().trim(); st.hal = 1; jurnal(); } });
       host.addEventListener('click', e => {

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
+import zlib from 'node:zlib';
 
 // Menu Pola dan daftar sinyal semua emiten: tidak melihat masa depan, target dan batas gagal di sisi yang benar, dan hitungan server sama dengan halaman.
 const src = fs.readFileSync(new URL('../../resources/js/terminal/avenir-terminal-engine.js', import.meta.url), 'utf8');
@@ -123,11 +124,15 @@ test('skrip server: isinya sama dengan hitungan halaman, yang sepi dan yang berh
   const n = 160, D = f => { const j = jalur(...NAIK.dbottom.slice(0, 4), [1260, 18]), k = Array.from({ length: n - j.close.length }, (_, i) => 1400 * (1 + 0.006 * (i % 2))); const c = [...k, ...j.close].slice(-n); return { dates: hari(n), close: c, high: c.map(x => x * 1.002), low: c.map(x => x * 0.998), vol: c.map(() => f) }; };
   const tulis = (k, d) => fs.writeFileSync(path.join(masuk, `${k}.json`), JSON.stringify({ RISKDATA: d }));
   tulis('BBCA', D(1e8)); tulis('RAMAI', D(1e8)); tulis('SEPI', D(10)); const berhenti = D(1e8); Object.keys(berhenti).forEach(k => berhenti[k].pop()); tulis('STOP', berhenti); tulis('IHSG', D(1e8)); fs.writeFileSync(path.join(masuk, 'KOSONG.json'), '{"RISKDATA":null}');
-  execFileSync(process.execPath, [new URL('../../scripts/terminal_sinyal.mjs', import.meta.url).pathname, masuk, keluar]);
+  execFileSync(process.execPath, [new URL('../../scripts/terminal_sinyal.mjs', import.meta.url).pathname, masuk, keluar, `${keluar}.gz`]);
   const S = JSON.parse(fs.readFileSync(keluar, 'utf8')), semua = new Set([...S.algo, ...S.pola.baru, ...S.pola.calon].map(x => x.k)), L = M.sinyalEmiten(D(1e8));
   assert.deepEqual([S.hitung.emiten, S.hitung.sepi, S.hitung.berhenti, S.terakhir], [4, 1, 1, hari(n).at(-1)]);
   assert.ok(L.baru.length + L.calon.length > 0, 'contohnya harus punya pola'); assert.deepEqual([...semua].sort(), ['BBCA', 'RAMAI']);
   assert.deepEqual(S.pola.baru.filter(x => x.k === 'RAMAI').map(x => [x.p, x.t, x.st]), biasa(L.baru.map(x => [x.p, x.t, x.st])));
   assert.equal(S.pola.uji.length, Object.keys(M.PAT_DEFS).length);
+  // berkas pola untuk Technical Labs: isinya pengenal yang sama, tanggal dan harganya bisa dicocokkan
+  const G = JSON.parse(zlib.gunzipSync(fs.readFileSync(`${keluar}.gz`))), H = M.hargaSetara(D(1e8)), P = M.cariPola(H), v = G.emiten.RAMAI;
+  assert.equal(G.terakhir, S.terakhir); assert.deepEqual(Object.keys(G.jenis), Object.keys(M.PAT_DEFS)); assert.ok(v?.length, 'RAMAI punya pola'); assert.ok(!('STOP' in G.emiten) || G.emiten.STOP.every(x => x.t));
+  for (const x of v || []) { const p = [...P.jadi, ...P.calon].find(p => p.type === x.p && (p.confirm == null ? null : H.dates[p.confirm]) === x.t); assert.ok(p, x.p); assert.ok(Math.abs(x.lv - p.level) < 0.01); assert.equal(x.k.length, p.pts.length); }
   fs.rmSync(dir, { recursive: true });
 });

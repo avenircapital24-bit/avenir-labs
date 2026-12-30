@@ -168,7 +168,7 @@ class WatchlistV3Test extends TestCase
     public function test_data_hanya_untuk_akun_dengan_akses_watchlist(): void
     {
         $this->susunPalsu();
-        $alamat = ['/api/watchlist/v3/data/ai', '/api/watchlist/v3/data/picks', '/api/watchlist/v3/hari/2026-12-23', '/api/watchlist/v3/tesis/2026-12-23', '/api/watchlist/v3/saham/BBCA'];
+        $alamat = ['/api/watchlist/v3/data/ai', '/api/watchlist/v3/data/picks', '/api/watchlist/v3/data/pola', '/api/watchlist/v3/hari/2026-12-23', '/api/watchlist/v3/tesis/2026-12-23', '/api/watchlist/v3/saham/BBCA'];
 
         foreach ($alamat as $a) {
             $this->getJson($a)->assertUnauthorized();
@@ -192,6 +192,22 @@ class WatchlistV3Test extends TestCase
         $this->assertStringContainsString('private', $gzip->headers->get('Cache-Control'));
 
         $this->get('/api/watchlist/v3/data/ai', ['If-None-Match' => $gzip->headers->get('ETag')])->assertStatus(304);
+    }
+
+    public function test_pola_dibaca_dari_hasil_terminal(): void
+    {
+        $this->susunPalsu();
+        $this->actingAs($this->akun());
+        $this->get('/api/watchlist/v3/data/pola')->assertNotFound();
+
+        $pola = \App\Console\Commands\SinyalTerminalCommand::pola();
+        File::ensureDirectoryExists(dirname($pola));
+        File::put($pola, gzencode(json_encode(['terakhir' => '2026-12-23'])));
+        $isi = $this->get('/api/watchlist/v3/data/pola', ['Accept-Encoding' => 'identity'])->assertOk();
+        $this->assertSame(['terakhir' => '2026-12-23'], json_decode($isi->getContent(), true));
+        touch($pola, time() + 60);
+        clearstatcache();
+        $this->assertNotSame($isi->headers->get('ETag'), $this->get('/api/watchlist/v3/data/pola')->assertOk()->headers->get('ETag'), 'pola baru langsung terbaca tanpa menyusun ulang halaman');
     }
 
     public function test_alamat_di_luar_daftar_ditolak(): void

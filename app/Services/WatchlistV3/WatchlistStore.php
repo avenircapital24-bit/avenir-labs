@@ -2,6 +2,7 @@
 
 namespace App\Services\WatchlistV3;
 
+use App\Console\Commands\SinyalTerminalCommand;
 use App\Services\LaporanKeuangan\PengisiLaporan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -70,6 +71,11 @@ class WatchlistStore
     /** @return array{0: string, 1: string}|null isi terkompresi gzip dan ETag */
     public function baca(string $nama): ?array
     {
+        if ($nama === 'pola') { // hasil pengenal pola Terminal, tidak dihitung ulang di sini
+            $pola = SinyalTerminalCommand::pola();
+
+            return is_file($pola) ? [File::get($pola), 'pola/'.filemtime($pola)] : null;
+        }
         $versi = $this->json('aktif.json')['versi'] ?? null;
         $path = $versi ? $this->dir("$versi/$nama.json.gz") : null;
 
