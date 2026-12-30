@@ -781,6 +781,9 @@ class BuildTerminalDataCommand extends Command
         ?array $riskDataObj,
         array $pythonEpsMap = []
     ): ?array {
+        // Untuk pelapor dolar, mata uang dan satuan mengikuti xlsx-nya, bukan label di ringkasan.
+        [$items, $annualItemsForCode] = \App\Services\LaporanKeuangan\MataUangLaporan::luruskan($code, $items, $annualItemsForCode);
+
         // Baris tahunan rupiah milik pelapor dolar memakai kurs lain lagi (ADMR 2025: 16.736) dan sering tanpa laba induk, jadi diganti laporan Q4-nya.
         $dolar = fn ($r) => (bool) preg_match('/usd|dollar/i', (string) ($r->currency ?? ''));
         $pelaporDolar = isset($this->pelaporDolar[$code]) || $items->contains($dolar);
@@ -959,6 +962,12 @@ class BuildTerminalDataCommand extends Command
             foreach ($daftar as $item) $semuaLaporan[spl_object_id($item)] = $item;
         }
         $skalaLaporan = \App\Services\FinancialScalingService::skalaLaporan($semuaLaporan, $expectedCapOrEquity, $marketCapInBillion, $stockShares);
+
+        foreach ($semuaLaporan as $id => $item) {
+            if (isset($item->satuan_pasti)) {
+                $skalaLaporan[$id] = ['skala' => $dolar($item) ? 1.0 : 1e9, 'ragu' => !$item->satuan_pasti && $skalaLaporan[$id]['ragu']];
+            }
+        }
 
         if ($isOriginallyUsd) {
             $keDolar = function ($item) use (&$skalaLaporan, $dolar) {
@@ -1229,7 +1238,7 @@ class BuildTerminalDataCommand extends Command
         };
 
         $isBank = strtolower(trim((string)($stock->sub_industry ?? ''))) === 'banks';
-        $arusKasBebas = \App\Services\LaporanKeuangan\ArusKasBebas::untuk($code);
+        $arusKasBebas = \App\Services\LaporanKeuangan\ArusKasBebas::untuk($code, $items);
 
         foreach ($allFinConverted as $f) {
             $yShort = substr((string)$f->year, -2);
@@ -1374,7 +1383,7 @@ class BuildTerminalDataCommand extends Command
             $cfoVal = $getStandaloneVal($f, 'operating_cash_flow');
             $cfiVal = $getStandaloneVal($f, 'investing_cash_flow');
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
-            // Capex dan FCF hanya dari arus kas xlsx, dua-duanya dari laporan yang sama. Kuartal tanpa xlsx dibiarkan kosong.
+            // Capex dan FCF selalu berpasangan dari laporan yang sama. Aturan sumbernya ada di ArusKasBebas.
             $bebas = $arusKasBebas->kuartal((int) $f->year, $getQuarterNum($f));
             $capexVal = $bebas ? round($bebas['capex'] / 1e9, 2) : null;
             $fcfVal = $bebas ? round($bebas['fcf'] / 1e9, 2) : null;

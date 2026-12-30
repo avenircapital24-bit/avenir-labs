@@ -94,19 +94,8 @@ class IdxFinancialParserService
         $targetCurrency = (str_contains($currencyRaw, 'usd') || str_contains($currencyRaw, 'dollar')) ? 'USD' : 'IDR';
 
         // Simpan nilai apa adanya sesuai mata uang pelaporan asli tanpa konversi kurs
-        $cleanNominal = function ($val) use ($targetCurrency, $data) {
-            if ($val === null) return null;
-            $f = (float)$val;
-            if ($f == 0.0) return 0.0;
-            // Jika mata uang USD dan nominal < 50.000.000, kemungkinan disajikan dalam ribuan USD mentah yang belum dikali unit
-            if ($targetCurrency === 'USD') {
-                $refAssets = isset($data['total_assets']) ? abs((float)$data['total_assets']) : 0;
-                if ($refAssets > 0 && $refAssets < 50000000) {
-                    $f = $f * 1000.0;
-                }
-            }
-            return round($f, 2);
-        };
+        // Pembulatan filenya sudah dikalikan pembacanya. Dulu dolar di bawah 50 juta dikalikan seribu lagi, sehingga emiten kecil (KARW, SULI) kebesaran seribu kali.
+        $cleanNominal = fn ($val) => $val === null ? null : round((float) $val, 2);
 
         $cfoClean = $cleanNominal($data['operating_cash_flow'] ?? null);
         $capexRawClean = $cleanNominal($data['capex'] ?? null);

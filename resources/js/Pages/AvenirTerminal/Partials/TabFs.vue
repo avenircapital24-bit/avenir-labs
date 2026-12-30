@@ -15,7 +15,6 @@ const jenis = ref('income');
 const periode = ref('tahunan');
 const mode = ref('currency'); // 'currency' | 'percent'
 const tampilan = ref('table'); // 'table' | 'chart'
-const mataUang = ref('IDR'); // laporan dolar juga dibuka dalam rupiah, seperti menu lain; aslinya ada di tombol USD
 const data = ref(null);
 const memuat = ref(false);
 const gagal = ref(false);
@@ -35,13 +34,13 @@ const konversi = computed(() => !!data.value?.mata_uang_asli && data.value.mata_
 async function muat(tk = kode.value) {
   if (!tk || tk === '—') return;
   if (tk !== kode.value) {
-    mataUang.value = 'IDR'; cari.value = ''; data.value = null;
+    cari.value = ''; data.value = null;
     if (dialihkan) { dialihkan = null; if (periode.value === 'kumulatif') { kode.value = tk; periode.value = 'tahunan'; return; } }
   }
   kode.value = tk;
   rinci.value = null;
   gagal.value = false;
-  const alamat = `/api/terminal/laporan-keuangan/${encodeURIComponent(tk)}?periode=${periode.value}&mata_uang=${mataUang.value}`;
+  const alamat = `/api/terminal/laporan-keuangan/${encodeURIComponent(tk)}?periode=${periode.value}&mata_uang=IDR`; // laporan dolar dikonversi dengan kurs CMS, seperti menu lain;
   const nomor = ++giliran;
   if (simpanan.has(alamat)) { memuat.value = false; return pasang(simpanan.get(alamat)); }
   memuat.value = true;
@@ -135,7 +134,7 @@ function isi(b, i) {
   if (v === null || v === undefined || (b.dihitung && terbuka(b))) return ''; // judul tidak punya angka di laporannya, jadi jumlahnya hanya muncul saat rinciannya ditutup
   if (b.kurang) v = -v;
   let teks;
-  if (perSaham(b)) teks = angka(Math.abs(v), uangTampil.value === 'USD' ? 5 : 2);
+  if (perSaham(b)) teks = angka(Math.abs(v), 2);
   else if (mode.value === 'percent') { if (!pembagi.value[i]) return ''; teks = `${angka(Math.abs(v / pembagi.value[i]) * 100, 1)}%`; }
   else teks = uang(Math.abs(v));
   return v < 0 ? `(${teks})` : teks;
@@ -239,7 +238,6 @@ function gambar() {
 
 const wadahTabel = ref(null);
 const geser = arah => wadahTabel.value?.scrollBy({ left: arah * 260, behavior: 'smooth' });
-function gantiMataUang(m) { if (uangTampil.value !== m) { mataUang.value = m; muat(); } }
 
 watch(periode, () => muat());
 watch([jenis, tampilan], () => { rinci.value = null; gambar(); });
@@ -276,12 +274,8 @@ onBeforeUnmount(() => { layarHp.removeEventListener('change', gantiLayar); penga
 
             <PilihMenu v-model="periode" class="fs-select" :pilihan="PERIODE" nama="Periode laporan" />
 
-            <div class="fs-toggle-grp" title="Pilih Mata Uang (USD / IDR)">
-              <button v-for="m in ['USD', 'IDR']" :key="m" class="fs-btn" :class="{ active: uangTampil === m }" :aria-pressed="uangTampil === m" @click="gantiMataUang(m)">{{ m }}</button>
-            </div>
-
             <div class="fs-toggle-grp">
-              <button class="fs-btn" :class="{ active: mode === 'currency' }" :aria-pressed="mode === 'currency'" :title="`Nominal ${uangTampil}`" @click="mode = 'currency'">{{ uangTampil === 'USD' ? '$' : 'Rp' }}</button>
+              <button class="fs-btn" :class="{ active: mode === 'currency' }" :aria-pressed="mode === 'currency'" :title="`Nominal ${uangTampil}`" @click="mode = 'currency'">Rp</button>
               <button class="fs-btn" :class="{ active: mode === 'percent' }" :aria-pressed="mode === 'percent'" :title="`Persen dari ${dasarPersen}`" @click="mode = 'percent'">%</button>
             </div>
 

@@ -157,10 +157,11 @@ class RincianPendapatan
             ->whereIn('i.stable_key', [...self::BUNGA, ...self::USAHA])->where('v.is_comparative', true)->whereNotNull('v.raw_numeric')
             ->get(['s.filing_id', 'i.stable_key', 'v.raw_numeric'])->groupBy('filing_id');
 
+        $mataUang = $laporan->isEmpty() ? [] : MataUangLaporan::perFiling($kode); // sama dengan node pendapatannya
         $hasil = [];
         foreach ($laporan as $r) {
             $q = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3][$r->quarter] ?? 4;
-            $dasar = ['mata_uang' => $r->currency, 'satuan' => (int) $r->raw_scale ?: 1];
+            $dasar = ['mata_uang' => $mataUang[$r->id] ?? $r->currency, 'satuan' => (int) $r->raw_scale ?: 1];
             if ($r->hasil === self::COCOK) {
                 $hasil[] = ['periode' => "{$r->fiscal_year}-{$q}", 'asal' => 'laporan', 'jenis' => json_decode($r->rincian, true), 'total' => (float) $r->total, 'pendapatan' => (float) $r->pendapatan, 'lembar' => $r->lembar_rincian] + $dasar;
             }

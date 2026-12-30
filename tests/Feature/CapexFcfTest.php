@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-/** Capex dan FCF dihitung saat dibaca dari arus kas xlsx (fs_*). Kolom lama di emiten_financials tidak pernah dipakai. */
+/** Capex dan FCF dihitung saat dibaca dari arus kas xlsx (fs_*). Kolom lama di emiten_financials hanya mengisi periode tanpa xlsx, dan hanya kalau terbukti sama. */
 class CapexFcfTest extends TestCase
 {
     private const OPERASI = 'Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi';
@@ -91,6 +91,41 @@ class CapexFcfTest extends TestCase
 
         $this->assertSame([1166.38, 4175.95], $this->bulat($a->kuartal(2025, 1)));
         $this->assertSame([round(78950000 * 16515.6452 / 1e9, 2), round(136619000 * 16515.6452 / 1e9, 2)], $this->bulat($a->kuartal(2025, 2)));
+    }
+
+    /** @param array<string, array{0: float, 1: ?float}> $isi "2025Q1" => arus kas operasi dan capex kumulatif */
+    private function ringkasan(array $isi, string $mataUang = 'USD', float $aset = 6e9, string $sumber = 'excel'): array
+    {
+        return array_map(fn ($k, $v) => (object) ['year' => (int) substr($k, 0, 4), 'quarter' => substr($k, 4), 'currency' => $mataUang, 'operating_cash_flow' => $v[0], 'capex' => $v[1], 'total_assets' => $aset, 'data_source' => $sumber], array_keys($isi), $isi);
+    }
+
+    public function test_aadi_periode_tanpa_xlsx_diisi_ringkasan_yang_terbukti_sama(): void
+    {
+        // Angka asli AADI dari database Live, dolar penuh.
+        $tambang = 'Pembayaran untuk perolehan properti pertambangan';
+        $this->laporan('AADI', 2025, 'Q1', [self::OPERASI => 326655e3, self::ASET => 71318e3, $tambang => 4806e3], 'USD', banding: [self::OPERASI => 317633e3, self::ASET => 69010e3, $tambang => 1542e3]);
+        $this->laporan('AADI', 2026, 'Q3', [self::OPERASI => 779492e3, self::ASET => 178322e3, $tambang => 1636e3], 'USD', banding: [self::OPERASI => 684895e3, self::ASET => 231904e3, $tambang => 11019e3]);
+        $lama = ['2025Q1' => [326655e3, 71318e3], '2025Q2' => [542224e3, 150268e3], '2025Q3' => [684895e3, 231904e3], '2025Q4' => [859242e3, 310890e3], '2026Q1' => [45289e3, 76165e3], '2026Q2' => [449870e3, 124999e3], '2026Q3' => [779492e3, 178322e3]];
+        $a = ArusKasBebas::untuk('AADI', $this->ringkasan($lama));
+        $kurs = fn ($t, $q) => \App\Services\CurrencyExchangeService::getQuarterRates($t, "Q{$q}")['avg'];
+
+        // 1Q25 seluruhnya dari xlsx, jadi capexnya lengkap. 2Q25 memakai ringkasan, jadi aset tetap saja di dua periodenya.
+        $this->assertSame(round(76124e3 * $kurs(2025, 1) / 1e9, 2), $this->bulat($a->kuartal(2025, 1))[0]);
+        $this->assertSame([round(78950e3 * $kurs(2025, 2) / 1e9, 2), round(136619e3 * $kurs(2025, 2) / 1e9, 2)], $this->bulat($a->kuartal(2025, 2)));
+        foreach ([[2025, 3], [2025, 4], [2026, 1], [2026, 2], [2026, 3]] as [$t, $q]) {
+            $this->assertNotNull($a->kuartal($t, $q), "{$q}Q{$t}");
+        }
+        $this->assertSame(round((178322e3 + 310890e3 - 231904e3) * 16000 / 1e9 / 1000), round($a->ttm(2026, 3)['capex'] / 1e12), 'kira-kira 4 triliun');
+        $this->assertNotNull($a->tahunan(2025));
+
+        // Satu saja periode yang berbeda, ringkasannya tidak dipakai sama sekali.
+        $this->assertNull(ArusKasBebas::untuk('AADI', $this->ringkasan(['2026Q3' => [779492e3, 99e6]] + $lama))->kuartal(2025, 2));
+        $this->assertNull(ArusKasBebas::untuk('AADI', $this->ringkasan($lama, 'USD', 6e9, 'api'))->kuartal(2025, 2));
+        $this->assertNull(ArusKasBebas::untuk('AADI', $this->ringkasan(array_slice($lama, 0, 2)))->kuartal(2025, 2), 'yang bisa dibandingkan baru satu periode');
+        // Belanja kumulatif yang turun di tengah tahun berarti barisnya angka satu kuartal.
+        $b = ArusKasBebas::untuk('AADI', $this->ringkasan(['2025Q2' => [542224e3, 60000e3]] + $lama));
+        $this->assertNull($b->kuartal(2025, 2));
+        $this->assertNotNull($b->kuartal(2025, 4));
     }
 
     public function test_akun_kosong_dan_emiten_keuangan_tidak_diisi_angka_perkiraan(): void

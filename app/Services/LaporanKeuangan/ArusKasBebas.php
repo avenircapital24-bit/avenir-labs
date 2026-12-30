@@ -8,10 +8,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Capex dan free cash flow, dihitung saat dibaca dari laporan arus kas xlsx (fs_*). Kolom capex dan free_cash_flow di emiten_financials tidak dipakai.
+ * Capex dan free cash flow, dihitung saat dibaca dari laporan arus kas xlsx (fs_*).
  *
  * FCF = arus kas operasi dikurangi pembelian aset produktif jangka panjang (AKUN) di laporan dan periode yang sama. Satu aturan untuk semua emiten.
  * Total arus investasi tidak pernah dipakai sebagai gantinya, karena isinya juga akuisisi dan penempatan dana. Tanpa xlsx-nya, hasilnya null.
+ *
+ * Periode yang file xlsx-nya tidak tersimpan memakai ringkasan yang dulu dibaca dari xlsx yang sama (emiten_financials), kalau ringkasan emiten itu
+ * terbukti benar: di semua periode yang punya kedua sumber angkanya sama. Capex ringkasan hanya pembelian aset tetap, jadi perhitungan yang memakainya
+ * memakai aset tetap saja di semua periodenya, supaya dua definisi tidak tercampur.
  *
  * Laporan arus kas selalu kumulatif sejak awal tahun, jadi satu kuartal adalah selisih dua laporan, dan TTM adalah kumulatif tahun ini ditambah
  * setahun lalu dikurangi kumulatif periode yang sama tahun lalu. Hasilnya rupiah penuh.
@@ -34,10 +38,18 @@ class ArusKasBebas
     private const OPERASI = ['jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi', 'jumlah arus kas bersih dari (untuk) aktivitas operasi'];
     private const INVESTASI = ['jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'jumlah arus kas bersih dari (untuk) aktivitas investasi'];
 
-    /** @param array<int, array{operasi: float, capex: float, dolar: bool}> $kumulatif kunci tahun x 4 + kuartal */
-    private function __construct(private array $kumulatif) {}
+    private const ASET_TETAP = 'pembayaran untuk perolehan aset tetap';
+    /** Selisih paling besar antara definisi lengkap dan aset tetap saja yang masih boleh digantikan ringkasan. */
+    private const SELISIH_DEFINISI = 0.10;
 
-    public static function untuk(string $kode): self
+    /**
+     * @param array<int, array{operasi: float, capex: float, aset_tetap: ?float, dolar: bool}> $kumulatif kunci tahun x 4 + kuartal
+     * @param array<int, array{operasi: float, aset_tetap: float, dolar: bool}> $ringkasan hanya periode yang tidak ada di $kumulatif
+     */
+    private function __construct(private array $kumulatif, private array $ringkasan = []) {}
+
+    /** @param iterable<object>|null $ringkasan baris kuartalan emiten_financials yang sudah lewat MataUangLaporan::luruskan */
+    public static function untuk(string $kode, ?iterable $ringkasan = null): self
     {
         if (!Schema::hasTable('fs_filings')) {
             return new self([]);
@@ -53,6 +65,7 @@ class ArusKasBebas
             ->get(['f.id', 'f.currency', 's.sheet_name', 'l.original_label_id as label', 'v.period_key', 'v.is_comparative', 'v.normalized_numeric as nilai']);
 
         $peta = [];
+        $mataUang = $baris->isEmpty() ? [] : MataUangLaporan::perFiling($kode);
         foreach ($baris as $b) {
             // Digit pertama nama lembar IDX adalah jenis laporannya: 4 bank, 5 sekuritas, 6 asuransi, 8 pembiayaan. FCF tidak bermakna di sana.
             if (preg_match('/^[4568]\d{6}/', (string) $b->sheet_name)) {
@@ -60,7 +73,7 @@ class ArusKasBebas
             }
             $label = mb_strtolower(trim((string) $b->label));
             $isi = &$peta[(int) (bool) $b->is_comparative . "|{$b->id}|{$b->period_key}"];
-            $isi ??= ['operasi' => null, 'investasi' => null, 'capex' => null, 'dolar' => $b->currency === 'USD', 'periode' => $b->period_key];
+            $isi ??= ['operasi' => null, 'investasi' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($mataUang[$b->id] ?? $b->currency) === 'USD', 'periode' => $b->period_key];
             if (in_array($label, self::OPERASI, true)) {
                 $isi['operasi'] ??= (float) $b->nilai;
             } elseif (in_array($label, self::INVESTASI, true)) {
@@ -68,6 +81,7 @@ class ArusKasBebas
             } elseif (in_array($label, self::AKUN, true)) {
                 // Akun pembayaran ada yang ditulis minus, padahal artinya sama-sama uang keluar.
                 $isi['capex'] += abs((float) $b->nilai);
+                $isi['aset_tetap'] = $label === self::ASET_TETAP ? abs((float) $b->nilai) : $isi['aset_tetap'];
             }
             unset($isi);
         }
@@ -76,13 +90,58 @@ class ArusKasBebas
         $kumulatif = [];
         foreach ($peta as $isi) {
             // Akun pembeliannya kosong: capex nol hanya kalau arus investasinya memang nol. Selain itu bisa jadi selnya terlewat diisi, jadi dianggap tidak diketahui.
-            $isi['capex'] ??= $isi['investasi'] === 0.0 ? 0.0 : null;
+            if ($isi['capex'] === null && $isi['investasi'] === 0.0) {
+                $isi['capex'] = $isi['aset_tetap'] = 0.0;
+            }
             if ($isi['operasi'] !== null && $isi['capex'] !== null && preg_match('/^(\d{4})-(Q1|Q2|Q3|FY)$/', $isi['periode'], $m)) {
                 $kumulatif[$m[1] * 4 + ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4][$m[2]]] ??= array_diff_key($isi, ['periode' => 1, 'investasi' => 1]);
             }
         }
 
-        return new self($kumulatif);
+        return new self($kumulatif, $ringkasan ? self::cadangan($kumulatif, $ringkasan) : []);
+    }
+
+    /**
+     * Ringkasan untuk periode yang xlsx-nya tidak ada. Kosong kalau ringkasan emiten ini tidak terbukti: ada satu saja periode yang berbeda, kurang dari
+     * dua periode yang bisa dibandingkan, atau yang sama cuma kuartal pertama (di situ angka kumulatif dan satu kuartal tidak bisa dibedakan).
+     */
+    private static function cadangan(array $kumulatif, iterable $ringkasan): array
+    {
+        $lama = [];
+        foreach ($ringkasan as $r) {
+            if (($r->data_source ?? null) !== 'excel' || !isset($r->operating_cash_flow, $r->capex, $r->total_assets) || !preg_match('/Q([1-4])/i', (string) $r->quarter, $m)) {
+                continue;
+            }
+            $lama[$r->year * 4 + $m[1]] = ['operasi' => (float) $r->operating_cash_flow, 'aset_tetap' => abs((float) $r->capex), 'dolar' => MataUangLaporan::dolar($r), 'aset' => (float) $r->total_assets];
+        }
+        $dua = array_intersect_key($lama, $kumulatif);
+        $sama = fn (float $a, float $b) => abs($a - $b) <= max(1, abs($b) * 1e-3);
+        foreach ($dua as $k => $l) {
+            $x = $kumulatif[$k];
+            if ($x['aset_tetap'] === null || $x['dolar'] !== $l['dolar'] || !$sama($l['operasi'], $x['operasi']) || !$sama($l['aset_tetap'], $x['aset_tetap'])
+                || $x['capex'] > $x['aset_tetap'] * (1 + self::SELISIH_DEFINISI)) {
+                return [];
+            }
+        }
+        if (count($dua) < 2 || !array_filter(array_keys($dua), fn ($k) => $k % 4 !== 1)) {
+            return [];
+        }
+
+        // Ringkasan bisa berganti satuan atau berisi angka satu kuartal di tengah jalan, jadi tiap baris masih diperiksa sendiri.
+        $aset = array_column($dua, 'aset');
+        $hasil = array_filter(array_diff_key($lama, $kumulatif), fn ($l) => $l['dolar'] === reset($dua)['dolar'] && $l['aset_tetap'] <= $l['aset'] && $l['aset'] >= min($aset) / 20 && $l['aset'] <= max($aset) * 20);
+        $deret = array_filter(array_map(fn ($x) => $x['aset_tetap'], $kumulatif), fn ($v) => $v !== null) + array_map(fn ($x) => $x['aset_tetap'], $hasil);
+        foreach ($hasil as $k => $l) {
+            $awal = $k - ($k + 3) % 4;
+            foreach (range($awal, $awal + 3) as $n) {
+                // Belanja kumulatif tidak mungkin turun di tahun yang sama.
+                if (isset($deret[$n]) && ($n < $k ? $deret[$n] > $l['aset_tetap'] * 1.001 : $deret[$n] < $l['aset_tetap'] * 0.999)) {
+                    unset($hasil[$k]);
+                }
+            }
+        }
+
+        return $hasil;
     }
 
     /** @return array{capex: float, fcf: float}|null satu kuartal saja */
@@ -114,12 +173,14 @@ class ArusKasBebas
     private function jumlahkan(array $bagian, ?callable $kurs = null): ?array
     {
         $capex = $fcf = 0.0;
-        $dolar = $this->kumulatif[$bagian[0][1] * 4 + $bagian[0][2]]['dolar'] ?? null;
-        foreach ($bagian as [$tanda, $tahun, $q]) {
-            $k = $this->kumulatif[$tahun * 4 + $q] ?? null;
-            if (!$k || $kurs && $k['dolar'] !== $dolar) {
+        $isi = array_map(fn ($b) => $this->kumulatif[$b[1] * 4 + $b[2]] ?? $this->ringkasan[$b[1] * 4 + $b[2]] ?? null, $bagian);
+        $asetTetapSaja = (bool) array_filter($isi, fn ($k) => $k && !isset($k['capex']));
+        foreach ($bagian as $i => [$tanda, $tahun, $q]) {
+            $k = $isi[$i];
+            if (!$k || $kurs && $k['dolar'] !== $isi[0]['dolar'] || $asetTetapSaja && $k['aset_tetap'] === null) {
                 return null;
             }
+            $k['capex'] = $asetTetapSaja ? $k['aset_tetap'] : $k['capex'];
             $kali = $tanda * ($k['dolar'] ? ($kurs ? $kurs() : CurrencyExchangeService::rataSejakAwalTahun($tahun, $q)) : 1);
             $capex += $k['capex'] * $kali;
             $fcf += ($k['operasi'] - $k['capex']) * $kali;

@@ -30,7 +30,7 @@ class PembacaLaporan
         $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
         $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
 
-        return Cache::remember("laporan_keuangan_7_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_8_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -43,6 +43,9 @@ class PembacaLaporan
         if ($filing->isEmpty()) {
             return ['kode' => $kode, 'ada_xlsx' => false, 'periode' => $periode];
         }
+
+        $mataUangBenar = MataUangLaporan::perFiling($kode);
+        $filing->each(fn ($f) => $f->currency = $mataUangBenar[$f->id] ?? $f->currency);
 
         $data = $this->muat($filing);
         $this->luruskanLabaPerSaham($data);

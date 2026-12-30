@@ -396,6 +396,12 @@ class FinancialScalingService
         return $d;
     }
 
+    /** Semua kolom emiten_financials yang berisi uang, tanpa angka per saham. */
+    public static function posUang(): array
+    {
+        return array_merge(self::POS_NERACA, self::POS_ARUS);
+    }
+
     private const POS_NERACA = [
         'total_assets', 'cash_and_equivalents', 'inventory', 'accounts_receivable', 'receivables', 'current_assets', 'non_current_assets',
         'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt', 'total_equity',

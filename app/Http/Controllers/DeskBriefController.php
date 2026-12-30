@@ -348,24 +348,11 @@ class DeskBriefController extends Controller
     public function emitenFinancials(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
-        $requestedCurrency = strtoupper(trim((string)request()->query('currency', '')));
+        // Semua angka laporan yang tampil ke pengunjung dalam rupiah, laporan dolar dikonversi dengan kurs CMS.
+        $targetCurrency = 'IDR';
+        $cacheKey = "emiten_financials_v2_{$symbol}";
 
-        // Tentukan mata uang pelaporan asli emiten (USD vs IDR)
-        $hasUsdRecord = DB::table('emiten_financials')
-            ->where('kode', $symbol)
-            ->where(function ($q) {
-                $q->where('currency', 'USD')
-                  ->orWhere('currency', 'LIKE', '%USD%')
-                  ->orWhere('currency', 'LIKE', '%dollar%');
-            })
-            ->exists();
-
-        $primaryReportingCurrency = ($hasUsdRecord || $symbol === 'AADI') ? 'USD' : 'IDR';
-        $targetCurrency = in_array($requestedCurrency, ['USD', 'IDR']) ? $requestedCurrency : $primaryReportingCurrency;
-
-        $cacheKey = "emiten_financials_{$symbol}_{$targetCurrency}";
-
-        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $primaryReportingCurrency, $targetCurrency) {
+        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $targetCurrency) {
             $annualRaw = DB::table('emiten_financials')
                 ->where('kode', $symbol)
                 ->where('period_type', 'Annual')
@@ -383,7 +370,10 @@ class DeskBriefController extends Controller
                 ->where('code', $symbol)
                 ->first();
 
-            $isOriginallyUsd = ($primaryReportingCurrency === 'USD');
+            $dolar = \App\Services\LaporanKeuangan\MataUangLaporan::dalamDolar($symbol, $quarterlyRaw, $annualRaw);
+            [$quarterlyRaw, $annualRaw] = $dolar ?? [$quarterlyRaw, $annualRaw];
+            $isOriginallyUsd = $dolar !== null;
+            $primaryReportingCurrency = $isOriginallyUsd ? 'USD' : 'IDR';
 
             $balanceSheetFields = [
                 'total_assets', 'cash_and_equivalents', 'receivables', 'inventory',
@@ -417,6 +407,10 @@ class DeskBriefController extends Controller
                 $rates = \App\Services\CurrencyExchangeService::getQuarterRates($year, $quarter, $period);
                 $closingRate = $rates['closing'] ?: 16000.0;
                 $avgRate = $rates['avg'] ?: $closingRate;
+                if ($isOriginallyUsd) {
+                    // Laba rugi dan arus kas di tabel ini kumulatif sejak awal tahun.
+                    $avgRate = \App\Services\CurrencyExchangeService::rataSejakAwalTahun($year, preg_match('/Q([1-4])/i', (string)$quarter, $mQ) ? (int)$mQ[1] : 4);
+                }
 
                 $copy = clone $r;
                 $copy->original_currency = $isOriginallyUsd ? 'USD' : ($isRecordStoredUsd ? 'USD' : 'IDR');
@@ -562,6 +556,13 @@ class DeskBriefController extends Controller
                             $copy->bvps = round($bvpsVal, 2);
                         }
                     }
+                }
+
+                // Angka per saham dalam dolar tersimpan dua desimal saja, jadi dihitung ulang dari labanya.
+                if ($isOriginallyUsd && $targetCurrency === 'IDR' && ($lembar = (float)($stock->listed_shares ?? 0)) > 0) {
+                    $laba = $copy->net_profit_parent ?? $copy->net_profit ?? null;
+                    $copy->eps = $laba !== null ? round($laba * 1e9 / $lembar, 2) : $copy->eps;
+                    $copy->bvps = ($copy->total_equity ?? null) !== null ? round($copy->total_equity * 1e9 / $lembar, 2) : $copy->bvps;
                 }
 
                 // Banking & breakdown adjustments
