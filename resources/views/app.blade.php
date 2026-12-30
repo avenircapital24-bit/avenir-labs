@@ -135,20 +135,6 @@
         <link rel="shortcut icon" href="/favicon.ico?v=2" type="image/x-icon">
         <link rel="icon" href="/favicon.png?v=2" type="image/png" sizes="64x64">
 
-        <!-- Berkas aplikasi yang gagal diunduh dicoba sekali lagi, paling sering sekali semenit supaya tidak berputar terus -->
-        <script>
-            window.addEventListener('error', function(e) {
-                var el = e.target;
-                if (window.__vue_mounted || !el || el.tagName !== 'SCRIPT' || String(el.src).indexOf('/build/') === -1) return;
-                try {
-                    var kunci = 'avenir:muat-ulang';
-                    if (Date.now() - Number(sessionStorage.getItem(kunci) || 0) < 60000) return;
-                    sessionStorage.setItem(kunci, String(Date.now()));
-                    window.location.reload();
-                } catch (err) {}
-            }, true);
-        </script>
-
         <!-- Scripts -->
         @routes
         @vite(['resources/js/app.js'])
@@ -318,21 +304,18 @@
 
         <script>
             // Fallback timeout for mobile webviews & slow network (Safari, In-App Browsers, Email links)
-            // 12 detik: masih ditunggu. 30 detik: dianggap gagal, supaya tidak tertulis memuat selamanya.
-            function tampilkanCadangan(gagal) {
+            setTimeout(function() {
                 if (window.__vue_mounted) return;
                 var appEl = document.getElementById('app');
                 if (appEl && (!appEl.children || appEl.children.length === 0 || document.getElementById('app-pre-loader') || (appEl.children.length === 1 && appEl.children[0].id === 'inertia-loader-fallback'))) {
-                    appEl.innerHTML = '<div id="inertia-loader-fallback" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;">' +
-                        (gagal ? '' : '<div style="width:44px;height:44px;border:3px solid rgba(16,185,129,0.2);border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>') +
+                    appEl.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:24px;text-align:center;color:#e2e8f0;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;">' +
+                        '<div style="width:44px;height:44px;border:3px solid rgba(16,185,129,0.2);border-top-color:#10b981;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px;"></div>' +
                         '<div style="font-size:16px;font-weight:600;margin-bottom:6px;">Avenir Research</div>' +
-                        '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">' + (gagal ? 'Halaman belum berhasil dimuat. Periksa koneksi internet, lalu muat ulang.' : 'Koneksi internet lambat. Memuat aplikasi...') + '</div>' +
+                        '<div style="font-size:13px;color:#94a3b8;margin-bottom:20px;">Koneksi internet lambat. Memuat aplikasi...</div>' +
                         '<button onclick="window.location.reload(true)" style="background:#10b981;color:#ffffff;border:none;padding:10px 22px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.3);">Muat Ulang Halaman</button>' +
                         '</div>';
                 }
-            }
-            setTimeout(function() { tampilkanCadangan(false); }, 12000);
-            setTimeout(function() { tampilkanCadangan(true); }, 30000);
+            }, 12000);
         </script>
 
     </body>
