@@ -359,6 +359,8 @@ class BuildTerminalDataCommand extends Command
                 $qQuery->whereIn('kode', [$targetTicker, "{$targetTicker}.JK"]);
             }
             $allQuarterlyByCode = $qQuery->get()->groupBy(fn($r) => strtoupper(trim(str_replace('.JK', '', $r->kode))));
+            // Baris yang angkanya milik emiten lain dibuang di sini, dan periodenya diteruskan ke hitungan P/E harian yang membaca tabelnya langsung.
+            [$allQuarterlyByCode, $this->periodeTertukar] = $this->tanpaTertukar($allQuarterlyByCode);
 
             $aQuery = DB::table('emiten_financials')
                 ->where('period_type', 'Annual')
@@ -383,7 +385,7 @@ class BuildTerminalDataCommand extends Command
         $cacheEpsPath = storage_path('app/cache_eps.json');
         $csvPath = storage_path('app/pe_sektor_harian.csv');
         if (empty($targetTicker) && in_array($targetTab, ['all', 'fundamental'])) {
-            $this->siapkanPeHarian($this->epsRupiah($allQuarterlyByCode, $latestSharesMap, $masterStocks), $cacheEpsPath, $csvPath, (bool) $this->option('force'));
+            $this->siapkanPeHarian($this->epsRupiah($allQuarterlyByCode, $latestSharesMap, $masterStocks) + ($this->periodeTertukar ? ['_lewati' => $this->periodeTertukar] : []), $cacheEpsPath, $csvPath, (bool) $this->option('force'));
         }
 
         $pythonEpsMap = [];
@@ -702,6 +704,26 @@ class BuildTerminalDataCommand extends Command
         }
 
         return [$flowDataObj, $smiDataObj];
+    }
+
+    /** @var array<string, list<string>> kode => periode ringkasan yang angkanya milik emiten lain, misalnya "2023-3" */
+    protected array $periodeTertukar = [];
+
+    /** @return array{0: \Illuminate\Support\Collection, 1: array<string, list<string>>} baris per kode yang bisa dipakai, dan periode yang dibuang */
+    protected function tanpaTertukar(\Illuminate\Support\Collection $perKode): array
+    {
+        $lewati = [];
+        $bersih = $perKode->map(function ($baris, $kode) use (&$lewati) {
+            $sisa = \App\Services\LaporanKeuangan\LaporanTertukar::buang((string) $kode, $baris);
+            foreach ($sisa === $baris ? [] : $baris->diffUsing($sisa, fn ($a, $b) => $a->id <=> $b->id) as $r) {
+                $lewati[$kode][] = (int) $r->year . '-' . (preg_match('/([1-4])\s*$/', (string) $r->quarter, $m) ? $m[1] : 4);
+            }
+
+            return $sisa;
+        });
+        ksort($lewati);
+
+        return [$bersih, $lewati];
     }
 
     /**

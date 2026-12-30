@@ -294,6 +294,11 @@ class FinansialRingkasanTest extends TestCase
         $this->xlsx('POLY', 2023, 'Q3', ['balance' => [['Jumlah aset', 213.339579, 228.076478]]], mataUang: 'USD');
         $sisa = fn (string $kode) => LaporanTertukar::buang($kode, DB::table('emiten_financials')->where('kode', $kode)->orderBy('period')->get())->pluck('period')->all();
         $this->assertSame([['2024-Q3'], ['2021-Q3', '2022-Q1'], ['2023-Q2'], ['2023-Q3'], ['2023-Q3']], array_map($sisa, ['GIAA', 'SMCB', 'SGER', 'POLY', 'BBCA']));
+        // Hitungan P/E harian membaca tabelnya langsung, jadi periodenya diberitahukan.
+        $perintah = app(\App\Console\Commands\BuildTerminalDataCommand::class);
+        [$bersih, $lewati] = (new \ReflectionMethod($perintah, 'tanpaTertukar'))->invoke($perintah, DB::table('emiten_financials')->orderBy('id')->get()->groupBy(fn ($r) => str_replace('.JK', '', $r->kode)));
+        $this->assertSame(['GIAA' => ['2024-4'], 'SGER' => ['2023-3'], 'SMCB' => ['2021-4']], $lewati);
+        $this->assertSame(['2023-Q2'], $bersih['SGER']->pluck('period')->all());
         $this->assertSame(['2021-Q3', '2022-Q1'], MataUangLaporan::luruskan('SMCB', DB::table('emiten_financials')->where('kode', 'SMCB')->orderBy('period')->get())[0]->pluck('period')->all());
     }
 

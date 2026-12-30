@@ -63,6 +63,8 @@ def main():
     if args.eps_rupiah:
         with open(args.eps_rupiah) as f:
             eps_rupiah = json.load(f) or {}
+    # Periode yang barisnya berisi laporan emiten lain. EPS terakhir sebelum periode itu yang berlaku.
+    lewati = eps_rupiah.pop("_lewati", {})
 
     eps_dict = collections.defaultdict(dict)
     master_sector_map = {}
@@ -119,6 +121,9 @@ def main():
                 elif "Q2" in q_raw or "TW2" in q_raw or q_raw == "II": q_num = 2
                 elif "Q3" in q_raw or "TW3" in q_raw or q_raw == "III": q_num = 3
                 elif "Q4" in q_raw or "TW4" in q_raw or q_raw == "IV" or "Tahunan" in q_raw or "FY" in q_raw: q_num = 4
+
+                if row["period_type"] == "Quarterly" and f"{y}-{q_num}" in lewati.get(kode_clean, []):
+                    continue
 
                 eps_baris = row["eps"]
                 if kode_clean in eps_rupiah:
