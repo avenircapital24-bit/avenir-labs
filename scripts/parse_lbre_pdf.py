@@ -10,6 +10,7 @@ Mengikuti spesifikasi PRD Ownership Intelligence · Radar Kepemilikan (§2, §3,
 - Aturan merge: per (period, ticker), koreksi: True selalu menang; baeLamp ditempel ke record (period, ticker)
 """
 import argparse
+import fcntl
 import json
 import math
 import os
@@ -17,6 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import date
 
 BULAN_MAP = {
@@ -244,10 +246,18 @@ def parse_lbre(pdf_path):
     with pdfplumber.open(pdf_path) as pdf:
         for page in pdf.pages:
             txt = page.extract_text() or ""
-            if BAGIAN_INGGRIS.search(txt):
-                break
+            inggris = BAGIAN_INGGRIS.search(txt)
+            if inggris:
+                # Akhir bagian Indonesia bisa sehalaman dengan awal bagian Inggris. Ambil yang di atas judul Inggrisnya saja.
+                batas = min((m["top"] for m in page.search(BAGIAN_INGGRIS)), default=page.bbox[1])
+                if batas - page.bbox[1] < 5:
+                    break
+                page = page.crop((page.bbox[0], page.bbox[1], page.bbox[2], batas))
+                txt = page.extract_text() or ""
             pages_text.append(txt)
             halaman.append(page_tables(page))
+            if inggris:
+                break
     all_tables = collect_tables(halaman)
 
     full_txt = "\n".join(pages_text)
@@ -415,6 +425,9 @@ def parse_lbre(pdf_path):
                 if tp and "klasifikasi" not in tp.lower() and not tp.lower().startswith("total"):
                     rec["ksei"].append({"tipe": tp, "saham": clean_num(r[1])})
 
+    if not rec["mgmt"] and not rec["big"]:
+        # Setiap emiten punya salah satunya. Jangan dicap selesai, supaya bisa dibaca ulang kalau pengurainya diperbaiki lagi.
+        rec["v"] = 1
     return rec
 
 
@@ -528,23 +541,36 @@ def read_dataset(path):
     return existing
 
 
-def write_dataset(merged, path):
-    def _clean_nan(o):
-        if isinstance(o, float):
-            return None if (math.isnan(o) or math.isinf(o)) else o
-        if isinstance(o, dict):
-            return {k: _clean_nan(v) for k, v in o.items()}
-        if isinstance(o, list):
-            return [_clean_nan(v) for v in o]
-        return o
+def clean_nan(o):
+    if isinstance(o, float):
+        return None if (math.isnan(o) or math.isinf(o)) else o
+    if isinstance(o, dict):
+        return {k: clean_nan(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [clean_nan(v) for v in o]
+    return o
 
+
+@contextmanager
+def dataset_lock(path):
+    """Satu penulis bergantian, supaya unggahan dan baca ulang yang bersamaan tidak saling menimpa. Yang dikunci foldernya."""
     output_dir = os.path.dirname(path) or "."
     os.makedirs(output_dir, exist_ok=True)
+    fd = os.open(output_dir, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def write_dataset(merged, path):
+    output_dir = os.path.dirname(path) or "."
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_dir, delete=False) as f:
             tmp_path = f.name
-            json.dump(_clean_nan(merged), f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            json.dump(merged, f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o664
         os.chmod(tmp_path, mode)
         os.replace(tmp_path, path)
@@ -565,6 +591,19 @@ def identify(text):
     """Kode dan periode dari halaman pertama, tanpa membuka seluruh PDF."""
     m = re.search(r"Kode\s+Emiten\s*:?\s*([A-Z0-9]{4})\b", text)
     return (m.group(1), parse_period_str(text)) if m else (None, None)
+
+
+def laporan_isi_kosong(perlu, terbaca):
+    """Pisahkan yang PDF-nya tidak ada dari yang sudah dibaca tapi tetap kosong: yang kedua berarti pengurainya meleset."""
+    def daftar(kunci):
+        return ", ".join(f"{t} {p}" for p, t in sorted(kunci, reverse=True)[:40]) + (" ..." if len(kunci) > 40 else "")
+
+    gagal = {k for k, (m, b) in terbaca.items() if not m and not b}
+    tanpa_pdf = perlu - set(terbaca)
+    print(f"Terisi: {len(terbaca) - len(gagal)} laporan")
+    print(f"Terbaca tapi direksi dan pemegang besar tetap kosong: {len(gagal)} laporan" + (f" ({daftar(gagal)})" if gagal else ""))
+    print(f"Salah satunya kosong: {sum(m != b for m, b in terbaca.values())} laporan, biasanya memang diisi tanda hubung")
+    print(f"PDF-nya tidak ada atau tidak terbaca: {len(tanpa_pdf)} laporan" + (f" ({daftar(tanpa_pdf)})" if tanpa_pdf else ""))
 
 
 def main():
@@ -590,18 +629,22 @@ def main():
         ap.exit(1, f"LBRE: existing dataset was not overwritten: {exc}\n")
 
     perlu = {(p, t) for p, v in existing.items() for t, r in v.items() if needs_refill(r)} if args.isi_kosong else None
+    del existing  # puluhan MB, dan simpan() membacanya lagi sendiri
     records, lamps, total = [], [], [0, 0]
+    terbaca = {}
 
     def simpan():
         # Dibaca ulang tepat sebelum menulis, supaya unggahan yang masuk selama proses panjang tidak hilang.
-        data = read_dataset(args.output)
-        if args.isi_kosong:
-            for rec in records:
-                lama = data.get(rec["period"], {}).get(rec["ticker"]) or {}
-                for k in ("mgmt", "big", "lt5", "nonwarkatType", "ksei", "freefloat", "ubo"):
-                    if not rec.get(k) and lama.get(k):
-                        rec[k] = lama[k]
-        write_dataset(merge_lbre(data, records, lamps), args.output)
+        with dataset_lock(args.output):
+            data = read_dataset(args.output)
+            if args.isi_kosong:
+                for rec in records:
+                    lama = data.get(rec["period"], {}).get(rec["ticker"]) or {}
+                    for k in ("mgmt", "big", "lt5", "nonwarkatType", "ksei", "freefloat", "ubo"):
+                        if not rec.get(k) and lama.get(k):
+                            rec[k] = lama[k]
+                    terbaca[(rec["period"], rec["ticker"])] = (bool(rec["mgmt"]), bool(rec["big"]))
+            write_dataset(merge_lbre(data, clean_nan(records), clean_nan(lamps)), args.output)
         total[0] += len(records)
         total[1] += len(lamps)
         records.clear()
@@ -640,11 +683,12 @@ def main():
         simpan()
     if not any(total):
         print(f"Parsed 0 LBRE & 0 BAE Lampiran -> {args.output} (unchanged)")
+        if args.isi_kosong:
+            laporan_isi_kosong(perlu, terbaca)
         return
     print(f"Parsed {total[0]} LBRE & {total[1]} BAE Lampiran -> {args.output}")
     if args.isi_kosong:
-        sisa = sum(needs_refill(r) for v in read_dataset(args.output).values() for r in v.values())
-        print(f"Masih perlu PDF-nya: {sisa} laporan")
+        laporan_isi_kosong(perlu, terbaca)
 
 
 if __name__ == "__main__":

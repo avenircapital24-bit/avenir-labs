@@ -1,6 +1,8 @@
 import importlib.util
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -110,8 +112,35 @@ class SusunanLbreTest(unittest.TestCase):
                         patch.object(lbre, 'collect_tables', wraps=lbre.collect_tables) as dibaca, redirect_stdout(io.StringIO()) as keluaran:
                     lbre.main()
                     self.assertIn(kata if putaran else 'Parsed ', keluaran.getvalue())
-                    self.assertEqual(dibaca.call_count, 0 if putaran else 2, 'hanya PDF milik laporan yang kosong yang dibuka')
+                    self.assertEqual(dibaca.call_count, 0 if putaran else 3, 'hanya PDF milik laporan yang kosong yang dibuka')
             data = json.loads(output.read_text())
             self.assertEqual(data['2026-09']['KRGL'], utuh)
             self.assertEqual(data['2026-11']['LAIN'], lain)
             self.assertEqual((len(data['2026-11']['KRGB']['mgmt']), data['2026-11']['KRGB']['baeLamp']), (8, {'bae': 'Tetap'}))
+
+    def test_bagian_inggris_sehalaman_tidak_membuang_akhir_bagian_indonesia(self):
+        r = self.baca('format-baru-sehalaman')
+        self.assertEqual([b['nama'] for b in r['big']], ['PT Induk Karangan', 'Citra Karangan'])
+        self.assertEqual((len(r['lt5']), len(r['freefloat']), len(r['ubo']), r['sid']['now']), (4, 2, 1, 7647))
+
+    def test_isi_kosong_menyebut_yang_tetap_kosong_terpisah_dari_yang_tanpa_pdf(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'lbre_data.json'
+            ubo = [{'nama': 'Budi Karangan'}]
+            output.write_text(json.dumps({'2026-11': {k: {'ticker': k, 'period': '2026-11', 'mgmt': [], 'big': [], 'ubo': ubo} for k in ('KRGB', 'LAIN')}}))
+            meleset = {'ticker': 'KRGB', 'period': '2026-11', 'mgmt': [], 'big': [], 'ubo': [], 'freefloat': [], 'v': 1}
+            argv = ['parse_lbre_pdf.py', str(CONTOH / 'format-baru.pdf'), '--isi-kosong', '--output', str(output)]
+            for _ in range(2):  # yang meleset tidak dicap selesai, jadi putaran kedua membacanya lagi
+                with patch('sys.argv', argv), patch.object(lbre, 'parse_lbre', return_value=dict(meleset)), redirect_stdout(io.StringIO()) as keluaran:
+                    lbre.main()
+                self.assertIn('tetap kosong: 1 laporan (KRGB 2026-11)', keluaran.getvalue())
+                self.assertIn('tidak terbaca: 1 laporan (LAIN 2026-11)', keluaran.getvalue())
+            self.assertEqual(json.loads(output.read_text())['2026-11']['KRGB']['ubo'], ubo)
+
+    def test_dua_penulis_bersamaan_tidak_saling_menimpa(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'lbre_data.json'
+            jalan = [subprocess.Popen([sys.executable, lbre.__file__, str(CONTOH / f'{n}.pdf'), '--output', str(output)], stdout=subprocess.DEVNULL)
+                     for n in ('format-baru', 'format-lama') * 3]
+            self.assertEqual([p.wait() for p in jalan], [0] * 6)
+            self.assertEqual({k: list(v) for k, v in json.loads(output.read_text()).items()}, {'2026-11': ['KRGB'], '2026-09': ['KRGL']})
