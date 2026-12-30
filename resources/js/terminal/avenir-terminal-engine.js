@@ -1846,6 +1846,19 @@ function rdMetrik(X,i0,{bulan=null,minHari=ADR.MIN_HARI}={}){
   return M;
 }
 
+/* Lima koreksi terdalam pada deret yang sama dengan Max Drawdown: puncak, titik terendah, dan hari pertama kembali ke puncak.
+   Durasinya hari bursa dari puncak sampai pulih, atau sampai hari terakhir kalau belum pulih. */
+function rdEpisode(X){
+  const E=[], n=X.t.length, L=X.nilai; let p=X.mulai, e=null;
+  for(let i=p+1;i<n;i++){
+    if(L[i]>=L[p]*(1-1e-9)){ if(e) E.push({...e,recover:X.t[i],dur:i-p}); e=null; p=i; continue; }
+    const d=(L[i]/L[p]-1)*100;
+    if(!e || d<e.depth) e={peak:X.t[p],trough:X.t[i],depth:d};
+  }
+  if(e) E.push({...e,recover:null,dur:n-1-p});
+  return E.sort((a,b)=>a.depth-b.depth).slice(0,5);
+}
+
 /* Trailing Returns: hari dasarnya penutupan terakhir pada atau sebelum tanggal yang sama N bulan lalu.
    YTD memakai penutupan terakhir tahun lalu. Periode yang belum tercakup data tidak diisi. */
 function rdTrailing(X){
@@ -1877,13 +1890,13 @@ function rdDeriv(D){
   if(D._dari!==c){                              // harga baru datang: hitungan lama tidak dipakai lagi
     D._dari=c;
     const X=rdSesuai(D), M=rdMetrik(X,X.mulai);
-    ['trailing','monthly','hist_edges','hist_counts','ma20'].forEach(k=>delete D[k]);
+    ['trailing','episodes','monthly','hist_edges','hist_counts','ma20'].forEach(k=>delete D[k]);
     D.sesuai=X;
     D.ret=d.map(t=>{ const r=X.r.get(String(t).slice(0,10)); return r==null?null:rHalfEven(r,4); });
     const {n:_n,total,vol,...lain}=M;
     Object.assign(D.summary,lain,{total_ret:total,ann_vol:vol,rf:RD_RF});
   }
-  if (!D.episodes) D.episodes = [];
+  if (!D.episodes) D.episodes = rdEpisode(D.sesuai);
   if (!D.trailing) D.trailing = rdTrailing(D.sesuai);
 
   if (!D.hist_edges) {

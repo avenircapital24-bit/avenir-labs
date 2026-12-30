@@ -106,3 +106,16 @@ test('potongan harga 2020 di depan lubang setahun dibuang, suspensi tidak', () =
   // potongan yang panjang juga tidak dibuang
   assert.equal(hitung(gabung(deret([['2020-01-02', 100], ['2020-08-31', 120]]), deret([['2021-09-01', 130], ['2026-12-23', 150]]))).sesuai.t[0], '2020-01-02');
 });
+
+test('Drawdown Episodes terisi: lima terdalam, yang terdalam sama dengan Max DD, dan yang belum pulih ditandai', () => {
+  const D = hitung(deret([['2024-01-01', 100], ['2024-02-01', 80], ['2024-03-01', 110], ['2024-04-01', 99], ['2024-05-01', 120], ['2024-12-02', 60], ['2024-12-31', 70]]));
+  assert.equal(D.episodes.length, 3);
+  dekat(D.episodes[0].depth, D.summary.maxdd, 'terdalam');
+  assert.deepEqual([D.episodes[0].peak, D.episodes[0].trough, D.episodes[0].recover], ['2024-05-01', '2024-12-02', null]);
+  assert.equal(D.episodes[0].dur, D.dates.length - 1 - D.dates.indexOf('2024-05-01'));
+  assert.equal(D.episodes[1].peak, '2024-01-01'); assert.ok(D.episodes[1].recover > '2024-02-01');
+  for (const e of Object.values(acuan)) {
+    const A = hitung(salin(e));
+    assert.ok(A.episodes.length > 0 && A.episodes.length <= 5); dekat(A.episodes[0].depth, A.summary.maxdd, 'acuan');
+  }
+});
