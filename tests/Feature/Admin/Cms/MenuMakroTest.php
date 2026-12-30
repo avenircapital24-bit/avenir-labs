@@ -19,7 +19,7 @@ class MenuMakroTest extends CmsTestCase
 
     private function angka(array $o = []): array
     {
-        return $o + ['id' => 'bi_rate', 'nilai' => 5.75, 'lalu' => 6, 'periode' => 'Des 2026', 'tanggal' => '2026-12-18', 'sumber' => 'Bank Indonesia', 'catatan' => null];
+        return $o + ['id' => 'bi_rate', 'nilai' => 5.75, 'lalu' => 6, 'periode' => 'Des 2026', 'tanggal' => '2026-12-18', 'sumber' => 'Bank Indonesia', 'tautan' => 'https://www.bi.go.id/id/statistik/indikator/bi-rate.aspx', 'catatan' => null];
     }
 
     private function jadwal(array $o = []): array
@@ -118,7 +118,7 @@ class MenuMakroTest extends CmsTestCase
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-24 10:00', 'Asia/Jakarta'));
         $id = $this->seri(['series_key' => 'sbn_1y', 'label' => 'SBN 1 Tahun', 'frequency' => 'daily', 'as_of_date' => '2026-12-22', 'period_label' => '2026-12-22', 'value' => 7.78, 'status' => 'live']);
-        $isi = fn (array $o = []) => $o + ['id' => 'sbn_1y', 'nilai' => 7.7, 'tanggal' => '2026-12-23', 'sumber' => 'Bloomberg', 'catatan' => null];
+        $isi = fn (array $o = []) => $o + ['id' => 'sbn_1y', 'nilai' => 7.7, 'tanggal' => '2026-12-23', 'sumber' => 'Bloomberg', 'tautan' => 'https://contoh.test/sbn', 'catatan' => null];
         foreach ([['nilai' => 77], ['nilai' => null], ['nilai' => 0.7], ['sumber' => ''], ['tanggal' => 'besok']] as $o) {
             $this->lakukan('makro.save', $isi($o))->assertStatus(422);
         }
@@ -144,7 +144,7 @@ class MenuMakroTest extends CmsTestCase
 
     private function satu(string $id, string $per, float $nilai, array $o = []): array
     {
-        return $o + ['id' => $id, 'per' => $per, 'nilai' => $nilai, 'sumber' => 'Sumber Uji'];
+        return $o + ['id' => $id, 'per' => $per, 'nilai' => $nilai, 'sumber' => 'Sumber Uji', 'tautan' => 'https://contoh.test/data'];
     }
 
     public function test_isi_banyak_seri_diperiksa_dulu_tanpa_menyimpan(): void
@@ -196,7 +196,7 @@ class MenuMakroTest extends CmsTestCase
         foreach ([$this->satu('sbn_1y', '2026-12-29', 7.7), $this->satu('sbn_1y', '2026-12-30', 9), $this->satu('sbn_1y', '2026-12-27', 7.7), $this->satu('sbn_1y', '2026-12-30', 77), $this->satu('emas', '2026-12-30', 1)] as $salah) {
             $this->lakukan('makro.banyak', ['baris' => [$benar, $salah]])->assertStatus(409);
         }
-        foreach ([[], array_fill(0, 151, $benar), [['sumber' => ''] + $benar], [['nilai' => 'abc'] + $benar]] as $salah) {
+        foreach ([[], array_fill(0, 151, $benar), [['sumber' => ''] + $benar], [['tautan' => ''] + $benar], [['nilai' => 'abc'] + $benar]] as $salah) {
             $this->lakukan('makro.banyak', ['baris' => $salah])->assertStatus(422);
         }
         $this->assertSame(1, MacroSeries::count());
@@ -209,6 +209,34 @@ class MenuMakroTest extends CmsTestCase
         // Isian tangan boleh diganti isian tangan
         $this->lakukan('makro.banyak', ['baris' => [$this->satu('sbn_1y', '2026-12-29', 8.9)]])->assertOk();
         $this->assertSame(2, MacroSeries::count());
+    }
+
+    public function test_tautan_pengisi_dan_waktunya_tersimpan_dan_riwayatnya_tetap_ada_sesudah_diurungkan(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-30 18:00', 'Asia/Jakarta'));
+        foreach (['tidak-lengkap', 'https://contoh.test/x?apikey=abc', 'https://a:b@contoh.test/x'] as $t) {
+            $this->lakukan('makro.banyak', ['baris' => [$this->satu('gold', '2026-12-30', 3700, ['tautan' => $t])]])->assertStatus(409);
+            $this->lakukan('makro.save', $this->angka(['tautan' => $t]))->assertStatus(409);
+        }
+        $this->lakukan('makro.save', $this->angka(['tautan' => null]))->assertStatus(422);
+        $this->assertSame(0, MacroSeries::count());
+
+        $r = $this->lakukan('makro.banyak', ['baris' => [$this->satu('gold', '2026-12-30', 3700)]], $this->tim)->assertOk();
+        $x = collect($this->actingAs($this->tim)->getJson('/admin/cms/menu/makro')->json('harian'))->firstWhere('id', 'gold');
+        $this->assertSame(['https://contoh.test/data', $this->tim->name], [$x['tautan'], $x['oleh']]);
+        $this->assertNotNull($x['diisi']);
+        $this->getJson('/admin/cms/menu/makro?riwayat=gold')->assertOk()->assertJsonPath('riwayat.0.tautan', 'https://contoh.test/data');
+        $this->assertDatabaseHas('macro_isian', ['series_key' => 'gold', 'jalur' => 'cms', 'user_id' => $this->tim->id, 'dibatalkan_at' => null]);
+
+        $this->lakukan('makro.banyak.undo', ['ref' => $r->json('ref')], $this->tim)->assertOk();
+        $this->assertSame(0, MacroSeries::count());
+        $this->assertSame(1, DB::table('macro_isian')->whereNotNull('dibatalkan_at')->count());
+
+        $r = $this->lakukan('makro.save', $this->angka())->assertOk()->assertJsonPath('baris.tautan', $this->angka()['tautan'])->assertJsonPath('baris.oleh', $this->admin->name);
+        $this->lakukan('makro.save.undo', ['ref' => $r->json('ref')])->assertOk();
+        $this->assertSame(0, MacroSeries::count());
+        // Mengosongkan angka tetap boleh tanpa tautan
+        $this->lakukan('makro.save', $this->angka(['nilai' => null, 'tautan' => null]))->assertOk()->assertJsonPath('baris.status', 'kosong');
     }
 
     public function test_kalender_ditambah_diubah_dan_dihapus(): void

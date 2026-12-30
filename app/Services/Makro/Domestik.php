@@ -660,7 +660,10 @@ class Domestik
         $isi = [
             'INF' => $S['infl'], 'CADEV' => $S['cadev'], 'M2ID' => $S['m2'], 'EMP' => $S['emp'], 'PHK' => $S['phike'], 'IHSG' => $S['ihsg'], 'SBN10' => $S['sbn'], 'CDS' => $S['cds'],
             'IDR' => self::titik($kurs), 'BI' => [[self::hari($per), $rate]], 'Y10' => self::titik($B['ust_10y'] ?? []), 'WTI' => self::titik($B['wti'] ?? []),
+            'EFFR' => self::titik($B['effr'] ?? []), 'DXR' => self::titik($B['dxr_broad'] ?? []), 'CU' => self::titik($B['copper'] ?? []),
         ];
+        $bi = self::peta($S['bi']);
+        $isi['BIFF'] = array_map(fn ($p) => [$p[0], round(self::pada($bi, self::iso($p[0])) - $p[1], 2)], $isi['EFFR']);
         foreach ($isi as $k => $titik) {
             $m = [];
             foreach ($L['s'][$k] as [$h, $v]) {

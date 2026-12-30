@@ -19,6 +19,7 @@ use App\Models\Research;
 use App\Models\Ticker;
 use App\Models\User;
 use App\Services\ImageService;
+use App\Services\Mcp\MakroMcpService;
 use App\Services\Mcp\MarketingMcpService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -758,7 +759,7 @@ class McpSseController extends Controller
                     ]
                 ]
             ]
-        ], $this->getArticlesEditorialToolsSchema());
+        ], MakroMcpService::toolsSchema(), $this->getArticlesEditorialToolsSchema());
     }
 
     /**
@@ -974,6 +975,19 @@ class McpSseController extends Controller
                 ];
             }
             return app(MarketingMcpService::class)->execute($toolName, $args);
+        }
+
+        if (in_array($toolName, MakroMcpService::TOOLS, true)) {
+            $tulis = in_array($toolName, MakroMcpService::TULIS, true);
+            if ($tulis && ! config('services.makro.mcp_tulis', true)) {
+                return ['status' => 'error', 'message' => "Operasi tulis '{$toolName}' dinonaktifkan oleh konfigurasi server (MCP_ALLOW_WRITE=false)."];
+            }
+            $hasil = app(MakroMcpService::class)->execute($toolName, $args);
+            if ($tulis && $hasil['status'] === 'success' && empty($hasil['diulang'])) {
+                $this->auditMcpWrite($toolName, 'macro_series', $hasil['jumlah'], $hasil['batch'], $toolName === 'undo_macro_values' ? 'undone' : 'saved');
+            }
+
+            return $hasil;
         }
 
         try {

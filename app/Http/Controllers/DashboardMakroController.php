@@ -188,7 +188,7 @@ HTML;
                     'notes' => $isAvailable ? $s->notes : null,
                     'status' => $isAvailable ? $s->status : 'unavailable',
                     'is_optional' => (bool) $s->is_optional,
-                    'lama' => $isAvailable && $s->frequency === 'daily' && $s->as_of_date && Kesegaran::basi($s->as_of_date->format('Y-m-d'), (string) $s->source, $kini, $sehat),
+                    'lama' => $isAvailable && $s->as_of_date && Kesegaran::lama($s->series_key, (string) $s->frequency, $s->as_of_date->format('Y-m-d'), (string) $s->source, $kini, $sehat),
                     'display_value' => $isAvailable ? ($s->value . ' ' . $s->unit) : 'Data belum tersedia',
                 ],
             ];

@@ -37,7 +37,7 @@ export function buatSilang(Q) {
       sumbu: (v, d) => num(v, d) + (akhiran[fb] || ''), sumbuKiri: (v, d) => c.la ? num(bk(v), 0) : num(v, d) + (akhiran[fa] || ''), tanggal: hariBulan, toleransi: 40, tinggi: host.clientWidth > 900 ? 320 : 0, label: judul(c),
     });
     $('[data-silang-angka]').innerHTML = strip([angka(nama(c.a), TEKS[fa](A.at(-1)[1]), waktu(c.a)), angka(nama(c.b), TEKS[fb](Q.s[c.b].at(-1)[1]), waktu(c.b)), angka('Korelasi 36 bulan', tanda(c.c36, 2)), angka('Korelasi penuh', tanda(c.c, 2), 'sejak ' + kunciBulan(c.n0)), ...(c.d ? [angka(c.d[2], tanda(c.d[0], 2), kunciBulan(c.d[1]))] : [])]);
-    $('[data-silang-sumber]').textContent = 'Sumber: ' + [...new Set([SUMBER[c.a], SUMBER[c.b]])].join(', ');
+    $('[data-silang-sumber]').textContent = 'Sumber: ' + [...new Set([c.a, c.b].map(k => Q.sumber?.[k] || SUMBER[k]))].join(', ');
   }
   return {
     kartu, lukis,

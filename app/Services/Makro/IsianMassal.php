@@ -27,6 +27,7 @@ class IsianMassal
 
     /** Gerakan dari angka sebelumnya yang masih dianggap biasa: ['poin', selisih] atau ['persen', bagian]. Di atas itu minta dicentang dulu. */
     private const LONCAT = [
+        'btcusd' => ['persen', 0.25], 'silver' => ['persen', 0.15], 'eurusd' => ['persen', 0.04], 'usdjpy' => ['persen', 0.05], 'bkln' => ['persen', 0.04],
         'cds_5y' => ['persen', 0.3], 'vix' => ['persen', 0.5], 'wti' => ['persen', 0.2], 'usdidr' => ['persen', 0.04], 'dxy_broad' => ['persen', 0.04],
         'trade_balance' => ['poin', 6], 'us_nfp' => ['poin', 300], 'us_nfp_12b' => ['poin', 100], 'us_sloos' => ['poin', 20], 'us_retail_yoy' => ['poin', 5], 'us_gdp_qoq' => ['poin', 5], 'us_selisih_kerja' => ['poin', 1],
     ];

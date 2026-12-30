@@ -38,12 +38,19 @@ test('tanggal selalu hari dulu, dan tanggal yang nggak ada ditolak', () => {
 });
 
 test('baris tempelan dari spreadsheet, titik koma, garis tegak, dan koma', () => {
-    const l = polos(mkBacaTempel('Seri\tTanggal\tNilai\tSumber\nsbn_1y\t30/12/2026\t7,6723\tPHEI\n\nSBN 1Y; 29/12/2026; 7,66\n| KOSPI | 2026-12-30 | 5.246,43 | KRX |\nidx_spx,2026-12-30,7430.93,S&P\nInflasi; Nov 2026; 3,01; BPS\nPertumbuhan PDB; 3Q26; 5,04; BPS\nBI Rate; 16/12/2026; 6,25; BI; RDG', SERI, 'Sumber umum'));
+    const l = polos(mkBacaTempel('Seri\tTanggal\tNilai\tSumber\nsbn_1y\t30/12/2026\t7,6723\tPHEI\n\nSBN 1Y; 29/12/2026; 7,66\n| KOSPI | 2026-12-30 | 5.246,43 | KRX |\nidx_spx,2026-12-30,7430.93,S&P\nInflasi; Nov 2026; 3,01; BPS\nPertumbuhan PDB; 3Q26; 5,04; BPS\nBI Rate; 16/12/2026; 6,25; BI; https://www.bi.go.id/id/rdg; RDG', SERI, 'Sumber umum', 'https://contoh.test/umum'));
     assert.deepEqual(l.map((x) => [x.st, x.id, x.per, x.nilai, x.sumber]), [
         [undefined, 'sbn_1y', '2026-12-30', 7.6723, 'PHEI'], [undefined, 'sbn_1y', '2026-12-29', 7.66, 'Sumber umum'], [undefined, 'idx_ks11', '2026-12-30', 5246.43, 'KRX'], [undefined, 'idx_spx', '2026-12-30', 7430.93, 'S&P'],
         [undefined, 'cpi_yoy', '2026-11-30', 3.01, 'BPS'], [undefined, 'gdp_yoy', '2026-09-30', 5.04, 'BPS'], [undefined, 'bi_rate', '2026-12-16', 6.25, 'BI'],
     ]);
     assert.equal(l[6].catatan, 'RDG');
+    assert.deepEqual([l[0].tautan, l[6].tautan], ['https://contoh.test/umum', 'https://www.bi.go.id/id/rdg']);
+});
+
+test('tautan sumber wajib, lengkap, dan tanpa kunci', () => {
+    const satu = (t) => mkBacaTempel(`sbn_1y; 30/12/2026; 7,67; PHEI${t ? `; ${t}` : ''}`, SERI)[0];
+    assert.equal(satu('https://www.phei.co.id/data?hari=30').st, undefined);
+    for (const t of ['', 'https://phei', 'https://a.test/x?apikey=abc', 'https://a.test/x?hari=1&access_token=abc', 'https://nama:sandi@a.test/x']) assert.equal(satu(t).st, 'tolak', t);
 });
 
 test('baris yang meragukan ditolak, bukan ditebak', () => {
@@ -54,7 +61,7 @@ test('baris yang meragukan ditolak, bukan ditebak', () => {
 
 test('halamannya memuat semua seri, dan yang diketik tetap ada waktu digambar ulang', () => {
     const d = { seri: SERI, manual: [], harian: [{ id: 'sbn_1y', per: 'daily', nilai: 7.7, day: 357, status: 'api', sumber: '<b>x</b>' }] };
-    S.mki = { b: { sbn_1y: { n: '7,67' }, idx_ks11: { n: '5246', t: '29/12/2026', s: 'KRX' }, cpi_yoy: { n: '3,1' } }, tgl: '2026-12-30', sumber: 'PHEI' };
+    S.mki = { b: { sbn_1y: { n: '7,67' }, idx_ks11: { n: '5246', t: '29/12/2026', s: 'KRX' }, cpi_yoy: { n: '3,1' } }, tgl: '2026-12-30', sumber: 'PHEI', tautan: 'https://contoh.test/a' };
     const h = mkHalamanIsi(d);
     for (const x of SERI) assert.ok(h.includes(`data-mki="${x.id}:n"`), x.id);
     assert.ok(h.includes('value="7,67"') && !h.includes('<b>x</b>'));

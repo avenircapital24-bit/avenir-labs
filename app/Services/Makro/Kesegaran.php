@@ -80,6 +80,19 @@ class Kesegaran
         return self::hariKerja($per, $kini) >= $batas;
     }
 
+    /** Hari sesudah akhir periodenya sebelum rilis yang bukan harian dianggap terlewat. TPT cuma terbit dua kali setahun. */
+    private const RILIS = ['weekly' => 21, 'monthly' => 75, 'quarterly' => 150];
+
+    private const RILIS_KHUSUS = ['unemployment_rate' => 270];
+
+    /** Lama atau tidaknya satu seri, dengan ukuran yang sesuai seringnya data itu terbit. */
+    public static function lama(string $kunci, string $frekuensi, string $per, string $sumber, string $kini, array $sehat = []): bool
+    {
+        $batas = self::RILIS_KHUSUS[$kunci] ?? self::RILIS[$frekuensi] ?? null;
+
+        return $batas === null ? self::basi($per, $sumber, $kini, $sehat) : (strtotime($kini) - strtotime($per)) / 86400 > $batas;
+    }
+
     /** @return array<int, string> sumber yang percobaan terakhirnya berhasil dalam 36 jam */
     public static function sehat(): array
     {

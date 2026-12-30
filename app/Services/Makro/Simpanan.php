@@ -50,6 +50,24 @@ class Simpanan
         'idx_ftse' => ['FTSE 100', 'global', 'pts'],
         'idx_dax' => ['DAX 40', 'global', 'pts'],
         'idx_cac' => ['CAC 40', 'global', 'pts'],
+        'gold' => ['Emas', 'global', 'US$/oz'],
+        'silver' => ['Perak', 'global', 'US$/oz'],
+        'copper' => ['Tembaga', 'global', 'US$/ton'],
+        'eurusd' => ['EUR/USD', 'global', 'US$'],
+        'usdjpy' => ['USD/JPY', 'global', 'JPY'],
+        'btcusd' => ['Bitcoin', 'global', 'US$'],
+        'kre' => ['Bank Regional AS (KRE)', 'global', 'US$'],
+        'bizd' => ['BDC (BIZD)', 'global', 'US$'],
+        'bkln' => ['Pinjaman Leveraged (BKLN)', 'global', 'US$'],
+    ];
+
+    /** Pasar di tab Aset dan Quant Lab: kunci deretnya di berkas riset => seri di tabel. Belum punya sumber otomatis. */
+    public const PASAR = ['GOLD' => 'gold', 'SILVER' => 'silver', 'CU' => 'copper', 'EUR' => 'eurusd', 'JPY' => 'usdjpy', 'BTC' => 'btcusd', 'KRE' => 'kre', 'BIZD' => 'bizd', 'BKLN' => 'bkln'];
+
+    /** Penutupan terakhir di berkas riset, supaya umur datanya terbaca dan isian pertama punya pembanding. Perak, euro, dan tembaga di berkas cuma punya angka akhir bulan. */
+    private const PASAR_AWAL = [
+        'gold' => ['2026-12-02', 3643.1], 'silver' => ['2026-11-30', 42.94], 'copper' => ['2026-10-30', 14508], 'eurusd' => ['2026-11-30', 1.0881], 'usdjpy' => ['2026-12-02', 160.82],
+        'btcusd' => ['2026-12-02', 59286], 'kre' => ['2026-12-02', 68.45], 'bizd' => ['2026-12-02', 12.3], 'bkln' => ['2026-12-02', 20.5],
     ];
 
     /** Rilis Amerika Serikat yang ditarik otomatis dan tidak ada di daftar isian tangan. */
@@ -78,6 +96,7 @@ class Simpanan
         'cds_5y' => [10, 1500], 'vix' => [5, 150],
         'idx_spx' => [2000, 30000], 'idx_ixic' => [6000, 100000], 'idx_dji' => [15000, 200000], 'idx_n225' => [15000, 250000], 'idx_hsi' => [7000, 90000], 'idx_ks11' => [1300, 22000], 'idx_sx5e' => [1500, 25000],
         'idx_hstech' => [1000, 15000], 'idx_csi' => [1000, 16000], 'idx_sti' => [1200, 20000], 'idx_asx' => [2500, 36000], 'idx_sxxp' => [180, 2600], 'idx_ftse' => [3000, 44000], 'idx_dax' => [7000, 100000], 'idx_cac' => [2000, 34000],
+        'gold' => [800, 15000], 'silver' => [8, 300], 'copper' => [3000, 50000], 'eurusd' => [0.7, 1.7], 'usdjpy' => [70, 260], 'btcusd' => [5000, 1000000], 'kre' => [15, 250], 'bizd' => [3, 60], 'bkln' => [8, 60],
     ];
 
     /** Tanggal paling lama yang diterima dari isian tangan, supaya salah ketik tahun tidak masuk ke grafik. */
@@ -126,6 +145,17 @@ class Simpanan
                 MacroCalendar::create(['region' => 'domestik', 'event_date' => $d, 'event_name' => 'Keputusan BI Rate (RDG)', 'period_label' => self::namaBulan($d), 'impact' => 'high', 'source' => 'Bank Indonesia']);
                 $n++;
             }
+        }
+
+        return $n;
+    }
+
+    /** Angka awal pasar yang belum punya baris. */
+    public static function sisipkanPasar(): int
+    {
+        $n = 0;
+        foreach (self::PASAR_AWAL as $k => [$d, $v]) {
+            $n += MacroSeries::where('series_key', $k)->exists() ? 0 : (int) self::simpan($k, $d, $v, 'Alpha Vantage, berkas riset Avenir', null, null, null, false);
         }
 
         return $n;

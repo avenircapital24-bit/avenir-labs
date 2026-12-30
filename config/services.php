@@ -140,6 +140,8 @@ return [
     // Sumber makro yang pemiliknya sudah memberi izin tayang, dipisah koma: fmp, djppr, phei, csi, spdji, nasdaq, nikkei, cboe.
     'makro' => [
         'izin' => env('MAKRO_IZIN', ''),
+        // Saklar simpan dan batal Data Makro lewat MCP. Dibaca dari sini supaya tetap berlaku sesudah config:cache.
+        'mcp_tulis' => filter_var(env('MCP_ALLOW_WRITE', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
     // Menu Finansial Terminal: `fs:isi` mengisi tabelnya dari file xlsx yang sudah ada, tiap lima menit sampai antreannya habis.

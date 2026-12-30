@@ -17,7 +17,7 @@ export const nilaiLalu = s => s.previous_value == null ? '–' : satuan(s.previo
 export const asal = s => esc(s.source || '').replace(/\s*\([^)]*\)/g, '');
 /** Angka harian yang sudah lewat beberapa hari kerja diberi keterangan, supaya tidak dikira angka terbaru. */
 export const LAMA = ', belum diperbarui';
-export const waktuHidup = s => s.frequency === 'daily' || !s.period_label ? tgl(s.as_of_date) + (s.lama ? LAMA : '') : esc(s.period_label.replace(/^Q([1-4]) 20(\d\d)$/, '$1Q$2'));
+export const waktuHidup = s => (s.frequency === 'daily' || !s.period_label ? tgl(s.as_of_date) : esc(s.period_label.replace(/^Q([1-4]) 20(\d\d)$/, '$1Q$2'))) + (s.lama ? LAMA : '');
 
 /** Angka utama dari database. Yang belum diisi ditulis apa adanya. seri: deret yang dibuka saat angkanya ditekan. */
 export function utama(live, L) {

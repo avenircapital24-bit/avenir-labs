@@ -45,15 +45,15 @@ class Internasional
     /** @return array<string, array<string, float>> seri => tanggal => nilai */
     private static function baris(): array
     {
-        return Simpanan::deret(MacroSeries::where(fn ($q) => $q->where('region', 'global')->orWhere('series_key', 'usdidr'))->whereNotNull('value')->whereNotNull('as_of_date')->where('status', '!=', 'unavailable')->orderBy('as_of_date')
+        return Simpanan::deret(MacroSeries::where(fn ($q) => $q->where('region', 'global')->orWhereIn('series_key', ['usdidr', 'cds_5y']))->whereNotNull('value')->whereNotNull('as_of_date')->where('status', '!=', 'unavailable')->orderBy('as_of_date')
             ->get(['series_key', 'frequency', 'period_label', 'as_of_date', 'value', 'status', 'updated_by']));
     }
 
-    /** Sumber tiap penutupan indeks. @return array<string, array<string, string>> seri => tanggal => sumber */
+    /** Sumber tiap penutupan indeks dan pasar yang bisa diisi tangan. @return array<string, array<string, string>> seri => tanggal => sumber */
     private static function sumberIndeks(): array
     {
         $r = [];
-        foreach (MacroSeries::where('series_key', 'like', 'idx_%')->whereNotNull('value')->whereDate('as_of_date', '>=', now()->subDays(40)->toDateString())->get(['series_key', 'as_of_date', 'source']) as $x) {
+        foreach (MacroSeries::where(fn ($q) => $q->where('series_key', 'like', 'idx_%')->orWhereIn('series_key', [...array_values(Simpanan::PASAR), 'cds_5y']))->whereNotNull('value')->whereDate('as_of_date', '>=', now()->subDays(40)->toDateString())->get(['series_key', 'as_of_date', 'source']) as $x) {
             $r[$x->series_key][$x->as_of_date->format('Y-m-d')] = (string) $x->source;
         }
 
@@ -110,7 +110,8 @@ class Internasional
             $X['atribusi'] = trim($X['atribusi'].' '.(str_contains((string) end($s), $nama) ? $teks : ''));
         }
         $this->jadwal($X, $K, $kini);
-        $this->lintasAset($X, $B, $Y, $wti);
+        $this->aset($X, $B, $Y, $wti, $kini);
+        $this->lintasAset($X, $B, $Y, $wti, $sumber);
 
         return $X;
     }
@@ -586,7 +587,79 @@ class Internasional
 
     /* ---------- Lintas aset ---------- */
 
-    private function lintasAset(array &$X, array $B, array $Y, array $wti): void
+    /**
+     * Tabel Aset memakai penutupan akhir bulan. Barisnya maju begitu satu bulan selesai dan angkanya ada di pekan terakhir bulan itu,
+     * jadi harga tengah bulan tidak pernah dibandingkan dengan akhir bulan. Baris tanpa bulan baru dibiarkan seperti di berkas riset, lengkap dengan bulannya.
+     */
+    private function aset(array &$X, array $B, array $Y, array $wti, string $kini): void
+    {
+        $A = &$X['aset'];
+        $geser = fn (string $b, int $n) => gmdate('Y-m', strtotime($b.'-01 '.$n.' month UTC'));
+        $riil = $B['ust_10y_riil'] ?? [];
+        $baru = array_map(fn ($k) => $B[$k] ?? [], Simpanan::PASAR)
+            + ['WTI' => $wti, 'IDR' => $B['usdidr'] ?? [], 'DXR' => $B['dxr_broad'] ?? [], 'TIPS' => $riil, 'BE' => self::selisih($Y['10Y'], $riil), 'Y3M' => $Y['3M'], 'Y2' => $Y['2Y'], 'Y10' => $Y['10Y'], 'Y30' => $Y['30Y']];
+        foreach ($A['rows'] as &$r) {
+            $k = $r['k'];
+            $isi = $baru[$k] ?? [];
+            ksort($isi);
+            $m = [];
+            if (isset($X['silang']['s'][$k])) {
+                foreach ($X['silang']['s'][$k] as [$h, $v]) {
+                    $m[substr(Domestik::iso($h), 0, 7)] = $v;
+                }
+            } elseif (isset($A['reb'][$k])) {
+                $akhir = end($A['reb'][$k])[1];
+                foreach ($A['reb'][$k] as [$h, $v]) {
+                    $m[substr(Domestik::iso($h), 0, 7)] = $v / $akhir * $r['v'];
+                }
+            } else {
+                foreach ($isi as $d => $v) {
+                    $m[substr($d, 0, 7)] = $v;
+                }
+            }
+            $lama = $r['m'];
+            $m = array_filter($m, fn ($b) => $b <= $lama, ARRAY_FILTER_USE_KEY);
+            foreach ($isi as $d => $v) {
+                $b = substr($d, 0, 7);
+                $tutup = gmdate('Y-m-t', strtotime($b.'-01 UTC'));
+                if ($b > $lama && $tutup < $kini && Domestik::hari($tutup) - Domestik::hari($d) <= 7) {
+                    $m[$b] = $v;
+                }
+            }
+            ksort($m);
+            $b = array_key_last($m);
+            if ($b === null || $b <= $lama) {
+                continue;
+            }
+            $x = $m[$b];
+            $persen = $r['t'] === 'p';
+            $beda = fn (?float $a, float $c) => $a === null || $persen && ! $a ? null : ($persen ? round(($c / $a - 1) * 100, 2) : (int) round(($c - $a) * 100));
+            // Volatilitas dan jarak dari puncak butuh 36 bulan tanpa bolong. Kalau kurang, kolomnya kosong.
+            $tiga = array_map(fn ($n) => $m[$geser($b, -$n)] ?? null, range(36, 0));
+            $lengkap = ! in_array(null, $tiga, true);
+            $gerak = $lengkap ? array_map(fn ($a, $c) => $persen ? ($c / $a - 1) * 100 : ($c - $a) * 100, array_slice($tiga, 0, -1), array_slice($tiga, 1)) : [];
+            $r = ['m' => $b, 'v' => round($x, 4), 'm1' => $beda($m[$geser($b, -1)] ?? null, $x), 'm3' => $beda($m[$geser($b, -3)] ?? null, $x), 'ytd' => $beda($m[((int) substr($b, 0, 4) - 1).'-12'] ?? null, $x), 'y1' => $beda($m[$geser($b, -12)] ?? null, $x),
+                'vol' => $lengkap ? round(St::simpangan($gerak) * sqrt(12), $persen ? 1 : 0) : null, 'dd' => $persen && $lengkap ? round(($x / max(array_slice($tiga, 1)) - 1) * 100, 2) : null] + $r;
+            if (isset($A['reb'][$k])) {
+                $setahun = array_filter($m, fn ($c) => $c >= $geser($b, -12), ARRAY_FILTER_USE_KEY);
+                $awal = reset($setahun);
+                $A['reb'][$k] = array_map(fn ($c, $v) => [Domestik::hari(gmdate('Y-m-t', strtotime($c.'-01 UTC'))), round($v / $awal * 100, 2)], array_keys($setahun), $setahun);
+            }
+        }
+    }
+
+    /** a dikurangi b di tanggal yang dimiliki dua-duanya. */
+    private static function selisih(array $a, array $b): array
+    {
+        $r = [];
+        foreach (array_intersect_key($a, $b) as $d => $v) {
+            $r[$d] = round($v - $b[$d], 2);
+        }
+
+        return $r;
+    }
+
+    private function lintasAset(array &$X, array $B, array $Y, array $wti, array $sumber = []): void
     {
         $L = &$X['silang'];
         $S = $X['seri'];
@@ -600,12 +673,7 @@ class Internasional
             }
         }
         $riil = $B['ust_10y_riil'] ?? [];
-        $be = [];
-        foreach ($riil as $d => $v) {
-            if (isset($Y['10Y'][$d])) {
-                $be[$d] = round($Y['10Y'][$d] - $v, 2);
-            }
-        }
+        $be = self::selisih($Y['10Y'], $riil);
         $un = self::peta($S['UN']);
         $v = array_values($un);
         $rata = $sahm = [];
@@ -619,9 +687,23 @@ class Internasional
         }
         $isi = [
             'Y2' => $Y['2Y'], 'Y10' => $Y['10Y'], 'S102' => self::gabung($Y, ['10Y' => 1, '2Y' => -1]), 'S103' => self::gabung($Y, ['10Y' => 1, '3M' => -1]), 'WTI' => $wti, 'TIPS' => $riil, 'BE' => $be, 'IDR' => ($B['usdidr'] ?? []),
-            'EFFR' => $B['effr'] ?? [], 'CPI' => self::peta($S['CPI']), 'UN' => $un, 'SAHM' => $sahm, 'M2' => $m2, 'M2Y' => $m2y, 'NDFI' => $B['us_kredit_ndfi'] ?? [], 'SLOOS' => $B['us_sloos'] ?? [], 'DXR' => $B['dxr_broad'] ?? [],
+            'EFFR' => $B['effr'] ?? [], 'CPI' => self::peta($S['CPI']), 'UN' => $un, 'SAHM' => $sahm, 'M2' => $m2, 'M2Y' => $m2y, 'NDFI' => $B['us_kredit_ndfi'] ?? [], 'SLOOS' => $B['us_sloos'] ?? [], 'DXR' => $B['dxr_broad'] ?? [], 'CDS' => $B['cds_5y'] ?? [],
         ];
-        // Pasar yang belum ditarik otomatis berhenti di 2 Desember, jadi tanggalnya ditulis lengkap.
+        $pasar = array_intersect_key(Simpanan::PASAR, $L['s']);
+        foreach ($pasar as $k => $s) {
+            $isi[$k] = $B[$s] ?? [];
+        }
+        // Tembaga dibagi emas di hari yang sama, atau penutupan emas paling lama sepekan sebelumnya.
+        $emas = $B['gold'] ?? [];
+        ksort($emas);
+        $isi['CUAU'] = [];
+        foreach ($emas ? $B['copper'] ?? [] : [] as $d => $v) {
+            if (($g = self::pada($emas, $d)) && Domestik::hari($d) - Domestik::hari(self::tanggalPada($emas, $d)) <= 7) {
+                $isi['CUAU'][$d] = round($v / $g, 3);
+            }
+        }
+        $harian = [...['Y2', 'Y10', 'S102', 'S103', 'WTI', 'TIPS', 'BE', 'IDR', 'EFFR'], ...array_keys($pasar), 'CDS'];
+        // Pasar yang belum ditarik otomatis mulai dari 2 Desember di berkas riset, jadi tanggalnya ditulis lengkap.
         $L['tgl'] = [];
         foreach (['BTC', 'BKLN', 'KRE', 'GOLD', 'JPY', 'BIZD'] as $k) {
             $L['tgl'][$k] = '2026-12-02';
@@ -637,7 +719,7 @@ class Internasional
                 $b = substr($d, 0, 7);
                 if ($b > $batas || $b === $batas && $b >= '2026-10') {
                     $bulan[$b] = round($v, 4);
-                    if (in_array($k, ['Y2', 'Y10', 'S102', 'S103', 'WTI', 'TIPS', 'BE', 'IDR', 'EFFR'], true)) {
+                    if (in_array($k, $harian, true)) {
                         $L['tgl'][$k] = $d;
                     }
                 }
@@ -645,6 +727,8 @@ class Internasional
             $L['s'][$k] = array_map(fn ($b, $v) => [Domestik::hari(gmdate('Y-m-t', strtotime($b.'-01 UTC'))), $v], array_keys($bulan), $bulan);
             $L['last'][$k] = array_key_last($bulan);
         }
+        // Sumber angka terakhirnya, supaya yang diisi tangan tidak tertulis memakai sumber berkas riset.
+        $L['sumber'] = array_filter(array_map(fn ($s) => $sumber[$s] ?? [] ? $sumber[$s][max(array_keys($sumber[$s]))] : null, $pasar + ['CDS' => 'cds_5y']));
         Domestik::korelasiPasangan($L);
     }
 }

@@ -41,6 +41,11 @@ class Mcp extends Modul
         'read_raw_financial_document' => 'Isi file laporan keuangan asli per baris',
         'read_financial_xlsx' => 'Laba bersih langsung dari file Excel laporan BEI',
         'run_safe_select_query' => 'Kueri baca ke database, buat memeriksa data',
+        'list_macro_series' => 'Semua seri Data Makro, angka terakhir, sumber, dan umur datanya',
+        'get_macro_history' => 'Riwayat satu seri makro dan siapa yang mengisinya',
+        'check_macro_values' => 'Memeriksa angka makro sebelum disimpan',
+        'save_macro_values' => 'Menyimpan angka makro yang sudah diperiksa',
+        'undo_macro_values' => 'Membatalkan satu kiriman angka makro',
         'list_sectors' => 'Daftar kode sektor',
         'update_terminal_sector_data' => 'Menyusun ulang data sektor di Terminal',
     ];

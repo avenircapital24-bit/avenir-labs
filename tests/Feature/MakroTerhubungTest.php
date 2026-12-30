@@ -359,6 +359,41 @@ class MakroTerhubungTest extends TestCase
         $this->assertSame('2026-12-28', $Y['D']['eq'][0]['per']);
     }
 
+    /** Emas, valas, ETF, dan tembaga yang diisi tangan masuk ke Quant Lab hari itu juga, dan ke tabel Aset begitu bulannya selesai. */
+    public function test_harga_pasar_yang_diisi_tangan_masuk_ke_quant_lab_dan_tabel_aset(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-31 20:00', 'Asia/Jakarta'));
+        $awal = Internasional::isi();
+        $this->assertSame(9, Simpanan::sisipkanPasar());
+        $this->assertSame(0, Simpanan::sisipkanPasar());
+        $aset = fn (array $Y, string $k) => collect($Y['aset']['rows'])->firstWhere('k', $k);
+        $this->assertEquals($awal['aset']['rows'], Internasional::isi()['aset']['rows']);
+        $this->assertEquals($awal['silang']['s']['GOLD'], Internasional::isi()['silang']['s']['GOLD']);
+
+        foreach (['gold' => 3801, 'silver' => 45, 'copper' => 15204, 'kre' => 72.891] as $k => $v) {
+            Simpanan::simpan($k, '2026-12-31', $v, 'Penerbit Uji');
+        }
+        $Y = Internasional::isi();
+        $this->assertSame([3801.0, '2026-12-31', 'Penerbit Uji'], [end($Y['silang']['s']['GOLD'])[1], $Y['silang']['tgl']['GOLD'], $Y['silang']['sumber']['GOLD']]);
+        $this->assertSame(4.0, end($Y['silang']['s']['CUAU'])[1]);
+        $this->assertSame('2026-11', $aset($Y, 'GOLD')['m']);
+        $this->assertSame(15204.0, end(Domestik::isi()['silang']['s']['CU'])[1]);
+
+        $this->travelTo(Carbon::parse('2027-01-02 08:00', 'Asia/Jakarta'));
+        $Y = Internasional::isi();
+        $e = $aset($Y, 'GOLD');
+        $this->assertSame(['2026-12', 3801.0, 5.0], [$e['m'], $e['v'], $e['m1']]);
+        $this->assertNotNull($e['vol']);
+        $this->assertCount(13, $Y['aset']['reb']['GOLD']);
+        $this->assertEquals(100, $Y['aset']['reb']['GOLD'][0][1]);
+        // Riwayat perak cuma 13 bulan, jadi volatilitasnya dikosongkan, tidak memakai angka bulan lalu
+        $this->assertSame(['2026-12', null], [$aset($Y, 'SILVER')['m'], $aset($Y, 'SILVER')['vol']]);
+        // Tembaga berhenti di Oktober, jadi perubahan satu bulannya tidak bisa dihitung
+        $this->assertNull($aset($Y, 'CU')['m1']);
+        $this->assertSame('2026-11', $aset($Y, 'BTC')['m']);
+        array_walk_recursive($Y, fn ($v, $k) => is_float($v) && $this->assertTrue(is_finite($v), (string) $k));
+    }
+
     public function test_quant_lab_tidak_memasangkan_harga_yang_tanggalnya_berjauhan(): void
     {
         $t = fn (array $m) => array_map(fn ($b, $v) => [Domestik::hari(gmdate('Y-m-t', strtotime($b.'-01 UTC'))), $v], array_keys($m), $m);
