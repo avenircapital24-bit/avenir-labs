@@ -22,7 +22,7 @@ class BuildTerminalDataCommand extends Command
                             {--force : Paksa rebuild ulang}';
 
     /** @var array<string, int> kode emiten yang xlsx-nya dalam dolar */
-    private array $pelaporDolar = [];
+    protected array $pelaporDolar = [];
 
     /**
      * The console command description.

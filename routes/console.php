@@ -161,5 +161,13 @@ Schedule::command('fs:isi --detik=200')
     ->everyFiveMinutes()
     ->when(fn () => config('services.laporan_keuangan.isi_otomatis'))
     ->skip(fn () => now()->between('18:25', '20:00'))
+    ->skip(fn () => \App\Console\Commands\BangunFundamentalSekaliCommand::sedangJalan())
     ->withoutOverlapping(20)
+    ->runInBackground();
+
+// 11. Data Fundamental dihitung ulang satu kali sesudah kodenya berubah, dengan harga EOD yang sedang tampil. Tidak jalan lagi sampai VERSI di perintahnya diganti.
+Schedule::command('terminal:fundamental-sekali')
+    ->everyMinute()
+    ->when(fn () => \App\Console\Commands\BangunFundamentalSekaliCommand::perlu())
+    ->withoutOverlapping(30)
     ->runInBackground();

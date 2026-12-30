@@ -101,7 +101,7 @@ class PengisiLaporan
     }
 
     /** Build situs menghabiskan memori server kecil sampai MySQL pernah dimatikan, jadi pengisian mengalah dan dilanjutkan putaran berikutnya. */
-    private function serverSibuk(): ?string
+    public function serverSibuk(?string $jugaMenunggu = null): ?string
     {
         if (microtime(true) - $this->dilihat < 3) {
             return $this->sibuk;
@@ -118,6 +118,9 @@ class PengisiLaporan
             $perintah = implode(' ', array_slice(explode("\0", (string) @file_get_contents($f, length: 600)), 0, 4));
             if (strlen($perintah) < 400 && preg_match('/\b(vite(\.js)? build|npm (ci|install|run build)|composer(\.phar)? (install|update)|artisan (migrate|config:cache|route:cache|event:cache|view:cache|optimize))\b/', $perintah)) {
                 return $this->sibuk = 'situs sedang dibangun';
+            }
+            if ($jugaMenunggu && strlen($perintah) < 400 && preg_match("/\b{$jugaMenunggu}/", $perintah)) {
+                return $this->sibuk = 'proses data lain sedang jalan';
             }
         }
 
