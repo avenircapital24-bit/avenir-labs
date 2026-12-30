@@ -279,6 +279,18 @@ export function jenisRingkasan(ringkas, nomor, banyak, acuan = null) {
   return isi.some(x => !x) ? null : jenisPendapatan(isi);
 }
 
+/**
+ * Jenis pendapatan dari lembar rincian di xlsx yang sama dengan laba ruginya, untuk semua emiten yang lembarnya terisi.
+ * Semua laporan yang dipakai harus punya rincian, mata uangnya sama, dan jumlahnya cocok dengan pendapatan laporan itu.
+ * @param daftar jenis_pendapatan dari API: [{ periode: '2026-3', mata_uang, jenis: [{ nama, nilai }] }]
+ * @param pakai [[kunci periode, 1 | -1]]
+ * @param acuan pendapatan tiap laporan di pakai, urutannya sama
+ */
+export function jenisLaporan(daftar, pakai, acuan, uang) {
+  const isi = pakai.map(([k, t], i) => { const x = (daftar || []).find(d => d.periode === k && d.mata_uang === uang); return x && { t, pendapatan: acuan[i], segmen: x.jenis.map(j => ({ name: j.nama, value: j.nilai })) }; });
+  return isi.some(x => !x) ? null : jenisPendapatan(isi);
+}
+
 /** Kelipatan angka di laporan: file "Jutaan" semua angkanya habis dibagi sejuta. Dipakai untuk batas pembulatan. */
 const kelipatan = angka => [1e9, 1e6, 1e3].find(k => angka.every(v => v % k === 0)) ?? 1;
 
@@ -346,7 +358,7 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
   const kunci = pakai.map(([i, t]) => [lap.periode[i].kunci, t]), operasi = padat ? null : segmenOperasi(data.segmen_operasi, kunci, ukuran, data.mata_uang);
   // Pendapatan tiap laporan yang dipakai, untuk mencocokkan catatannya satu per satu. Nomornya tahun dua angka * 4 + kuartal.
   const acuan = new Map(pakai.map(([i], j) => { const { y, q } = urutan(lap.periode[i]); return [y % 100 * 4 + q, pokok.reduce((a, p) => a + kolomTanda[j].isi[atas.findIndex(b => b.k === p.k)], 0)]; }));
-  const porsi = operasi || !['umum', 'bank'].includes(jenis) || !rinci ? null : typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, acuan, uang: data.mata_uang }) : segmen;
+  const porsi = operasi || !['umum', 'bank'].includes(jenis) || !rinci ? null : jenisLaporan(data.jenis_pendapatan, kunci, [...acuan.values()], data.mata_uang) ?? (typeof segmen === 'function' ? segmen({ akhir: kolom.akhir, kuartal: kolom.kuartal, acuan, uang: data.mata_uang }) : segmen);
   const bagian = operasi ? operasi.segmen.map((x, n) => ({ k: `segmen${n}`, nama: x.nama, l: x.nama, v: x.v, asal: `Segmen operasi: ${x.nama}`, ket: operasi.sumber }))
     : porsi?.length > 1 ? porsi.map((x, n) => ({ k: `segmen${n}`, nama: x.nama, l: x.nama, v: x.porsi * ukuran, asal: `Jenis pendapatan: ${x.nama}`, ket: 'Dari catatan rincian pendapatan di xlsx, bukan segmen operasi' }))
     : pokok.length > 1 && !padat ? pokok : [];

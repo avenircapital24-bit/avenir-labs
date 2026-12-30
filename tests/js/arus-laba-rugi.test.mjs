@@ -350,3 +350,15 @@ test('mesin: jenis pendapatan di ringkasan, tiga tombol, dan pembukaan pertama d
   assert.deepEqual(kiri(lihat('ytd', 'simple')).length > 0, true);
   f.usd = true; assert.deepEqual(kiri(lihat('ytd')), [], 'laporan dolar tanpa pendapatan aslinya'); f.rev_lapor = [null, null, null, null, 1000, 2000]; assert.equal(kiri(lihat('ytd')).length, 2);
 });
+
+test('jenis pendapatan dari lembar xlsx: dipakai kalau semua laporannya ada dan jumlahnya cocok dengan pendapatan', () => {
+  const coba = (jenis, basis, kode) => susunArus({ ...contoh[kode], segmen_operasi: undefined, jenis_pendapatan: jenis }, { basis });
+  const dasar = kode => { const m = coba(undefined, 'ytd', kode); return m.N.find(x => x.utama || x.id === 'pokok').v; };
+  for (const kode of ['BBRI', 'ASII', 'BREN']) {
+    const p = contoh[kode].laporan.income.periode[0].kunci, v = dasar(kode), uang = contoh[kode].mata_uang;
+    const m = coba([{ periode: p, mata_uang: uang, jenis: [{ nama: 'Kredit', nilai: v * .7 }, { nama: 'Efek', nilai: v * .3 }] }], 'ytd', kode);
+    assert.equal(m.rincian, 'jenis', kode); assert.deepEqual(m.N.filter(x => /^segmen/.test(x.id)).map(x => [x.l, Math.round(x.v / v * 100)]), [['Kredit', 70], ['Efek', 30]]);
+    assert.notEqual(coba([{ periode: p, mata_uang: uang, jenis: [{ nama: 'Kredit', nilai: v * .7 }, { nama: 'Efek', nilai: v * .2 }] }], 'ytd', kode).rincian, 'jenis', 'jumlahnya beda');
+    assert.notEqual(coba([{ periode: '2019-1', mata_uang: uang, jenis: [{ nama: 'Kredit', nilai: v }] }], 'ytd', kode).rincian, 'jenis', 'laporannya tidak ada');
+  }
+});

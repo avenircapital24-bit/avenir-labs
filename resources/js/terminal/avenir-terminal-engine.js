@@ -11864,7 +11864,7 @@ function _skAmbilLaporan(code) {
   fetch(`/api/terminal/laporan-keuangan/${encodeURIComponent(code)}?periode=kumulatif`, { headers: { Accept: 'application/json' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     // Neraca dan arus kas tidak dipakai di sini, jadi tidak ikut disimpan
-    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, segmen_operasi: d.segmen_operasi, laporan: { income: d.laporan?.income } } : null, segmen: d.segmen_operasi, masuk: !!d.sedang_dimasukkan }))
+    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, segmen_operasi: d.segmen_operasi, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income } } : null, segmen: d.segmen_operasi, masuk: !!d.sedang_dimasukkan }))
     .catch(() => selesai({ gagal: Date.now() }));
   return isi;
 }
@@ -11881,7 +11881,7 @@ function _skLaporanBolong(periode, m) {
 }
 
 function _skBuildDariLaporan(code, data, isDetailed) {
-  // Segmen tidak ada di laba rugi xlsx, jadi hanya dipakai kalau kuartalnya sama dan jumlahnya cocok dengan pendapatan di laporan
+  // Rincian dari lembar xlsx-nya sendiri didahulukan susunArus. Ini cadangan dari ringkasan, hanya dipakai kalau kuartalnya sama dan jumlahnya cocok dengan pendapatan di laporan
   const segmen = ({ akhir, kuartal, acuan }) => {
     const f = getOrBuildFinData(code), n = (f?.labels || []).findIndex(l => trQ(l) === akhir);
     return n < 0 ? null : _skJenisPendapatan(f, nomorKuartal(f, n), kuartal, acuan);
