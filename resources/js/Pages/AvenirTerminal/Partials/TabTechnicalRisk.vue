@@ -115,7 +115,7 @@ onBeforeUnmount(() => { window.removeEventListener('terminal-tab-switching', lih
             <button data-b="1260">5Y</button>
             <button data-b="0" class="on">ALL</button>
           </span>
-          <div class="h" id="hCmpSub">rebase 0% dari awal &middot; peer sub-industri &middot; emiten aktif tebal</div>
+          <div class="h" id="hCmpSub"></div>
         </div>
         <div class="rsk-cw h300"><canvas id="hCmpChart"></canvas></div>
       </div>

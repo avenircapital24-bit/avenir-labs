@@ -119,3 +119,33 @@ test('Drawdown Episodes terisi: lima terdalam, yang terdalam sama dengan Max DD,
     assert.ok(A.episodes.length > 0 && A.episodes.length <= 5); dekat(A.episodes[0].depth, A.summary.maxdd, 'acuan');
   }
 });
+
+test('Perbandingan Return: IHSG dan emiten terbesar sejenis, semua mulai 0% di hari yang sama', () => {
+  const k = vm.runInNewContext(potong('const ADR = (function() {', 'var BASE_EMITEN_NAMES') + potong('function rdSesuai(', 'function rdMetrik(').replace(/\/\* Statistik dari[\s\S]*$/, '')
+    + potong('const BANDING_JUMLAH', 'const _banding') + ';({ rdSesuai, bandingCalon, bandingGaris })');
+  const E = (c, si, mc, s = 'Basic Materials') => ({ c, si, s, mc });
+  const daftar = [E('ANTM', 'Mineral', 50), E('AMMN', 'Tembaga', 90), E('BRPT', 'Kimia', 80), E('TPIA', 'Kimia', 70), E('SMGR', 'Semen', 60), E('INTP', 'Semen', 55), E('KECIL', 'Semen', 1), E('KOSONG', 'Semen', null), E('BBCA', 'Banks', 999, 'Financials'), E('BMRI', 'Banks', 500, 'Financials'), E('BBRI', 'Banks', 600, 'Financials')];
+  const calon = JSON.parse(JSON.stringify(k.bandingCalon('ANTM', daftar)));
+  assert.deepEqual(calon.map(c => [c.tingkat, c.kode]), [['sub-industri', []], ['sektor', ['AMMN', 'BRPT', 'TPIA', 'SMGR', 'INTP', 'KECIL']]]);
+  assert.deepEqual([...k.bandingCalon('BBCA', daftar)[0].kode], ['BBRI', 'BMRI']);
+
+  const seri = {}, isi = (kode, titik) => { seri[kode] = k.rdSesuai(deret(titik)); };
+  isi('ANTM', [['2021-09-01', 1000], ['2026-12-29', 1500]]);
+  isi('AMMN', [['2023-07-07', 1000], ['2026-12-29', 4000]]);                                     // baru tercatat 2023
+  isi('BRPT', [['2021-09-01', 1000], ['2024-01-02', 1000], ['2024-01-03', 200], ['2026-12-29', 400]]);   // pecah 1:5
+  isi('TPIA', [['2021-09-01', 100], ['2026-12-29', 90]]); isi('SMGR', [['2021-09-01', 100], ['2026-12-29', 50]]); isi('INTP', [['2021-09-01', 100], ['2026-12-29', 60]]);
+  seri.IHSG = { t: ['2021-08-31', '2026-12-28'], nilai: [6000, 5400], mulai: 0, ragu: [] };
+  const X = seri.ANTM, semua = k.bandingGaris('ANTM', X, seri, calon, 0), setahun = k.bandingGaris('ANTM', X, seri, calon, 252);
+  assert.equal(semua.awal, '2021-09-01');
+  assert.equal(semua.asal.tingkat, 'sektor');
+  assert.deepEqual([...semua.garis.map(g => g.kode)], ['ANTM', 'IHSG', 'BRPT', 'TPIA', 'SMGR', 'INTP']);   // AMMN belum tercatat, diganti yang terbesar berikutnya
+  assert.deepEqual([...setahun.garis.map(g => g.kode)], ['ANTM', 'IHSG', 'AMMN', 'BRPT', 'TPIA', 'SMGR']);
+  for (const B of [semua, setahun]) for (const g of B.garis) { assert.equal(g.isi[0], 0); assert.equal(g.isi.length, B.t.length); }
+  assert.deepEqual([...semua.garis.map(g => g.isi.at(-1))], [50, -10, 100, -10, -50, -40]);
+  assert.equal(setahun.t.length, 252);
+
+  // Emiten baru IPO: mulai dari hari pertamanya sendiri. Tanpa jawaban server: garisnya sendiri tetap tampil.
+  isi('BARU', [['2026-06-01', 100], ['2026-12-29', 150]]);
+  assert.equal(k.bandingGaris('BARU', seri.BARU, seri, k.bandingCalon('BARU', [...daftar, E('BARU', 'Banks', 2, 'Financials')]), 1260).awal, '2026-06-01');
+  assert.deepEqual([...k.bandingGaris('ANTM', X, {}, calon, 0).garis.map(g => g.kode)], ['ANTM']);
+});

@@ -604,3 +604,4 @@ html[data-theme="light"] {
 .terminal-page-wrapper .shell .qt-table:has(td.sny-kosong) { width: 100% !important; min-width: 0 !important; }
 .terminal-page-wrapper :is(#algSemuaPil, #algSemuaArah, #paBaruPil, .sny-lagi):empty { display: none !important; }
 @media (max-width: 859px) { .terminal-page-wrapper .alg-pilih { margin: 0 0 10px; } .terminal-page-wrapper .alg-kotak { height: 27px; line-height: 27px; font-size: 12px; } .terminal-page-wrapper .rsk-cw.h360 { height: 300px !important; } }
+.cmp-ulang { border: 0; background: none; padding: 0; font: inherit; color: var(--grn, #22c98d); text-decoration: underline; cursor: pointer; }

@@ -258,6 +258,10 @@ Route::get('/api/terminal/laporan-keuangan/{symbol}', [\App\Http\Controllers\Api
     ->where('symbol', '[A-Za-z0-9]{2,8}')
     ->name('terminal.laporan-keuangan');
 
+Route::get('/api/terminal/pembanding-return', \App\Http\Controllers\Api\PembandingReturnController::class)
+    ->middleware(['auth', 'verified', 'premium:terminal'])
+    ->name('terminal.pembanding-return');
+
 Route::get('/api/terminal/content/{symbol}', [\App\Http\Controllers\Api\AvenirTerminalContentController::class, 'show'])
     ->middleware(['auth', 'verified', 'premium:terminal'])
     ->name('terminal.content');

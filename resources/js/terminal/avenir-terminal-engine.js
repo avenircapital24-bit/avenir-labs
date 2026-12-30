@@ -1859,6 +1859,84 @@ function rdEpisode(X){
   return E.sort((a,b)=>a.depth-b.depth).slice(0,5);
 }
 
+/* ---------- Perbandingan Return Kumulatif ----------
+   Emiten aktif dibanding IHSG dan empat emiten terbesar di sub-industrinya. Kalau yang bisa dibandingkan kurang dari dua, dari sektornya.
+   Semua garis mulai 0% di hari yang sama, jadi emiten yang belum tercatat di hari itu diganti yang terbesar berikutnya. */
+const BANDING_JUMLAH = 4, BANDING_CADANGAN = 6;
+function bandingCalon(kode, daftar){
+  const i=daftar.find(x=>x.c===kode), besar=[...new Map(daftar.filter(x=>x.c!==kode && x.mc>0).map(x=>[x.c,x])).values()].sort((a,b)=>b.mc-a.mc);
+  if(!i) return [];
+  return [['sub-industri',i.si,x=>x.si===i.si],['sektor',i.s,x=>x.s===i.s]]
+    .filter(([,nama])=>nama).map(([tingkat,nama,cocok])=>({tingkat,nama,kode:besar.filter(cocok).slice(0,BANDING_CADANGAN).map(x=>x.c)}));
+}
+
+/* `X` seri rdSesuai emiten aktif, `seri` = {kode: seri rdSesuai}, `bar` jumlah hari bursa terakhir atau 0 untuk semua. */
+function bandingGaris(kode, X, seri, calon, bar){
+  const n=X.t.length, dari=Math.max(X.mulai, bar>0 ? n-Math.min(n,bar) : 0), t=X.t.slice(dari), awal=t[0];
+  const garis=(k,S)=>{
+    let i=-1; const isi=[];
+    let dasar=null;
+    for(const h of t){
+      while(i+1<S.t.length && S.t[i+1]<=h) i++;
+      if(dasar==null) dasar=S.nilai[i];
+      isi.push(Math.round((S.nilai[i]/dasar-1)*10000)/100);     // hari tanpa data memakai harga terakhirnya
+    }
+    return {kode:k,isi};
+  };
+  const bisa=k=>{ const S=seri[k]; return !!S && S.t.length>1 && S.t[S.mulai]<=awal && !S.ragu.some(h=>h>awal); };
+  const pilihan=calon.map(c=>{ const kode=c.kode.filter(bisa).slice(0,BANDING_JUMLAH); return {...c,kode,lewat:kode.some((k,i)=>c.kode[i]!==k)}; });
+  const asal=pilihan.find(c=>c.kode.length>1) || pilihan.find(c=>c.kode.length) || null;
+  const kodeBanding=[...(bisa('IHSG') ? ['IHSG'] : []),...(asal ? asal.kode : [])];
+  return {awal,t,asal,garis:[garis(kode,X),...kodeBanding.map(k=>garis(k,seri[k]))]};
+}
+
+const _banding=new Map();                         // jawaban server per emiten, supaya ganti tema atau rentang tidak meminta ulang
+function bandingMuat(kode, calon){
+  if(!_banding.has(kode)){
+    const minta=[...new Set(calon.flatMap(c=>c.kode))];
+    const janji=window.avenirAmbilTeks('/api/terminal/pembanding-return?kode='+minta.map(encodeURIComponent).join(',')).then(teks=>{
+      const J=JSON.parse(teks), seri={};
+      Object.entries(J.harga||{}).forEach(([k,h])=>{ const diam=new Set(h.diam); seri[k]=rdSesuai({dates:h.t,close:h.c,vol:h.c.map((_,i)=>diam.has(i)?0:1)}); });
+      if(J.ihsg && J.ihsg.t.length) seri.IHSG={t:J.ihsg.t,nilai:J.ihsg.c,mulai:0,ragu:[]};
+      return seri;
+    });
+    janji.catch(()=>_banding.delete(kode));
+    _banding.set(kode,janji);
+  }
+  return _banding.get(kode);
+}
+
+function pasangBanding(ch, kode, X, {tebal,tipis,persen}){
+  const ket=document.getElementById('hCmpSub'), WARNA=['#3aa0ff','#e0a030','#ff5c67','#9b6cff'];
+  const calon=bandingCalon(kode,[...byCode.values()]);
+  let seri={}, pesan='Memuat pembanding.', bar=0;
+  const gambar=()=>{
+    const B=bandingGaris(kode,X,seri,calon,bar); let w=0;
+    if(!B.awal){ if(ket) ket.textContent='Harga harian '+kode+' belum ada.'; return; }
+    ch.data.labels=B.t;
+    ch.data.datasets=B.garis.map((g,i)=>({
+      kode:g.kode, label:g.kode+' '+persen(g.isi[g.isi.length-1],1), data:g.isi, pointRadius:0, tension:.12, order:i?1:0, pointHoverRadius:3,
+      borderColor:!i ? '#35d06f' : g.kode==='IHSG' ? '#8b97a3' : WARNA[w++], borderDash:g.kode==='IHSG' ? [5,3] : [], borderWidth:i ? tipis : tebal,
+    }));
+    ch.data.datasets.forEach(d=>{ d.backgroundColor=d.borderColor; });
+    ch.update('none');
+    if(ket) ket.textContent='Semua mulai 0% di '+trTgl(B.awal)+'. '+(pesan || (B.asal ? (B.garis.some(g=>g.kode==='IHSG') ? 'Pembanding: IHSG dan ' : 'Pembanding: ')+B.asal.kode.length+' emiten terbesar di '+B.asal.tingkat+' '+B.asal.nama+(B.asal.lewat ? ' yang datanya ada sejak tanggal itu.' : '.') : 'Belum ada emiten sejenis yang bisa dibandingkan dari tanggal itu.'));
+  };
+  ch.__atur=b=>{ bar=b; gambar(); };                // tombol rentang: hitung ulang dari hari pertama rentang itu
+  const muat=()=>{
+    pesan='Memuat pembanding.';
+    bandingMuat(kode,calon).then(s=>{ seri=s; pesan=''; }).catch(e=>{ console.warn('Pembanding return:',e); pesan='Pembanding gagal dimuat.'; }).then(()=>{
+      if(ch.ctx && RSK.active===kode) gambar();
+      if(pesan && ket && ch.ctx){
+        const b=document.createElement('button'); b.type='button'; b.className='cmp-ulang'; b.textContent='Coba lagi'; b.onclick=muat; ket.append(' ',b);
+      }
+    });
+  };
+  if(_banding.has(kode) || typeof IntersectionObserver==='undefined'){ muat(); return; }
+  const lihat=new IntersectionObserver(e=>{ if(!e.some(x=>x.isIntersecting)) return; lihat.disconnect(); if(ch.ctx) muat(); },{rootMargin:'300px'});
+  lihat.observe(ch.canvas);
+}
+
 /* Trailing Returns: hari dasarnya penutupan terakhir pada atau sebelum tanggal yang sama N bulan lalu.
    YTD memakai penutupan terakhir tahun lalu. Periode yang belum tercakup data tidak diisi. */
 function rdTrailing(X){
@@ -2434,60 +2512,10 @@ function drawRisk(tk){
         y:{...grid,suggestedMin:-.3,suggestedMax:.3,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"}}}
       }}});
 
-  // Perbandingan return kumulatif per sub-industri / sektor emiten aktif (Client Requirement)
-  const activeItem = byCode.get(tk);
-  const activeSubSec = activeItem ? (activeItem.si || activeItem.s) : null;
-  const activeSec = activeItem ? activeItem.s : null;
-
-  let peerKeys = Object.keys(RISKDATA).filter(k => {
-    if (k === tk) return true;
-    const item = byCode.get(k);
-    if (!item) return false;
-    if (activeSubSec && item.si === activeSubSec) return true;
-    if (!activeSubSec && activeSec && item.s === activeSec) return true;
-    return false;
-  });
-
-  if (peerKeys.length < 2 && activeSec) {
-    peerKeys = Object.keys(RISKDATA).filter(k => {
-      if (k === tk) return true;
-      const item = byCode.get(k);
-      return item && item.s === activeSec;
-    });
-  }
-
-  const subNotice = document.getElementById('hCmpSub');
-  if (subNotice) {
-    subNotice.textContent = `rebase 0% dari awal · Sub-Industri: ${activeSubSec || activeSec || 'Sektoral'} (${peerKeys.length} emiten) · ${tk} digaris tebal`;
-  }
-
-  const palette = ['#3aa0ff', '#f6c247', '#35d06f', '#ff5c67', '#9b6cff', '#2dd4bf', '#f5535d', '#a78bfa'];
-  const sortedPeerKeys = peerKeys.sort((a, b) => (a === tk ? 1 : b === tk ? -1 : 0));
-
-  const cmpSets = sortedPeerKeys.map((k, idx) => {
-    const dd = RISKDATA[k];
-    const X = dd && dd.close ? rdDeriv(dd).sesuai : { t: [], nilai: [], mulai: 0 }, base = X.nilai[X.mulai];
-    const pada = new Map(X.t.map((t, i) => [t, i < X.mulai ? null : X.nilai[i]]));
-    const isActive = (k === tk);
-    return {
-      label: k + (isActive ? ' (Aktif)' : ''),
-      data: D.dates.map(t => { const c = pada.get(String(t).slice(0, 10)); return c == null ? null : round2((c / base - 1) * 100); }),
-      spanGaps: true,
-      borderColor: isActive ? '#35d06f' : palette[idx % palette.length],
-      borderWidth: isActive ? 3 : 1.2,
-      pointRadius: 0,
-      tension: 0.12,
-      order: isActive ? 0 : 1
-    };
-  });
-
-  hasChart && makeChart('hCmpChart', {
+  // Perbandingan return kumulatif: emiten aktif, IHSG, dan emiten terbesar sejenis
+  const cmp = hasChart && makeChart('hCmpChart', {
     type: 'line',
-    data: { labels: D.dates, datasets: cmpSets.map(ds => ({
-      ...ds,
-      borderWidth: ds.order === 0 ? (isMobile ? 2 : 3) : (isMobile ? 1 : 1.2),
-      pointHoverRadius: isMobile ? 3 : 4
-    })) },
+    data: { labels: D.sesuai.t, datasets: [] },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -2510,7 +2538,9 @@ function drawRisk(tk){
         tooltip: {
           titleFont: { size: isMobile ? 9 : 10.5, family: "'system-ui',system-ui", weight: '600' },
           bodyFont: { size: isMobile ? 9.5 : 11, family: "'system-ui',system-ui" },
-          padding: isMobile ? 6 : 9
+          padding: isMobile ? 6 : 9,
+          itemSort: (a, b) => b.parsed.y - a.parsed.y,
+          callbacks: { label: x => ' ' + x.dataset.kode + '  ' + fmtPct(x.parsed.y, 1) }
         }
       },
       scales: {
@@ -2519,7 +2549,7 @@ function drawRisk(tk){
       }
     }
   });
-  function round2(x) { return Math.round(x * 100) / 100; }
+  if (cmp) pasangBanding(cmp, tk, D.sesuai, { tebal: isMobile ? 2.2 : 3, tipis: isMobile ? 1.1 : 1.4, persen: fmtPct });
 
   crSnap(RSK.charts); crRestore();
 
@@ -8097,7 +8127,9 @@ function crFind(id){
   return a.concat(b).find(c=>c&&c.canvas&&c.canvas.id===id);
 }
 function crApply(id,bars){
-  const ch=crFind(id); if(!ch||!ch.__full) return;
+  const ch=crFind(id); if(!ch) return;
+  if(ch.__atur){ ch.__atur(bars); return; }
+  if(!ch.__full) return;
   const F=ch.__full, n=F.labels.length;
   const k=(bars>0)?Math.max(10,Math.min(n,bars)):n;
   ch.data.labels=F.labels.slice(n-k);
