@@ -288,7 +288,7 @@ final class UboDariLbre
                 // Di bawah 1% wajar tidak ada di daftar KSEI. Selebihnya jangan dihitung sebagai kendali.
                 if ($persen !== null && $persen >= 1) {
                     $catatan = 'LBRE menulis '.self::deretan(array_map([self::class, 'persenTeks'], $tulis)).', tetapi '
-                        .self::rapi($g['lewat'] ?? reset($g['orang'])['nama']).' tidak ada di daftar pemegang saham ≥1%, jadi tidak dihitung.';
+                        .self::rapi($g['lewat'] ?? reset($g['orang'])['nama']).' tidak ketemu di daftar pemegang saham ≥1%, jadi tidak dihitung.';
                     $persen = null;
                 }
             }
@@ -483,9 +483,23 @@ final class UboDariLbre
             if (count($sama) === 1) {
                 return [$b, (string) $sama[0], 'porsi'];
             }
+        } elseif (($b['persen'] ?? 0) >= 1) {
+            // Porsi kecil lebih sering kebetulan sama, jadi minimal satu katanya juga harus sama: "Adi Hariyono" dan "ADI HARYONO".
+            $kata = self::kataNama($b['lewat'] ?? $b['nama']);
+            $sama = array_keys(array_filter($daftar, fn ($h) => abs($h['persen'] - $b['persen']) <= 0.011));
+            if (count($sama) === 1 && array_intersect($kata, self::kataNama($daftar[$sama[0]]['nama']))) {
+                return [$b, (string) $sama[0], 'nama'];
+            }
         }
 
         return [$b, null, null];
+    }
+
+    /** @return string[] kata yang membedakan satu nama dari nama lain */
+    private static function kataNama(string $nama): array
+    {
+        return array_filter(explode(' ', self::kunciOrang($nama)), fn ($k) => mb_strlen($k) >= 3
+            && !preg_match('/^(INDONESIA|INVESTAMA|INVESTMENTS?|INVESTINDO|HOLDINGS?|CAPITAL|GROUP|JAYA|UTAMA|MANDIRI|PERSADA|LIMITED|LTD|PTE)$/u', $k));
     }
 
     private function cari(array $daftar, string $nama, ?float $persen, ?string $asal = null): ?string
@@ -510,6 +524,10 @@ final class UboDariLbre
             } elseif ($badan && min(strlen($k), strlen($lain)) >= 10 && (str_contains($k, $lain) || str_contains($lain, $k))) {
                 $skor = 0.5;
             } else {
+                continue;
+            }
+            // "Broker X A/C PT Y": rekening X di KSEI bisa berisi saham banyak nasabah, jadi porsinya harus cocok.
+            if ($skor <= 1 && $persen && preg_match('/\bA\/C\b/iu', $nama) && !self::dekat([$persen], $h['persen'])) {
                 continue;
             }
             $calon[] = [$skor, -abs($h['persen'] - ($persen ?? $h['persen'])), $lain];
@@ -559,6 +577,8 @@ final class UboDariLbre
         $s = mb_strtoupper($nama);
         $s = preg_replace('/\((PERSERO|PERSEROAN TERBATAS|PERSEROAN|TBK)\)/u', ' ', $s);
         $s = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $s);
+        // Pte Ltd dan Private Limited sebutan yang sama. Sdn Bhd dibiarkan, karena "X Pte Ltd" dan "X Sdn Bhd" perusahaan yang berbeda.
+        $s = preg_replace('/\bPRIVATE\s+(LIMITED|LTD)\b/u', ' ', $s);
         $s = preg_replace('/\b(PT|TBK|PERSERO|PERSEROAN|PERUSAHAAN|LIMITED|LTD|PTE|PTELTD|CORP|INC|CV|REGISTRAR)\b/u', ' ', $s);
 
         return preg_replace('/\s+/u', '', $s);

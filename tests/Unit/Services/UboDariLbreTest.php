@@ -60,6 +60,34 @@ class UboDariLbreTest extends TestCase
         $this->assertEqualsWithDelta(80.0, $r['lepas']['persen'], 0.001);
     }
 
+    public function test_pte_ltd_dan_sdn_bhd_perusahaan_berbeda(): void
+    {
+        $r = self::hitung(['2026-11' => ['AAAA' => ['ubo' => [
+            self::ubo('Budi Karangan', 'Karangan Holdings (Pte) Ltd.', '28,85%'), self::ubo('Budi Karangan', 'Karangan Holdings Sdn Bhd', '28,85%'),
+        ]]]], ['AAAA' => [['n' => 'KARANGAN HOLDINGS SDN BHD', 'p' => 28.85], ['n' => 'KARANGAN HOLDINGS PRIVATE LIMITED', 'p' => 28.85]]]);
+
+        $this->assertCount(2, $r['jalur']);
+        $this->assertEqualsWithDelta(57.7, $r['porsi'], 0.001);
+    }
+
+    public function test_rekening_nasabah_di_broker_tidak_dihitung_seluruh_brokernya(): void
+    {
+        $r = self::hitung(['2026-11' => ['AAAA' => ['ubo' => [self::ubo('Budi Karangan', 'Broker Karangan Pte Ltd A/C Induk Karangan Pte Ltd', '27,66')]]]],
+            ['AAAA' => [['n' => 'BROKER KARANGAN PRIVATE LIMITED', 'p' => 31.51]]]);
+        $this->assertNull($r['porsi']);
+    }
+
+    public function test_ejaan_beda_dengan_porsi_kecil_yang_sama(): void
+    {
+        $ksei = ['AAAA' => [['n' => 'ADI KARYONO', 'p' => 1.35], ['n' => 'CITRA LAIN', 'p' => 2.4]]];
+        $r = self::hitung(['2026-11' => ['AAAA' => ['ubo' => [self::ubo('Adi Kariyono', null, '1,35')]]]], $ksei);
+        $this->assertEqualsWithDelta(1.35, $r['porsi'], 0.001);
+
+        $r = self::hitung(['2026-11' => ['AAAA' => ['ubo' => [self::ubo('Dewi Berbeda', null, '1,35')]]]], $ksei);
+        $this->assertNull($r['porsi'], 'porsi sama saja tidak cukup');
+        $this->assertStringContainsString('tidak ketemu', $r['jalur'][0]['catatan']);
+    }
+
     public function test_isian_rujukan_bukan_nama_orang(): void
     {
         $laporan = ['2026-11' => ['AAAA' => ['ubo' => [self::ubo('Mohon merujuk pada bagian Informasi Lain', null, '-')],
