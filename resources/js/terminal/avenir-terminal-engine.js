@@ -10971,7 +10971,7 @@ function AvMini(canvas, opt) {
     labels: [], series: [], i0: 0, i1: 0, dpr: 1, cross: null, drag: null,
     minBar: (opt && opt.minBar) || 46,        // lebar minimum per titik (px)
     fmt: (opt && opt.fmt) || (v => v),
-    fmt2: (opt && opt.fmt2) || null,
+    fmt2: opt && opt.fmt2 ? (v, d) => String(opt.fmt2(v, d)).replace(/^-(0(,0+)?%)$/, '$1') : null, // tanpa "-0%"
     onInfo: (opt && opt.onInfo) || null,
     dead: false,
   };
@@ -11005,7 +11005,7 @@ function AvMini(canvas, opt) {
       const dec = gapT < 0.1 ? 2 : gapT < 1 ? 1 : 0;
       tk.forEach(v => { l = Math.max(l, ctx.measureText((S.fmt2 || S.fmt)(v, dec)).width + 12); });
     }
-    PAD.l = Math.min(isMobile ? 44 : 72, Math.ceil(l));
+    PAD.l = Math.min(isMobile ? 62 : 80, Math.ceil(l)); // cukup untuk "-2.000%"
   }
   const step = () => plotW() / Math.max(1, S.i1 - S.i0);
   const xAt = i => PAD.l + (i - S.i0 + 0.5) * step();
@@ -11864,7 +11864,7 @@ function _skAmbilLaporan(code) {
   fetch(`/api/terminal/laporan-keuangan/${encodeURIComponent(code)}?periode=kumulatif`, { headers: { Accept: 'application/json' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     // Neraca dan arus kas tidak dipakai di sini, jadi tidak ikut disimpan
-    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income } } : null, masuk: !!d.sedang_dimasukkan }))
+    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income, income_ttm: d.laporan?.income_ttm } } : null, masuk: !!d.sedang_dimasukkan }))
     .catch(() => selesai({ gagal: Date.now() }));
   return isi;
 }
@@ -11892,10 +11892,12 @@ function _skBuildDariLaporan(code, data, isDetailed) {
   m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x * kurs); };
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
+  const ttmRingkasan = FCH.snkB === 'ttm' && data.laporan.income_ttm;
+  if (ttmRingkasan) m.kabar = `Sebagian akun ${m.per.match(/\((\d)Q(\d\d)/)?.[1] === '4' ? '4Q' + m.per.match(/\(\dQ(\d\d)/)[1] : 'tahun lalu'} digabung karena ringkasannya tidak merinci.`;
   m.bolong = _skLaporanBolong(data.laporan.income.periode, m);
   const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd', segmen });
   m.bukaYtd = !!(segmenYtd && segmenYtd.rincian);
-  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata di CMS, Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian ? 'Kolom paling kiri adalah segmen pendapatan dari lembar rincian di xlsx.'
+  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (ttmRingkasan ? 'Setahun penuhnya dari ringkasan. Akun yang tidak dirinci di sana memakai angka tahun ini saja, dan bagian tahun lalunya digabung jadi satu pos. ' + (ttmRingkasan.disajikan_ulang ? 'Angka tahun lalunya sudah disajikan ulang, jadi kuartal penutupnya dihitung dari penyajian lama. ' : '') + (ttmRingkasan.pendapatan_turun ? 'Pendapatan setahun penuhnya lebih kecil daripada angka sejak awal tahunnya, biasanya karena koreksi atau retur. ' : '') : '') + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata di CMS, Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian ? 'Kolom paling kiri adalah segmen pendapatan dari lembar rincian di xlsx.'
     : segmenYtd?.rincian ? 'Segmen pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : 'Lembar rincian pendapatan untuk periode ini belum ada atau jumlahnya tidak sama dengan pendapatan, jadi segmennya tidak ditampilkan.');
   return m;
 }
@@ -11912,12 +11914,11 @@ function _skJenisKeuangan(code) {
 
 const _skSyariah = code => /syariah/i.test(byCode.get(code)?.n || '') || ['BRIS', 'BTPS', 'PNBS', 'BANK'].includes(code);
 
-/* Selama pengguna belum memilih tombolnya, diagram dibuka di TTM. Kalau rincian pendapatannya baru lengkap untuk angka sejak awal tahun, dibuka di YTD. */
+/* Selama pengguna belum memilih tombolnya, diagram dibuka di TTM, juga kalau segmen pendapatannya baru lengkap untuk YTD. Catatan di bawah diagram menunjuk ke YTD untuk segmennya. */
 let _skBasisDipilih = false;
-function _skBasisAwal(code) {
+function _skBasisAwal() {
   if (_skBasisDipilih) return;
   FCH.snkB = 'ttm';
-  if (_skBuildModel(code, 'detailed')?.bukaYtd) FCH.snkB = 'ytd';
   document.getElementById('snkBasis')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.b === FCH.snkB));
 }
 
@@ -11932,8 +11933,9 @@ function _skBuildModel(code, modeOverride) {
       // Angka sejak awal tahun tidak dipasang di tombol Per kuartal, dan TTM lama tidak menutupi yang baru, selama ringkasan kuartalan punya angkanya
       const r = _skBuildDariRingkasan(code, isDetailed, lap), nomor = x => { const [, q, y] = String(x || '').match(/^(\d)Q(\d\d)$/) || []; return q ? y * 4 + +q : 0; }, cukup = FCH.snkB === 'q' ? 1 : 4;
       if (r?.N && r.kuartal === cukup && nomor(r.akhir) >= nomor(m.bolong.terbaru)) return Object.assign(r, { bolong: m.bolong, bukaYtd: m.bukaYtd || r.bukaYtd });
+      if (FCH.snkB === 'ttm') m.kabar = `TTM tidak bisa dihitung karena data setahun penuhnya tidak lengkap. Ini ${m.per.split(' \u00b7 ')[0]}.`;
       if (FCH.snkB !== 'q') return m;
-      return { kosong: `Angka ${m.bolong.terbaru} saja belum bisa dihitung${m.bolong.laporan.length ? ` karena laporan ${m.bolong.laporan.join(' dan ')} belum masuk` : ''}. Angka sejak awal tahun ada di YTD.` };
+      return { kosong: `Angka ${m.bolong.terbaru} saja belum bisa dihitung${m.bolong.laporan.length ? ` karena rincian laporan ${m.bolong.laporan.join(' dan ')} tidak ada` : ''}. Angka sejak awal tahun ada di YTD.` };
     }
   }
   return _skBuildDariRingkasan(code, isDetailed, lap);
@@ -12978,7 +12980,7 @@ function drawSankey(code) {
   };
   if (!container.offsetWidth && !_skLaporan.has(code)) return;
   const lap = _skAmbilLaporan(code);
-  if (!lap.memuat) _skBasisAwal(code);
+  if (!lap.memuat) _skBasisAwal();
   const m = lap.memuat ? { memuat: true } : _skBuildModel(code);
   const pesan = !m ? 'Data Arus Laba Rugi belum tersedia untuk emiten ini.' : m.memuat ? 'Memuat laporan…' : m.ditahan ? PESAN_SATUAN : m.kosong ? m.kosong
     : !m.tunggu ? null : lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server, dan ringkasan kuartalannya tidak cukup untuk digambar.`
@@ -12998,12 +13000,13 @@ function drawSankey(code) {
   if (perEl) perEl.textContent = m.per + (m.ringkasan ? ' \u00b7 ringkasan' : '');
   if (hd) hd.innerHTML = "";
   if (nt) nt.innerHTML = "";
-  sumber(m.sumber || m.sumberSegmen || '', m.ringkasan ? 'Diagram ini dari ringkasan kuartalan, jadi belum semua akun punya node. ' + (lap.gagal ? 'Laporan lengkapnya belum berhasil dimuat, coba buka lagi sebentar lagi.' : m.bolong?.laporan.length ? `Rinciannya tampil setelah laporan ${m.bolong.laporan.join(' dan ')} masuk.` : 'Rinciannya tampil setelah xlsx IDX emiten ini masuk.') : '');
+  sumber(m.sumber || m.sumberSegmen || '', m.ringkasan ? 'Diagram ini dari ringkasan kuartalan, jadi belum semua akun punya node. ' + (lap.gagal ? 'Laporan lengkapnya belum berhasil dimuat, coba buka lagi sebentar lagi.' : m.bolong?.laporan.length ? `File xlsx ${m.bolong.laporan.join(' dan ')} tidak ada, jadi angkanya diambil dari ringkasan.` : 'File xlsx IDX emiten ini tidak ada, jadi angkanya diambil dari ringkasan.') : '');
 
   container.onclick = null;
   container.style.cursor = "";
   // Ringkasan tidak boleh terbaca sebagai rincian lengkap
-  const kabar = m.ringkasan ? `<div class="sk-belum" style="margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(217,150,40,.45);background:rgba(217,150,40,.1);font-size:11.5px;line-height:1.45">Belum rincian lengkap. ${lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server` : `Laporan xlsx IDX ${_skEsc(code)}${m.bolong?.laporan.length ? ' ' + m.bolong.laporan.join(' dan ') : ''} belum masuk`}, jadi ini dari ringkasan kuartalan${m.kurang ? `, tanpa ${m.kurang}` : ''}.</div>` : '';
+  const isiKabar = !m.ringkasan ? m.kabar : lap.gagal ? `Laporan lengkap ${_skEsc(code)} gagal dimuat, jadi ini dari ringkasan kuartalan.` : `Dari ringkasan kuartalan${m.kurang ? `, tanpa ${m.kurang}` : ''}. Tidak semua akun dirinci.`;
+  const kabar = isiKabar ? `<div class="sk-belum" style="margin:2px 0 8px;padding:7px 10px;border-radius:8px;border:1px solid rgba(217,150,40,.45);background:rgba(217,150,40,.1);font-size:11.5px;line-height:1.45">${isiKabar}</div>` : '';
   _skMountInteractiveCanvas(container, m, code, { isFullscreen: false, kabar });
 }
 

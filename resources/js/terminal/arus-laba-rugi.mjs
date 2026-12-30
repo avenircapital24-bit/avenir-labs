@@ -194,6 +194,12 @@ function salahKetik(a, b) {
   return p.length >= 5 && !/\d/.test(p + q) && q.length - p.length <= 1 && (p.length === q.length ? p.slice(i + 1) : p.slice(i)) === q.slice(i + 1);
 }
 
+/** Nama panjang yang sama selain satu kata tambahan di salah satu sumber, misalnya "Multimedia, Komunikasi Data, Internet (MIDI)" dan "Multimedia, Komunikasi Data dan Internet". */
+function ditambahSatuKata(a, b) {
+  const kata = t => new Set(t.split(' ').filter(k => !/^(dan|and|serta)$/.test(k))), [p, q] = [kata(a), kata(b)].sort((x, y) => x.size - y.size);
+  return p.size >= 3 && q.size - p.size <= 1 && [...p].every(k => q.has(k));
+}
+
 /**
  * Pendapatan per jenis dari catatan xlsx (kolom rev_segments). Catatannya kumulatif sejak awal tahun, jadi TTM dan satu kuartal dihitung dari
  * laporan yang sama seperti akunnya. Yang dipakai porsinya, dan tiap laporan harus cocok sendiri dengan pendapatannya. Jenis yang tidak ada
@@ -205,10 +211,10 @@ function salahKetik(a, b) {
 export function jenisPendapatan(isi, ketat = false) {
   const kolom = isi.map(x => porsiJenis(x.segmen, x.lapor ?? x.pendapatan)), total = isi.reduce((a, x) => a + x.t * x.pendapatan, 0);
   if (!isi.length || kolom.some(x => !x) || !(total > 0)) return null;
-  // Nama yang sama tapi salah ketik di salah satu laporan disatukan, asal keduanya tidak pernah muncul di laporan yang sama
+  // Nama yang sama tapi salah ketik atau bertambah satu kata di salah satu laporan disatukan, asal keduanya tidak pernah muncul di laporan yang sama
   const nama = () => [...new Set(kolom.flatMap(x => [...x.keys()]))];
   for (const a of nama()) for (const b of nama()) {
-    if (a === b || !salahKetik(a, b) || !kolom.some(x => x.has(a)) || kolom.some(x => x.has(a) && x.has(b))) continue;
+    if (a === b || !(salahKetik(a, b) || ditambahSatuKata(a, b)) || !kolom.some(x => x.has(a)) || kolom.some(x => x.has(a) && x.has(b))) continue;
     for (const x of kolom) if (x.has(b)) { x.set(a, x.get(b)); x.delete(b); }
   }
   const asing = (a, b) => [...kolom[a]].some(([k, x]) => x.porsi > 0.02 && !kolom[b].has(k)), penuh = isi.findLastIndex(x => x.t > 0);
@@ -303,7 +309,8 @@ function tandai(baris, i, jumlah) {
  * @returns null kalau tidak ada laporannya, atau { N, L, per, uang, kurs (untuk merupiahkan laporan dolar, angka di N dan L tetap dolar), dasar, jenis, cara, lembar, cek, catatan }
  */
 export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, segmen = null } = {}) {
-  const lap = data?.laporan?.income, kolom = lap?.periode?.length ? pilihKolom(lap.periode, basis) : null;
+  // income_ttm: laporan setahun penuhnya belum ada di xlsx, jadi diambil dari ringkasan (TtmRingkasan.php). Akun yang tidak ada di sana hanya berisi angka tahun ini, dan bagian tahun lalunya ada di pos gabungan.
+  const lap = (basis === 'ttm' && data?.laporan?.income_ttm) || data?.laporan?.income, kolom = lap?.periode?.length ? pilihKolom(lap.periode, basis) : null;
   if (!data?.ada_xlsx || !kolom) return null;
   const { pakai } = kolom, semua = lap.baris, punyaAnak = new Set(semua.map(b => b.induk).filter(Boolean)), per = new Map(semua.map((b, n) => [b.k, { ...b, n }]));
   const jumlah = k => { const b = per.get(JUMLAH[k] ?? k); if (!b || pakai.some(([i]) => b.nilai[i] == null)) return null; return pakai.reduce((a, [i, t]) => a + t * b.nilai[i], 0); };
@@ -323,12 +330,13 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
     // Susunannya berganti kalau akunnya ada di laporan yang dikurangkan tapi tidak ada di laporan yang mencakupnya, atau hasilnya bertanda mustahil.
     const balik = pakai.length > 1 && BRUTO(b.nama) && pakai.every(([i]) => (b.nilai[i] ?? 0) >= 0) && v * (PENGURANG.test(b.nama) || b.kurang ? -1 : 1) < 0;
     const isi = j => b.nilai[pakai[j][0]] != null, dikurang = pakai.length > 1 && isi(pakai.length - 1), mencakup = pakai.length > 1 && isi(pakai.length - 2);
-    const ket = kosong ? `Kosong di ${pakai.filter(([i]) => b.nilai[i] == null).map(([i]) => lap.periode[i].label).join(' dan ')}, jadi dihitung nol di laporan itu` : null;
-    return { k: b.k, nama: b.nama, n: b.n, v, ket, kosong, hilang: balik || (dikurang && !mencakup), muncul: !dikurang && mencakup, sel: b.sel?.[pakai[0][0]] ?? pakai.map(([i]) => b.sel?.[i]).find(s => s != null) ?? null };
+    const sebagian = b.sebagian ? `${urutan(lap.periode[0]).q * 3}M${lap.periode[0].kunci.slice(2, 4)}` : null;
+    const ket = b.gabungan ? `Tidak dirinci per akun di ringkasan setahun penuhnya, jadi digabung: ${b.gabungan.join('; ') || 'pos lain'}` : sebagian ? `Angka ${sebagian} saja, sisanya ada di pos gabungan` : kosong ? `Kosong di ${pakai.filter(([i]) => b.nilai[i] == null).map(([i]) => lap.periode[i].label).join(' dan ')}, jadi dihitung nol di laporan itu` : null;
+    return { k: b.k, nama: b.nama, n: b.n, v, ket, kosong: kosong && !sebagian, sebagian, gabungan: b.gabungan, hilang: balik || (dikurang && !mencakup), muncul: !dikurang && mencakup, sel: b.sel?.[pakai[0][0]] ?? pakai.map(([i]) => b.sel?.[i]).find(s => s != null) ?? null };
   };
   const sisa = atas.map(hitung).filter(b => b.v || b.kosong), lembar = lap.periode[pakai[0][0]].lembar;
   let jenis = JENIS[String(lembar)[0]] ?? 'umum', S = SUSUNAN[jenis];
-  const ambilPokok = s => sisa.filter(b => s.pokok(b.nama, b.v) && b.v > 0);
+  const ambilPokok = s => sisa.filter(b => !b.gabungan && s.pokok(b.nama, b.v) && b.v > 0);
   let pokok = ambilPokok(S);
   if (!pokok.length) { jenis = 'lain'; S = SUSUNAN.lain; pokok = ambilPokok(S); }
   if (!pokok.length) return { kosong: true, per: kolom.per };
@@ -360,14 +368,14 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
     if (akhir !== null && akhir !== undefined) cek.push({ nama: nama[0], laporan: akhir, hitungan: akhir - selisih, selisih, pas: Math.abs(selisih) <= kecil });
     // Kalau susunan akun berganti di tengah periode, akun yang hilang dan yang menggantikannya hanya benar kalau dijumlahkan.
     const campur = isi.some(b => b.hilang) ? isi.filter(b => b.hilang || b.muncul) : [], nilaiCampur = campur.reduce((a, b) => a + b.v, 0);
-    let pos = isi.filter(b => !campur.includes(b) && b.v).map(b => ({ ...b, l: namaPendek(b.nama, b.v) + (b.kosong ? ' *' : ''), minus: DUA_ARAH.test(b.nama), ...penuh(b) }));
+    let pos = isi.filter(b => !campur.includes(b) && b.v).map(b => ({ ...b, l: namaPendek(b.nama, b.v) + (b.kosong ? ' *' : b.sebagian ? ` (${b.sebagian})` : ''), minus: DUA_ARAH.test(b.nama), ...penuh(b) }));
     if (campur.length && Math.abs(nilaiCampur) > kecil) {
       pos.push({ k: `campur-${campur[0].k}`, v: nilaiCampur, l: campur.length > 1 ? 'Pos berganti susunan' : namaPendek(campur[0].nama, nilaiCampur) + ' *', penuh: campur.map(b => b.nama).join('; '), campur: true, minus: true, sel: null, ket: 'Angkanya dipindah antarakun di tengah periode, jadi hanya jumlahnya yang bisa dipakai' });
     }
     if (Math.abs(selisih) > kecil) pos.push({ k: `selisih-${N.length}`, v: selisih, l: 'Selisih di laporan', penuh: 'Selisih di laporan', selisih: true, minus: true, ket: 'Rincian akunnya tidak pas dengan jumlah yang tertulis di laporan' });
     if (!rinci) {
-      const gabung = (isi, l) => (isi.length < 2 ? isi : [{ k: `gabung-${isi[0].k}`, v: isi.reduce((a, b) => a + b.v, 0), l, penuh: isi.map(b => b.penuh ?? b.nama).join('; ') }]);
-      pos = [...gabung(pos.filter(b => b.v < 0), nama[2]), ...gabung(pos.filter(b => b.v > 0), nama[3])];
+      const campuran = pos.some(b => b.gabungan), gabung = (isi, l) => (isi.length < 2 ? isi : [{ k: `gabung-${isi[0].k}`, v: isi.reduce((a, b) => a + b.v, 0), l, penuh: isi.map(b => b.penuh ?? b.nama).join('; ') }]);
+      pos = [...gabung(pos.filter(b => b.v < 0), campuran ? 'Beban & pos lain' : nama[2]), ...gabung(pos.filter(b => b.v > 0), campuran ? 'Pendapatan & pos lain' : nama[3])];
     }
     if (padat && lewat) { titipan.push(...pos); return; }
     pos.unshift(...titipan); titipan = [];
@@ -392,7 +400,9 @@ export function susunArus(data, { basis = 'ttm', rinci = true, padat = false, se
     const akhir = t.sampai ? jumlah(t.sampai) : null, batas = t.sampai ? per.get(JUMLAH[t.sampai])?.n : undefined;
     if (t.sampai && (akhir === null || batas === undefined)) continue; // laporan tanpa laba bruto: tahapnya dilewati, akunnya masuk tahap berikutnya
     const batasAtas = t.ambil && jenis === 'bank' ? per.get(JUMLAH.operasional)?.n ?? batasPajak : batasPajak;
-    const isi = sisa.filter(b => (t.sampai ? b.n < batas : b.n < batasAtas && t.ambil(b.nama, b.v)));
+    // Subtotal hitungan hanya benar kalau semua akunnya berdiri sendiri. Kalau sebagian ada di pos gabungan, tahapnya dilewati.
+    if (t.ambil && sisa.some(b => b.gabungan && b.n < batasAtas && b.gabungan.some(n => t.ambil(n, -1)))) continue;
+    const isi = sisa.filter(b => (t.sampai ? b.n < batas : !b.gabungan && b.n < batasAtas && t.ambil(b.nama, b.v)));
     for (const b of isi) sisa.splice(sisa.indexOf(b), 1);
     if (!isi.length && akhir === null) continue;
     const nama = t.syariah && pokok.every(b => /mudharib/i.test(b.nama)) ? [t.syariah, 'Bagi hasil bersih negatif', 'Bagi hasil ke nasabah', t.nama[3]] : t.nama;

@@ -204,7 +204,7 @@ test('mesin: laporan di antaranya belum masuk, Per kuartal dan TTM memakai ringk
   assert.match(q.per, /^2Q26 · kuartalan/); assert.equal(q.ringkasan, true); assert.deepEqual([...q.bolong.laporan], ['3M26']);
   assert.ok(Math.abs(rev(coba(tanpa('2026-1'), 'q')) / rev(coba(tanpa('2025-4'), 'ttm')) - 83 / 326) < 1e-9);
   // Tanpa angka kuartalan sama sekali: pesan yang jelas, bukan angka sejak awal tahun
-  const kosong = coba(tanpa('2026-1'), 'q', {}); assert.ok(!kosong.N); assert.match(kosong.kosong, /^Angka 2Q26 saja belum bisa dihitung karena laporan 3M26 belum masuk/);
+  const kosong = coba(tanpa('2026-1'), 'q', {}); assert.ok(!kosong.N); assert.match(kosong.kosong, /^Angka 2Q26 saja belum bisa dihitung karena rincian laporan 3M26 tidak ada/);
   // Ringkasan yang lebih lama dari laporan terbaru tidak dipakai
   assert.ok(!coba(tanpa('2026-1'), 'q', { ASII: { ...f, labels: ['25 Q2', '25 Q3', '25 Q4', '26 Q1'] } }).N);
 
@@ -293,15 +293,15 @@ test('jenis pendapatan: TTM dan satu kuartal dari pengurangan laporan, dan hanya
   assert.equal(jenisRingkasan(usd, 105, 1, new Map([[105, 1e6]])).length, 2, 'pendapatan dari xlsx yang dipakai'); assert.equal(jenisRingkasan(usd, 105, 1, new Map([[104, 1e6]])), null);
 });
 
-test('mesin: jenis pendapatan di ringkasan, tiga tombol, dan pembukaan pertama di YTD kalau TTM belum punya rincian', () => {
+test('mesin: jenis pendapatan di ringkasan, tiga tombol, dan pembukaan pertama selalu di TTM', () => {
   const labels = ['25 Q1', '25 Q2', '25 Q3', '25 Q4', '26 Q1', '26 Q2'], seg = n => jenis(['A', 700 * n], ['B', 300 * n]);
   const f = { labels, ...kuartal(6, { rev_q: 1, gp_q: 0.4, op_q: 0.2, ebt_q: 0.2, ni_q: 0.1, po_q: 0.1 }), rev_segments: [[], seg(2), [], [], seg(1), seg(2)] };
   const c = kotak({ emiten: { XX: { s: 'Energy', si: 'x' } }, ringkasan: { XX: f } }), lihat = (b, x) => { c.FCH.snkB = b; return c._skBuildModel('XX', x || 'detailed'); }, kiri = m => salin([...m.N].filter(n => /^r\d/.test(n.id)).map(n => [n.l, Math.round(n.v)]));
   assert.deepEqual(kiri(lihat('ytd')), [['A', 1400], ['B', 600]]); assert.match(lihat('ytd').per, /^6M26 · sejak awal tahun/); assert.match(lihat('ytd').sumberSegmen, /dari lembar rincian di xlsx/);
   assert.deepEqual(kiri(lihat('q')), [['A', 700], ['B', 300]]); assert.match(lihat('q').per, /^2Q26 · kuartalan/);
   assert.deepEqual(kiri(lihat('ttm')), []); assert.ok(lihat('ttm').bukaYtd && !lihat('q').bukaYtd); assert.match(lihat('ttm').sumberSegmen, /buka YTD/);
-  c._skBasisAwal('XX'); assert.equal(c.FCH.snkB, 'ytd');
-  f.rev_segments[3] = seg(4); c._skBasisAwal('XX'); assert.equal(c.FCH.snkB, 'ttm'); assert.deepEqual(kiri(lihat('ttm')), [['A', 2800], ['B', 1200]]); assert.match(lihat('ttm').per, /^TTM/);
+  c.FCH.snkB = 'ytd'; c._skBasisAwal(); assert.equal(c.FCH.snkB, 'ttm');
+  f.rev_segments[3] = seg(4); assert.deepEqual(kiri(lihat('ttm')), [['A', 2800], ['B', 1200]]); assert.match(lihat('ttm').per, /^TTM/);
   assert.deepEqual(kiri(lihat('ytd', 'simple')).length > 0, true);
   f.usd = true; assert.deepEqual(kiri(lihat('ytd')), [], 'laporan dolar tanpa pendapatan aslinya'); f.rev_lapor = [null, null, null, null, 1000, 2000]; assert.equal(kiri(lihat('ytd')).length, 2);
 });
@@ -362,4 +362,30 @@ test('ASII TTM di xlsx: lembar laporan sendiri, lalu kolom pembanding, lalu rinc
   assert.deepEqual(lihat([bagi('2026-2', .7), bagi('2025-4', .7), bagi('2025-2', .7, 'Nama lama'), bagi('2025-2', .7)], simpan()), [70, 30], 'nama di laporannya sendiri tidak cocok, pembandingnya cocok');
   assert.deepEqual(lihat([bagi('2026-2', .7)], simpan()), [60, 40]);
   assert.equal(lihat([bagi('2026-2', .7), bagi('2025-2', .6)], simpan('2025-2')).length, 2, '3Q tahun lalu dari pembanding, setahun penuh dari yang tersimpan'); assert.deepEqual(lihat([bagi('2026-2', .7)], simpan('2025-2')), []);
+});
+
+test('TTM dengan setahun penuh dari ringkasan: akun yang tidak dirinci diberi keterangan, sisanya satu pos, dan alirannya tetap pas', () => {
+  const b = (k, nama, nilai, x = {}) => ({ k, nama, peran: /^jumlah/.test(k) ? 'TOTAL' : 'DETAIL', induk: null, nilai, sel: [6, null, null], ...x });
+  const p = (kunci, label) => ({ kunci, label, lembar: '1311000' });
+  const income_ttm = { periode: [p('2026-3', '9M 2026'), p('2025-4', '12M 2025 (ringkasan)'), p('2025-3', '9M 2025')], baris: [
+    b('penjualan_dan_pendapatan_usaha', 'Penjualan dan pendapatan usaha', [400, 420, 300]), b('beban_pokok', 'Beban pokok penjualan dan pendapatan', [250, 275, 200]), b('jumlah_laba_bruto', 'Jumlah laba bruto', [150, 145, 100]),
+    b('beban_penjualan', 'Beban penjualan', [20, 21, 15]), b('kurs', 'Keuntungan (kerugian) selisih kurs mata uang asing', [-6, null, null], { sebagian: true }), b('beban_lain', 'Beban lainnya', [9, null, null], { sebagian: true }),
+    b('ttm_gabungan', 'Pos lain 4Q25', [0, -44, -27], { gabungan: ['Keuntungan (kerugian) selisih kurs mata uang asing', 'Beban lainnya'] }), b('jumlah_laba_rugi_sebelum_pajak_penghasilan', 'Jumlah laba (rugi) sebelum pajak penghasilan', [115, 80, 58]),
+    b('pajak', 'Pendapatan (beban) pajak', [-17, -17, -12]), b('jumlah_laba_rugi', 'Jumlah laba (rugi)', [98, 63, 46])] };
+  for (const x of income_ttm.baris) x.nilai = x.nilai.map(v => v === null ? null : v * 1e9);
+  const income = { periode: [income_ttm.periode[0], income_ttm.periode[2]], baris: income_ttm.baris.filter(x => !x.gabungan).map(x => ({ ...x, nilai: [x.nilai[0], x.nilai[0] / 2] })) };
+  const d = { ada_xlsx: true, mata_uang: 'IDR', laporan: { income, income_ttm } }, m = susunArus(d);
+  assert.equal(m.per, 'TTM (4Q25–3Q26)'); assert.equal(m.akhir, '3Q26'); assert.equal(m.kuartal, 4);
+  assert.ok(m.cek.every(c => c.pas) && !m.N.some(n => n.selisih), JSON.stringify(m.cek));
+  assert.deepEqual(['Pendapatan', 'Laba bruto', 'Laba sebelum pajak', 'Laba bersih', 'Rugi selisih kurs (9M26)', 'Beban lainnya (9M26)', 'Pos lain 4Q25'].map(l => m.N.find(n => n.l === l)?.v / 1e9), [520, 195, 137, 115, 6, 9, 17]);
+  assert.ok(!m.N.some(n => /^Laba usaha/.test(n.l)), 'subtotal yang akunnya tercampur tidak ditampilkan');
+  assert.ok(susunArus(d, { rinci: false }).N.some(n => n.l === 'Beban & pos lain'));
+  assert.match(susunArus(d, { basis: 'ytd' }).per, /^9M26/);
+});
+
+test('segmen ISAT: nama yang bertambah satu kata di salah satu sumber tetap disatukan', () => {
+  const s = (sel, midi, tetap, nama) => [{ name: 'Selular', value: sel }, { name: nama, value: midi }, { name: 'Telekomunikasi tetap', value: tetap }];
+  const h = jenisPendapatan([{ segmen: s(37e6, 7e6, 1e6, 'Multimedia, Komunikasi Data, Internet (MIDI)'), pendapatan: 45e6, t: 1 }, { segmen: s(47355601, 8344950, 817590, 'Multimedia, Komunikasi Data Internet ()'), pendapatan: 56518141, t: 1 },
+    { segmen: s(35e6, 6.2e6, 0.6e6, 'Multimedia, komunikasi data dan internet'), pendapatan: 41.8e6, t: -1 }], true);
+  assert.equal(h.length, 3); assert.ok(Math.abs(h.reduce((a, x) => a + x.porsi, 0) - 1) < 1e-9); assert.match(h[1].nama, /^Multimedia/);
 });
