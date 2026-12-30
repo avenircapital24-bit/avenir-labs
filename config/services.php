@@ -152,6 +152,7 @@ return [
     // Menu Finansial Terminal: `fs:isi` mengisi tabelnya dari file xlsx yang sudah ada, tiap lima menit sampai antreannya habis.
     'laporan_keuangan' => [
         'isi_otomatis' => filter_var(env('LAPKEU_ISI_OTOMATIS', true), FILTER_VALIDATE_BOOLEAN),
+        'auto_fetch_idx' => filter_var(env('LAPKEU_AUTO_FETCH_IDX', true), FILTER_VALIDATE_BOOLEAN),
         // Pengisian berhenti sendiri kalau sisa disk server di bawah angka ini, atau tabel fs_* sudah sebesar jatahnya.
         'sisa_disk_gb' => (float) env('LAPKEU_SISA_DISK_GB', 5),
         'jatah_gb' => (float) env('LAPKEU_JATAH_GB', 3),
