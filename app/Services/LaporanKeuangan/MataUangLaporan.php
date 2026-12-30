@@ -28,6 +28,15 @@ class MataUangLaporan
     /** @var array<string, float> kurs penutupan yang sudah dibaca untuk emiten yang sedang diperiksa */
     private static array $kurs = [];
 
+    /** @var array<string, int> */
+    private static array $geser = [];
+
+    /** Tahun yang ditambahkan ke tahun buku di xlsx supaya sama dengan ringkasan. */
+    public static function geser(string $kode): int
+    {
+        return self::$geser[$kode] ?? 0;
+    }
+
     /** @return array<int, object{id: int, tahun: int, q: int, mata_uang: string, skala: int, aset: float}> laporan xlsx yang tayang, kunci tahun x 4 + kuartal, mata uangnya sudah diluruskan */
     public static function laporan(string $kode): array
     {
@@ -49,6 +58,16 @@ class MataUangLaporan
         }
         $lama = $laporan && Schema::hasTable('emiten_financials')
             ? DB::table('emiten_financials')->where('kode', $kode)->where('period_type', 'Quarterly')->whereNotNull('total_assets')->get(['year', 'quarter', 'currency', 'total_assets', 'total_equity']) : collect();
+        // Tahun buku yang tidak berakhir Desember: xlsx menulis tahun awalnya, ringkasan tahun akhirnya (AMOR). Ketahuan dari total aset yang sama persis setahun sesudahnya.
+        $sama = fn (int $geser) => count(array_filter($laporan, fn ($l, $k) => $lama->contains(fn ($r) => (int) $r->year * 4 + self::kuartal($r) === $k + $geser && self::faktor($r, $l) !== null), ARRAY_FILTER_USE_BOTH));
+        self::$geser[$kode] = count($laporan) >= 2 && $lama->isNotEmpty() && $sama(0) === 0 && $sama(4) >= 2 ? 1 : 0;
+        if (self::$geser[$kode]) {
+            $laporan = array_combine(array_map(fn ($k) => $k + 4, array_keys($laporan)), array_map(function ($l) {
+                $l->tahun++;
+
+                return $l;
+            }, $laporan));
+        }
         $tersembunyi = $laporan && self::dolarTersembunyi($lama);
 
         $ganti = [];

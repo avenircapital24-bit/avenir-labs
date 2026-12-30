@@ -625,7 +625,8 @@ class FinancialScalingService
         $anchorVal = abs((float)($record->total_assets ?: ($record->total_equity ?: ($record->revenue ?: 0))));
 
         if ($isRecUsd) {
-            $rowScale = self::determineScaleFactor($unit, $curr, $anchorVal, $expectedCapOrEquity);
+            // Yang satuannya sudah pasti tidak ditebak lagi: baris dari kolom pembanding tidak punya aset, dan pendapatannya bisa nol (EMAS 1Q25).
+            $rowScale = (!empty($record->satuan_pasti) ? $record->skala_laporan ?? null : null) ?? self::determineScaleFactor($unit, $curr, $anchorVal, $expectedCapOrEquity);
             return ($rowScale > 0) ? ($val / $rowScale) : $val;
         }
 

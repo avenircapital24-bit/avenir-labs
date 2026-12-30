@@ -17,6 +17,8 @@ class SatuanLaporan
 {
     /** Beda aset sesudah dikurangi kelipatan seribunya, dalam pangkat sepuluh. Di atas ini tidak bisa dibedakan antara ganti satuan dan perubahan sungguhan. */
     private const SAMBUNG = 0.7;
+    /** Ganti satuan membuat asetnya tepat sekitar seribu kali. Aset yang naik 330 kali (MKNT 4Q25, sesudah akuisisi) bukan ganti satuan. */
+    private const SAMBUNG_LOMPAT = 0.35;
     /** Aset emiten tercatat di luar rentang ini tidak ada. Yang terbesar bank dengan sekitar Rp2.500 T. */
     private const ASET_MUNGKIN = [1e8, 3.2e15];
     private const BOBOT_XLSX = 5.0, BOBOT_EPS = 1.0, BOBOT_LAMA = 2.5, BOBOT_LAMA_PECAH = 1.0, BOBOT_LAMA_RAGU = 0.5;
@@ -27,10 +29,11 @@ class SatuanLaporan
     /**
      * @param array<int, object> $baris baris kuartalan dan tahunan
      * @param array<int, float> $xlsx total aset rupiah penuh menurut xlsx, kunci tahun x 4 + kuartal
+     * @param array<int, float> $laba laba bersih rupiah penuh menurut xlsx, termasuk kolom pembandingnya
      * @param array<int, array{skala: float, ragu: bool}> $lama putusan skalaLaporan, kunci sama dengan $baris
      * @return array<int, object> kunci sama; satuannya penuh. satuan_pasti = false berarti masih ragu. dikosongkan = kolom yang angkanya tidak bisa dipastikan
      */
-    public static function luruskan(array $baris, array $xlsx, array $lama, ?float $kapitalisasiMiliar, ?float $saham): array
+    public static function luruskan(array $baris, array $xlsx, array $lama, ?float $kapitalisasiMiliar, ?float $saham, array $laba = []): array
     {
         $isi = [];
         foreach ($baris as $i => $r) {
@@ -41,7 +44,7 @@ class SatuanLaporan
         $pangkat = $ragu = [];
         $sisa = [];
         foreach (self::rantai($isi) as $rantai) {
-            [$p, $yakin] = self::pangkat($rantai, $baris, $isi, $xlsx, $lama, $kapitalisasiMiliar, $saham);
+            [$p, $yakin] = self::pangkat($rantai, $baris, $isi, $xlsx, $lama, $kapitalisasiMiliar, $saham, $laba);
             foreach ($rantai as $i => $n) {
                 $pangkat[$i] = $p - 3 * $n;
                 $ragu[$i] = !$yakin;
@@ -68,12 +71,12 @@ class SatuanLaporan
     }
 
     /** @param array<int, object> $baris */
-    private static function pangkat(array $rantai, array $baris, array $isi, array $xlsx, array $lama, ?float $kapitalisasi, ?float $saham): array
+    private static function pangkat(array $rantai, array $baris, array $isi, array $xlsx, array $lama, ?float $kapitalisasi, ?float $saham, array $laba): array
     {
         $suara = [];
         $bukti = $putusanLama = [];
         foreach ($rantai as $i => $n) {
-            $langsung = self::bukti($baris[$i], $isi[$i], $xlsx, $saham);
+            $langsung = self::bukti($baris[$i], $isi[$i], $xlsx, $saham, $laba);
             foreach ($langsung as [$p, $bobot]) {
                 $bukti[$p + 3 * $n] = ($bukti[$p + 3 * $n] ?? 0) + $bobot;
             }
@@ -118,13 +121,21 @@ class SatuanLaporan
     }
 
     /** @return list<array{0: int, 1: float}> pangkat sepuluh pengali ke rupiah penuh, dan bobotnya */
-    private static function bukti(object $r, array $x, array $xlsx, ?float $saham): array
+    private static function bukti(object $r, array $x, array $xlsx, ?float $saham, array $labaXlsx = []): array
     {
         $hasil = [];
         if (($asli = $xlsx[$x['k']] ?? 0) > 0) {
             $d = log10($asli / $x['aset']);
             $p = (int) round($d / 3) * 3;
             if (abs($d - $p) <= 0.35 && abs($p) <= 9) {
+                $hasil[] = [$p, self::BOBOT_XLSX];
+            }
+        }
+        // Laba yang angkanya sama persis dengan xlsx, juga dari kolom pembandingnya (MKNT 9M25 di laporan 3Q26).
+        if (($asli = $labaXlsx[$x['k']] ?? 0) && ($mentah = (float) ($r->net_profit ?? 0)) && $asli / $mentah > 0) {
+            $d = log10($asli / $mentah);
+            $p = (int) round($d / 3) * 3;
+            if (abs($d - $p) <= 0.0005 && $p >= 0 && $p <= 9) {
                 $hasil[] = [$p, self::BOBOT_XLSX];
             }
         }
@@ -164,7 +175,7 @@ class SatuanLaporan
                     $beda = abs($d - 3 * $lompat);
                     // Yang waktunya paling dekat dulu, lalu yang asetnya paling mirip.
                     $jarak = [abs($x['k'] - $isi[$j]['k']), $beda];
-                    if ($beda <= self::SAMBUNG && ($cocok === null || $jarak < $cocok[0])) {
+                    if ($beda <= ($lompat ? self::SAMBUNG_LOMPAT : self::SAMBUNG) && ($cocok === null || $jarak < $cocok[0])) {
                         $cocok = [$jarak, $n, $rantai[$j] + $lompat];
                     }
                 }
@@ -227,7 +238,10 @@ class SatuanLaporan
     /** Kolom yang satuannya berbeda dari kolom lain di baris yang sama (RALS 1Q24: pendapatan rupiah penuh, sisanya jutaan). */
     private static function rapikanBaris(array $hasil, array $isi): array
     {
-        $porsi = fn (object $r, string $pos, int $q) => isset($r->$pos) && (float) $r->$pos != 0 && ($r->total_assets ?? 0) > 0 ? abs((float) $r->$pos) * 4 / $q / $r->total_assets : null;
+        // Neraca yang seimbang sudah pasti sesatuan. Liabilitasnya bisa ratusan kali asetnya (GLOB), jadi ukuran perusahaannya diambil dari yang terbesar.
+        $seimbang = fn (object $r) => isset($r->total_liabilities, $r->total_equity) && abs($r->total_liabilities + $r->total_equity - $r->total_assets) <= $r->total_assets * 0.02;
+        $besar = fn (object $r) => $seimbang($r) ? max((float) $r->total_assets, abs((float) $r->total_liabilities)) : (float) $r->total_assets;
+        $porsi = fn (object $r, string $pos, int $q) => isset($r->$pos) && (float) $r->$pos != 0 && ($r->total_assets ?? 0) > 0 ? abs((float) $r->$pos) * 4 / $q / $besar($r) : null;
         $wajar = [];
         foreach (FinancialScalingService::posArus() as $pos) {
             $semua = array_filter(array_map(fn ($i) => $porsi($hasil[$i], $pos, self::kuartal($hasil[$i])), array_keys($hasil)), fn ($v) => $v !== null && $v <= self::ARUS_TERLALU_BESAR);
@@ -241,7 +255,7 @@ class SatuanLaporan
                 continue;
             }
             $q = self::kuartal($r);
-            foreach (FinancialScalingService::posNeraca() as $pos) {
+            foreach ($seimbang($r) ? [] : FinancialScalingService::posNeraca() as $pos) {
                 if ($pos !== 'total_assets' && isset($r->$pos) && ($v = abs((float) $r->$pos)) > $aset * 100) {
                     $kali = array_values(array_filter([1e-3, 1e-6], fn ($c) => $v * $c <= $aset * 1.2 && $v * $c >= $aset * 1e-3))[0] ?? null;
                     self::ubah($r, $pos, $kali);
@@ -288,6 +302,13 @@ class SatuanLaporan
             $q = self::kuartal($r);
             if ($lalu && (int) $lalu->year === (int) $r->year && ($a = (float) ($lalu->revenue ?? 0)) > 0 && ($b = (float) ($r->revenue ?? 0)) > 0 && $b * 50 < $a) {
                 $harus = $a * $q / self::kuartal($lalu);
+                // Laba kotor minus di samping pendapatan sekecil itu berarti barisnya yang keliru (TGUK 2Q24: pendapatan bunga dan beban bunga), bukan satuannya.
+                if (($r->gross_profit ?? 0) < 0) {
+                    $r->revenue = $r->gross_profit = $r->operating_profit = null;
+                    $r->salah_baris = true;
+                    $lalu = $r;
+                    continue;
+                }
                 self::ubah($r, 'revenue', array_values(array_filter([1e3, 1e6], fn ($c) => abs(log10($b * $c / $harus)) <= 0.5))[0] ?? null);
             }
             $lalu = $r;

@@ -201,7 +201,121 @@ class SatuanDanTtmTest extends TestCase
         $this->laporan('ASIX', 2026, 'Q2', 950e9, ['penjualan' => [170e9, 162.9e9], 'laba' => [21e9, 20e9], 'induk' => [17e9, 16e9]]);
         $isi = $this->bangun('ASIX', $baris, 1000, 1e9);
         $this->assertSame([80.7, 8.0, 8.0], [$isi['25 Q3']['rev'], $isi['25 Q3']['po'], $isi['25 Q3']['eps_q']]);
-        $this->assertSame([['25 Q3'], []], [$isi['_']['labels'], $isi['_']['kosong']], 'kuartal penggantinya tidak menambah titik');
+        $this->assertSame(['25 Q2', '25 Q3', '26 Q2'], $isi['_']['labels'], 'kuartal penggantinya jadi titik sendiri');
+        $this->assertSame([['25 Q2', 'laporan 1Q25 belum ada'], ['25 Q4', 'laporannya belum ada'], ['26 Q1', 'laporannya belum ada'], ['26 Q2', 'laporan 1Q26 belum ada']], $isi['_']['kosong']);
+        $this->assertSame([null, 950.0], [$isi['25 Q2']['as'], $isi['26 Q2']['as']], 'neraca kuartalan tidak ada di kolom pembanding');
+    }
+
+    public function test_pendapatan_dari_baris_lain_dikosongkan_atau_diganti(): void
+    {
+        // TOSK: pendapatan bunga dan beban bunga terbaca sebagai pendapatan dan laba kotor.
+        $baris = [
+            ['year' => 2026, 'quarter' => 'Q1', 'revenue' => 4630082, 'gross_profit' => -490430280, 'operating_profit' => -9e9, 'net_profit' => 774100426, 'total_assets' => 205929357919, 'total_liabilities' => 43619832709, 'total_equity' => 162309525210],
+            ['year' => 2026, 'quarter' => 'Q3', 'revenue' => 5000000, 'gross_profit' => -500000000, 'operating_profit' => -9e9, 'net_profit' => 1982488015, 'total_assets' => 211366145930, 'total_liabilities' => 49787107916, 'total_equity' => 161579038014],
+        ];
+        $this->laporan('TOSX', 2026, 'Q3', 211366145930, ['penjualan' => [1197327513670, 1301575000000], 'kotor' => [22963775472, 22742900000], 'laba' => [1982488015, 4817360000]]);
+        $h = $this->bangun('TOSX', $baris, 100, 4.4e9);
+        $this->assertSame(['26 Q1', 'pendapatan yang tersimpan milik baris lain, laporan aslinya belum terbaca'], $h['_']['kosong'][0]);
+        $this->assertSame([null, 0.77], [$h['26 Q1']['rev'], $h['26 Q1']['po']], 'labanya benar, jadi tetap tampil');
+        $this->assertNotContains(-9.0, $h['_']['op'], 'laba usaha yang dihitung dari baris keliru ikut dibuang');
+
+        // FMII dan SMRU: penjualannya memang nyaris nol.
+        $this->laporan('SMRX', 2026, 'Q3', 613180158136, ['penjualan' => [824865338, 5e9], 'kotor' => [-27358778410, -9e9], 'laba' => [-45719032338, -2e9]]);
+        $smru = $this->bangun('SMRX', [['year' => 2026, 'quarter' => 'Q1', 'revenue' => 339150000, 'gross_profit' => -13200520476, 'net_profit' => -14194588117, 'total_assets' => 634268677624, 'total_liabilities' => 647575009254, 'total_equity' => -13306331630]], 50, 12e9);
+        $this->assertSame([0.34, -1.11], [$smru['26 Q1']['rev'], $smru['26 Q1']['bvps']], 'ekuitas minus tidak lagi memakai nilai buku dari data saham');
+    }
+
+    public function test_tahun_yang_disajikan_ulang_memakai_kolom_pembanding(): void
+    {
+        // EMTK 3Q23: 9M23 disajikan tanpa usaha yang dilepas, 6M23 belum.
+        $neraca = ['total_assets' => 43e12, 'total_liabilities' => 4e12, 'total_equity' => 39e12];
+        $baris = [
+            ['year' => 2023, 'quarter' => 'Q1', 'revenue' => 3876e9, 'net_profit' => -383e9] + $neraca,
+            ['year' => 2023, 'quarter' => 'Q2', 'revenue' => 7754e9, 'net_profit' => -549e9] + $neraca,
+            ['year' => 2023, 'quarter' => 'Q3', 'revenue' => 6766e9, 'net_profit' => -250e9] + $neraca,
+            ['year' => 2023, 'quarter' => 'Q4', 'revenue' => 9241e9, 'net_profit' => -239e9] + $neraca,
+        ];
+        $lama = $this->bangun('EMTX', $baris, 500, 61e9);
+        $this->assertNull($lama['23 Q3']['rev']);
+        $this->laporan('EMTX', 2024, 'Q1', 43e12, ['penjualan' => [2482e9, 2192e9], 'laba' => [268e9, -383e9]]);
+        $this->laporan('EMTX', 2024, 'Q2', 43e12, ['penjualan' => [5342e9, 4298e9], 'laba' => [264e9, -549e9]]);
+        $baru = $this->bangun('EMTX', $baris, 500, 61e9);
+        $this->assertSame([2192.0, 2106.0, 2468.0, 2475.0], array_map(fn ($l) => $baru[$l]['rev'], ['23 Q1', '23 Q2', '23 Q3', '23 Q4']));
+        $this->assertSame(9241.0, $baru['23 Q4']['rev_ttm']);
+    }
+
+    public function test_emiten_tanpa_ringkasan_dan_tahun_buku_yang_bergeser(): void
+    {
+        $this->laporan('TOWX', 2026, 'Q1', 80e12, ['penjualan' => [3300e9, 3200e9], 'laba' => [900e9, 850e9]]);
+        $this->laporan('TOWX', 2026, 'Q2', 81e12, ['penjualan' => [6700e9, 6500e9], 'laba' => [1800e9, 1700e9]]);
+        $towr = $this->bangun('TOWX', [], 600, 51e9);
+        $this->assertSame([3300.0, 3400.0, 81000.0], [$towr['26 Q1']['rev'], $towr['26 Q2']['rev'], $towr['26 Q2']['as']]);
+
+        // AMOR: tahun bukunya berakhir Juni. Xlsx menulisnya 2024, ringkasan 2025.
+        $baris = [];
+        foreach (['Q1' => [58901e6, 376824e6], 'Q2' => [140017e6, 362989e6], 'Q3' => [206248e6, 340132e6]] as $q => [$jual, $aset]) {
+            $baris[] = ['kode' => 'AMOX', 'year' => 2025, 'quarter' => $q, 'period_type' => 'Quarterly', 'period' => "2025 {$q}", 'currency' => 'IDR', 'revenue' => $jual, 'net_profit' => $jual / 4, 'total_assets' => $aset, 'total_liabilities' => $aset / 4, 'total_equity' => $aset * 0.75];
+            $this->laporan('AMOX', 2024, $q, $aset, ['penjualan' => [$jual, $jual * 1.1], 'laba' => [$jual / 4, $jual / 3.6]]);
+        }
+        DB::table('emiten_financials')->insert($baris);
+        $amor = $this->bangun('AMOX', $baris, 500, 2.2e9);
+        $this->assertSame([58.9, 81.12, 66.23], [$amor['25 Q1']['rev'], $amor['25 Q2']['rev'], $amor['25 Q3']['rev']]);
+        $this->assertSame(64.79, $amor['24 Q1']['rev'], 'kolom pembandingnya milik tahun buku 2024');
+    }
+
+    public function test_aset_yang_melonjak_bukan_ganti_satuan(): void
+    {
+        // MKNT: diakuisisi di 4Q25, asetnya naik dari 2,5 miliar ke 826 miliar. GLOB: liabilitasnya 390 kali aset.
+        $this->laporan('MKNX', 2026, 'Q3', 1469415910822, ['penjualan' => [312699138293, 3688737835], 'laba' => [15158453963, 2676685411]]);
+        $h = $this->bangun('MKNX', [
+            ['year' => 2025, 'quarter' => 'Q3', 'revenue' => 3688737835, 'net_profit' => 2676685411, 'total_assets' => 2505197586, 'total_liabilities' => 7288337866, 'total_equity' => -4783140280],
+            ['year' => 2025, 'quarter' => 'Q4', 'revenue' => 3688737835, 'net_profit' => -1544821279, 'total_assets' => 826092463881, 'total_liabilities' => 833440687610, 'total_equity' => -7348223729],
+        ], 50, 5.5e9);
+        $this->assertSame([2.51, 826.09], [$h['25 Q3']['as'], $h['25 Q4']['as']]);
+        $this->laporan('GLOX', 2026, 'Q3', 3630775762, ['penjualan' => [30241775820, 35000000000], 'laba' => [53257578, 700000000]]);
+        $glob = $this->bangun('GLOX', [['year' => 2025, 'quarter' => 'Q1', 'revenue' => 15859837714, 'net_profit' => 267599769, 'total_assets' => 4497603032, 'total_liabilities' => 1100002708250, 'total_equity' => -1095505105218], ['year' => 2025, 'quarter' => 'Q4', 'revenue' => 50607742632, 'net_profit' => -108107460053, 'total_assets' => 3113649579, 'total_liabilities' => 1206365205091, 'total_equity' => -1203251555512],
+            ['year' => 2026, 'quarter' => 'Q3', 'revenue' => 30241775820, 'net_profit' => 53257578, 'net_profit_parent' => 53257578, 'total_assets' => 3630775762, 'total_liabilities' => 1206829073696, 'total_equity' => -1203198297934, 'eps' => 0.05]], 50, 1.11e9);
+        $this->assertSame([1206.37, -108.11], [$glob['_']['lb'][array_search('25 Q4', $glob['_']['labels'], true)], $glob['25 Q4']['po_ttm']]);
+    }
+
+    public function test_pembanding_yang_disajikan_ulang_tidak_mengganti_pendapatan_yang_benar(): void
+    {
+        // FORU: pembanding 9M25 di laporan 3Q26 sudah memuat anak usaha yang baru diakuisisi, labanya pun lain.
+        $isi = fn (int $q, float $p, float $l) => ['year' => 2025, 'quarter' => "Q{$q}", 'revenue' => $p, 'net_profit' => $l, 'total_assets' => 30e9, 'total_liabilities' => 6e9, 'total_equity' => 24e9];
+        $this->laporan('FORX', 2026, 'Q3', 900e9, ['penjualan' => [210e9, 159.5e9], 'laba' => [9e9, 7e9]]);
+        $h = $this->bangun('FORX', [$isi(1, 18.5e9, 0.7e9), $isi(2, 24.2e9, -0.7e9), $isi(3, 30.2e9, -1.7e9)], 500, 0.5e9);
+        $this->assertSame(6.0, $h['25 Q3']['rev']);
+    }
+
+    public function test_pendapatan_bank_yang_hanya_sebagian_dikosongkan(): void
+    {
+        // ARTO: ringkasannya memuat satu pos pendapatan, xlsx-nya semua pos.
+        $isi = fn (int $t, int $q, float $p, float $l) => ['year' => $t, 'quarter' => "Q{$q}", 'revenue' => $p, 'net_profit' => $l, 'total_assets' => 41e12, 'total_liabilities' => 32e12, 'total_equity' => 9e12];
+        $this->laporan('ARTX', 2026, 'Q3', 42e12, ['penjualan' => [3158e9, 2310e9], 'laba' => [298e9, 199e9]]);
+        DB::table('fs_filing_sheets')->where('statement_type', 'income')->update(['sheet_name' => '4312000']);
+        DB::table('fs_source_lines')->where('original_label_id', 'Penjualan dan pendapatan usaha')->update(['original_label_id' => 'Pendapatan bunga']);
+        $h = $this->bangun('ARTX', [$isi(2025, 3, 322e9, 199e9), $isi(2025, 4, 455e9, 276e9), $isi(2026, 1, 117e9, 86e9), $isi(2026, 2, 203e9, 189e9), $isi(2026, 3, 3158e9, 298e9)], 1500, 13.8e9);
+        $this->assertSame([null, null, null], [$h['26 Q1']['rev'], $h['26 Q2']['rev'], $h['26 Q3']['rev']]);
+        $this->assertSame(['26 Q3', 'pendapatan 2Q26 belum terbaca'], end($h['_']['kosong']));
+        $this->assertSame(109.0, $h['26 Q3']['po']);
+
+        // PNLF: labanya beda karena ringkasan menyimpan laba induk, tapi pendapatan pembandingnya tetap yang benar.
+        $h = $this->bangun('ARTX', [$isi(2025, 2, 203e9, 60e9), $isi(2025, 3, 230e9, 120e9), $isi(2025, 4, 3100e9, 276e9)], 1500, 13.8e9);
+        $this->assertSame(790.0, $h['25 Q4']['rev'], 'setahun 3.100 dikurangi pembanding 9M25 2.310');
+    }
+
+    public function test_ringkasan_bank_yang_hanya_memuat_sebagian_pendapatan_tidak_dicampur_dengan_xlsx(): void
+    {
+        // AMAR: ringkasannya separuh pendapatan xlsx, tidak cukup jauh untuk ketahuan dari besarnya saja. BANX: ringkasannya sama dengan xlsx, jadi tetap dipakai.
+        $isi = fn (int $q, float $p, float $l) => ['year' => 2025, 'quarter' => "Q{$q}", 'revenue' => $p, 'net_profit' => $l, 'total_assets' => 6e12, 'total_liabilities' => 3e12, 'total_equity' => 3e12];
+        foreach (['AMAX' => 0.45, 'BANX' => 1] as $kode => $porsi) {
+            $this->laporan($kode, 2025, 'Q1', 6e12, ['penjualan' => [340e9, 280e9], 'laba' => [67e9, 49e9]]);
+            $this->laporan($kode, 2025, 'Q3', 6e12, ['penjualan' => [1050e9, 890e9], 'laba' => [175e9, 152e9]]);
+            DB::table('fs_filing_sheets')->where('statement_type', 'income')->update(['sheet_name' => '4312000']);
+            DB::table('fs_source_lines')->where('original_label_id', 'Penjualan dan pendapatan usaha')->update(['original_label_id' => 'Pendapatan bunga']);
+            $h = $this->bangun($kode, [$isi(1, 340e9 * $porsi, 67e9), $isi(2, 690e9 * $porsi, 118e9), $isi(3, 1050e9 * $porsi, 175e9)], 200, 18e9);
+            $this->assertSame($porsi === 1 ? [340.0, 350.0, 360.0] : [340.0, null, null], [$h['25 Q1']['rev'], $h['25 Q2']['rev'], $h['25 Q3']['rev']], $kode);
+        }
     }
 
     public function test_pendapatan_yang_kosong_diisi_dari_xlsx_dan_ttm_laba_tetap_dihitung(): void
@@ -238,7 +352,7 @@ class SatuanDanTtmTest extends TestCase
     {
         $dok = DB::table('fs_source_documents')->insertGetId(['kode' => $kode, 'sha256' => hash('sha256', $kode . $tahun . $q), 'original_filename' => 'x', 'storage_uri' => 'x']);
         $filing = DB::table('fs_filings')->insertGetId(['source_document_id' => $dok, 'kode' => $kode, 'fiscal_year' => $tahun, 'quarter' => $q, 'period_end' => "{$tahun}-12-31", 'currency' => $mataUang, 'raw_scale' => 1, 'is_current_published' => true, 'status' => 'PUBLISHED']);
-        $label = ['penjualan' => 'Penjualan dan pendapatan usaha', 'laba' => 'Jumlah laba (rugi)', 'induk' => 'Laba (rugi) yang dapat diatribusikan ke entitas induk'];
+        $label = ['penjualan' => 'Penjualan dan pendapatan usaha', 'kotor' => 'Jumlah laba bruto', 'laba' => 'Jumlah laba (rugi)', 'induk' => 'Laba (rugi) yang dapat diatribusikan ke entitas induk'];
         $isi = ['balance' => ['Jumlah aset' => [$aset, null], 'Jumlah ekuitas' => [$aset / 2, $ekuitasLalu]], 'income' => array_combine(array_map(fn ($k) => $label[$k], array_keys($laba)), $laba)];
         foreach ($isi as $jenis => $daftar) {
             $lembar = DB::table('fs_filing_sheets')->insertGetId(['filing_id' => $filing, 'statement_type' => $jenis, 'sheet_name' => $jenis === 'balance' ? '1210000' : '1311000', 'worksheet_path' => 'x', 'chosen' => true, 'parse_status' => DynamicFinancialStatementService::PARSER]);

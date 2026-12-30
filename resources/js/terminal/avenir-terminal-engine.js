@@ -11351,7 +11351,7 @@ function mulaiBerisi(...deret) {
 function keteranganKosong(kosong) {
   const m = new Map();
   (kosong || []).forEach(([l, s]) => m.set(s, [...(m.get(s) || []), trQ(l)]));
-  return m.size ? `<br><span style="color:var(--amber)">Kosong:</span> ${[...m].map(([s, l]) => `${l.join(', ')} (${s})`).join('; ')}.${[...m.keys()].some(s => /belum ada$/.test(s)) ? ' Terisi sendiri sesudah laporannya masuk.' : ''}` : '';
+  return m.size ? `<br><span style="color:var(--amber)">Kosong:</span> ${[...m].map(([s, l]) => `${l.join(', ')} (${s})`).join('; ')}.${[...m.keys()].some(s => /belum (ada|terbaca)$/.test(s)) ? ' Terisi sendiri sesudah laporannya masuk.' : ''}` : '';
 }
 function ttmSum(a, Q, jadi) {
   return (a || []).map((_, k) => ttmPada(Q, a, k, jadi));

@@ -52,6 +52,8 @@ test('tampilan Kuartal tetap dari laporan pertama, dengan YoY kalau pembandingny
 test('kuartal yang kosong disebut dengan sebabnya, dan yang sebabnya sama digabung', () => {
   const isi = { ...F, rev_q: [100, 120, 110, null, 105], kosong: [['22 Q4', 'laporan 3Q22 belum ada'], ['23 Q2', 'laporannya belum ada'], ['23 Q3', 'laporannya belum ada']] };
   assert.match(gambar(isi, { b: 'q' }).catatan, /22 Q4 \(laporan 3Q22 belum ada\); 23 Q2, 23 Q3 \(laporannya belum ada\)/);
+  assert.match(gambar({ ...isi, kosong: [['22 Q4', 'pendapatan 3Q22 belum terbaca']] }, { b: 'q' }).catatan, /Terisi sendiri/);
+  assert.doesNotMatch(gambar({ ...isi, kosong: [['22 Q4', 'belum tercatat di bursa']] }, { b: 'q' }).catatan, /Terisi sendiri/);
   assert.doesNotMatch(gambar(F, { b: 'q' }).catatan, /Kosong:/);
   assert.match(gambar({ ...F, rev_ttm: [null, 440, null, 460, 465], rev_q: [100, 120, null, 130, 105] }).catatan, /22 Q3 \(laporan setahun sebelumnya/);
 });

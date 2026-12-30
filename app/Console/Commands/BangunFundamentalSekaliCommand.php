@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Schema;
 class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
 {
     /** Ganti isinya kalau hitungan Fundamental berubah dan hasilnya perlu tampil hari itu juga. */
-    public const VERSI = '2026-12-30-satuan';
+    public const VERSI = '2026-12-30-celah';
     private const SEDANG = 'terminal_fundamental_sekali';
     /** Memori yang harus tersisa di server: untuk mulai, dan selama jalan (saat itu yang dipakai perintah ini sudah ikut terpotong). */
     private const SISA_RAM_MB = [600, 400];
@@ -85,7 +85,9 @@ class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
             $this->pelaporDolar = DB::table('fs_filings')->where('is_current_published', true)->where('currency', 'USD')->distinct()->pluck('kode')->flip()->all();
         }
         $eps = is_file($f = storage_path('app/cache_eps.json')) ? (json_decode((string) file_get_contents($f), true) ?: []) : [];
-        $berisi = DB::table('emiten_financials')->distinct()->pluck('kode')->map(fn ($k) => strtoupper(trim(str_replace('.JK', '', (string) $k))))->flip();
+        // Yang ringkasannya belum ada tapi xlsx-nya sudah terbaca ikut dihitung (TOWR).
+        $xlsx = Schema::hasTable('fs_filings') ? DB::table('fs_filings')->where('is_current_published', true)->distinct()->pluck('kode') : collect();
+        $berisi = DB::table('emiten_financials')->distinct()->pluck('kode')->concat($xlsx)->map(fn ($k) => strtoupper(trim(str_replace('.JK', '', (string) $k))))->flip();
         // Pelapor dolar dulu, karena angkanya yang paling jauh meleset.
         $saham = MasterStock::whereIn('code', array_keys($tampil))->orderBy('code')->get()->filter(fn ($s) => isset($berisi[$s->code]))
             ->sortBy(fn ($s) => [isset($this->pelaporDolar[$s->code]) ? 0 : 1, $s->code])->values();

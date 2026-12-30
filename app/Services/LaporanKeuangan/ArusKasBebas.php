@@ -74,8 +74,9 @@ class ArusKasBebas
                 return new self([]);
             }
             $label = mb_strtolower(trim((string) $b->label));
-            $isi = &$peta[(int) (bool) $b->is_comparative . "|{$b->id}|{$b->period_key}"];
-            $isi ??= ['operasi' => null, 'investasi' => null, 'pendanaan' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($mataUang[$b->id] ?? $b->currency) === 'USD', 'periode' => $b->period_key];
+            $periode = ((int) substr((string) $b->period_key, 0, 4) + MataUangLaporan::geser($kode)) . substr((string) $b->period_key, 4);
+            $isi = &$peta[(int) (bool) $b->is_comparative . "|{$b->id}|{$periode}"];
+            $isi ??= ['operasi' => null, 'investasi' => null, 'pendanaan' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($mataUang[$b->id] ?? $b->currency) === 'USD', 'periode' => $periode];
             if (in_array($label, self::OPERASI, true)) {
                 $isi['operasi'] ??= (float) $b->nilai;
             } elseif (in_array($label, self::INVESTASI, true)) {

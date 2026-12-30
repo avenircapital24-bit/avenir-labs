@@ -23,6 +23,7 @@ class BuildTerminalDataCommand extends Command
 
     /** @var array<string, int> kode emiten yang xlsx-nya dalam dolar */
     protected array $pelaporDolar = [];
+    private ?array $kolomRingkasan = null;
 
     /**
      * The console command description.
@@ -844,6 +845,23 @@ class BuildTerminalDataCommand extends Command
     ): ?array {
         // Untuk pelapor dolar, mata uang dan satuan mengikuti xlsx-nya, bukan label di ringkasan.
         [$items, $annualItemsForCode] = \App\Services\LaporanKeuangan\MataUangLaporan::luruskan($code, $items, $annualItemsForCode);
+        if ($geser = \App\Services\LaporanKeuangan\MataUangLaporan::geser($code)) {
+            // Baris tahunan memakai tahun buku xlsx, kuartalannya setahun di depannya (AMOR).
+            $annualItemsForCode = $annualItemsForCode->map(function ($r) use ($geser) {
+                $r = clone $r;
+                $r->year += $geser;
+
+                return $r;
+            });
+        }
+
+        $angka = \App\Services\LaporanKeuangan\AngkaLaporan::untuk($code);
+        $mulaiDagang = $riskDataObj['dates'][0] ?? null;
+        if ($items->isEmpty()) {
+            // Belum pernah ada di ringkasan, tapi xlsx-nya sudah terbaca (TOWR).
+            $this->kolomRingkasan ??= array_fill_keys([...\Illuminate\Support\Facades\Schema::getColumnListing('emiten_financials'), 'price'], null);
+            $items = collect(array_values($angka->susulan([], null, $this->kolomRingkasan, $mulaiDagang)));
+        }
 
         // Baris tahunan rupiah milik pelapor dolar memakai kurs lain lagi (ADMR 2025: 16.736) dan sering tanpa laba induk, jadi diganti laporan Q4-nya.
         $dolar = fn ($r) => (bool) preg_match('/usd|dollar/i', (string) ($r->currency ?? ''));
@@ -1032,9 +1050,8 @@ class BuildTerminalDataCommand extends Command
         }
 
         // Pelapor rupiah: satuan tiap baris disambungkan dengan laporan lain dan xlsx-nya, lalu semuanya dijadikan rupiah penuh.
-        $angka = \App\Services\LaporanKeuangan\AngkaLaporan::untuk($code);
         if (!$isOriginallyUsd) {
-            $benar = \App\Services\LaporanKeuangan\SatuanLaporan::luruskan($semuaLaporan, $angka->aset(), $skalaLaporan, $marketCapInBillion, $stockShares ? (float) $stockShares : null);
+            $benar = \App\Services\LaporanKeuangan\SatuanLaporan::luruskan($semuaLaporan, $angka->aset(), $skalaLaporan, $marketCapInBillion, $stockShares ? (float) $stockShares : null, $angka->laba());
             $allFinancials = $allFinancials->map(fn ($r) => $benar[spl_object_id($r)]);
             $annualItemsForCode = $annualItemsForCode->map(fn ($r) => $benar[spl_object_id($r)]);
         }
@@ -1071,6 +1088,32 @@ class BuildTerminalDataCommand extends Command
             }
         });
 
+        // Kuartal yang tidak ada di ringkasan diambil dari laporan tahunannya (4Q), lalu xlsx-nya sendiri, lalu kolom pembanding laporan setahun sesudahnya.
+        $kunci = fn ($r) => (int) $r->year * 4 + (preg_match('/([1-4])/', (string) ($r->quarter ?? ''), $m) ? (int) $m[1] : 4);
+        $ada = $allFinancials->map($kunci)->all();
+        $tambahan = [];
+        foreach ($annualItemsForCode as $r) {
+            $k = (int) $r->year * 4 + 4;
+            if (!in_array($k, $ada, true) && $k > min($ada) && $dolar($r) === $isOriginallyUsd && isset($r->revenue, $r->net_profit)) {
+                $tambahan[$k] = clone $r;
+                [$tambahan[$k]->quarter, $tambahan[$k]->period_type, $tambahan[$k]->period, $tambahan[$k]->data_source] = ['Q4', 'Quarterly', null, 'tahunan'];
+                $skalaLaporan[spl_object_id($tambahan[$k])] = $skalaLaporan[spl_object_id($r)];
+                $pendapatanLapor[$r->id] = $r->revenue;
+            }
+        }
+        $dariXlsx = $angka->susulan([...$ada, ...array_keys($tambahan)], $isOriginallyUsd, (array) $allFinancials->first(), $mulaiDagang);
+        $adaTahunan = $annualItemsForCode->map(fn ($r) => (int) $r->year)->all();
+        foreach ($dariXlsx as $k => $r) {
+            $skalaLaporan[spl_object_id($r)] = ['skala' => $isOriginallyUsd ? 1.0 : 1e9, 'ragu' => false];
+            if ($k % 4 === 0 && !in_array((int) $r->year, $adaTahunan, true)) {
+                $setahunPenuh = clone $r;
+                [$setahunPenuh->quarter, $setahunPenuh->period_type] = ['FY', 'Annual'];
+                $skalaLaporan[spl_object_id($setahunPenuh)] = $skalaLaporan[spl_object_id($r)];
+                $annualItemsForCode->push($setahunPenuh);
+            }
+        }
+        $allFinancials = $allFinancials->concat($tambahan)->concat($dariXlsx)->sortBy($kunci)->values();
+
         $convertRecordFields = function ($item) use ($expectedCapOrEquity, $populateOperatingProfit, $skalaLaporan) {
             return \App\Services\FinancialScalingService::convertRecord($populateOperatingProfit(clone $item), null, $expectedCapOrEquity, $skalaLaporan[spl_object_id($item)]['skala'] ?? null);
         };
@@ -1093,17 +1136,6 @@ class BuildTerminalDataCommand extends Command
         foreach ($allFinConverted as $f) {
             $qNum = $getQuarterNum($f);
             $qByYear[$f->year][$qNum] = $f;
-        }
-
-        // Kuartal yang barisnya tidak ada di ringkasan tapi angkanya ada di xlsx ikut menghitung selisih, tanpa menambah titik di grafik.
-        $pengganti = [];
-        foreach (array_keys($qByYear) as $tahun) {
-            foreach ([1, 2, 3] as $q) {
-                if (!isset($qByYear[$tahun][$q]) && max(array_keys($qByYear[$tahun])) > $q && ($r = $angka->baris((int) $tahun, $q, $isOriginallyUsd))) {
-                    $pengganti[$tahun][$q] = $r;
-                    $qByYear[$tahun][$q] = \App\Services\FinancialScalingService::convertRecord($r, null, null, $isOriginallyUsd ? 1.0 : 1e9);
-                }
-            }
         }
 
         $annByYear = [];
@@ -1130,12 +1162,6 @@ class BuildTerminalDataCommand extends Command
                 $qNum = $getQuarterNum($fRaw);
                 $qByYearRaw[$fRaw->year][$qNum] = $populateOperatingProfit(clone $fRaw);
                 $qByYearRaw[$fRaw->year][$qNum]->skala_laporan = $skalaLaporan[spl_object_id($fRaw)]['skala'] ?? null; // sama dengan neracanya
-            }
-            foreach ($pengganti as $tahun => $isi) {
-                foreach ($isi as $q => $r) {
-                    $qByYearRaw[$tahun][$q] = clone $r;
-                    $qByYearRaw[$tahun][$q]->skala_laporan = 1.0;
-                }
             }
             $annByYearRaw = [];
             foreach ($annualItemsForCode as $aRaw) {
@@ -1291,7 +1317,10 @@ class BuildTerminalDataCommand extends Command
 
         // Satu kuartal hanya pasti kalau laporan kumulatif periode itu dan periode sebelumnya sama-sama punya angkanya. Selain itu hasilnya taksiran (lihat di atas) dan
         // tidak dipakai diagram Arus Laba Rugi: 9M26 dibagi tiga bukan 3Q26.
-        $adaDiLaporan = function (int $tahun, int $q, string $kolom) use ($qByYear, $annByYear): bool {
+        $dasar = fn (int $tahun, int $q) => $angka->dasar($tahun, $q, !empty($qByYear[$tahun][$q]->dari_pembanding));
+        $dasarSama = fn (int $tahun, int $a, int $b) => empty($qByYear[$tahun][$a]->dari_pembanding) && empty($qByYear[$tahun][$b]->dari_pembanding)
+            || \App\Services\LaporanKeuangan\AngkaLaporan::dasarSama($dasar($tahun, $a), $dasar($tahun, $b));
+        $adaDiLaporan = function (int $tahun, int $q, string $kolom) use ($qByYear, $annByYear, $dasarSama): bool {
             $punya = fn (int $k, string $c) => isset($qByYear[$tahun][$k]->$c) || $k === 4 && isset($annByYear[$tahun]->$c);
             $satuKuartal = $q === 1 || ($qByYear[$tahun][$q]->data_source ?? '') === 'yfinance_tv';
             if ($kolom === 'operating_profit' && !$satuKuartal) {
@@ -1303,7 +1332,7 @@ class BuildTerminalDataCommand extends Command
                 }
             }
 
-            if (!$punya($q, $kolom) || !$satuKuartal && !$punya($q - 1, $kolom)) {
+            if (!$punya($q, $kolom) || !$satuKuartal && (!$punya($q - 1, $kolom) || !$dasarSama($tahun, $q, $q - 1))) {
                 return false;
             }
             // Selisih yang mustahil dikosongkan di atas.
@@ -1535,10 +1564,11 @@ class BuildTerminalDataCommand extends Command
             if ($bvpsVal && $rawShares > 0 && $eqVal && ($hitung = $eqVal * 1e9 / $rawShares) && ($bvpsVal / $hitung > 30 || $bvpsVal / $hitung < 1 / 30)) {
                 $bvpsVal = null;
             }
-            if ($bvpsVal === null && $rawShares > 0 && $eqVal > 0) {
+            if ($bvpsVal === null && $rawShares > 0 && $eqVal) {
                 $bvpsVal = round(($eqVal * 1e9) / $rawShares, 2);
             }
-            if ($bvpsVal === null && isset($stock->book_value) && (float)$stock->book_value > 0) {
+            // Nilai buku di data saham milik laporan terbaru, bukan kuartal lama yang ekuitasnya tidak diketahui atau minus.
+            if ($bvpsVal === null && $eqVal === null && $f === end($allFinConverted) && isset($stock->book_value) && (float)$stock->book_value > 0) {
                 $bvpsVal = (float)$stock->book_value;
             }
             $bvpsArr[] = $bvpsVal;
@@ -1573,10 +1603,12 @@ class BuildTerminalDataCommand extends Command
         // Kumulatif satu periode dalam miliar rupiah: ringkasannya dulu, lalu xlsx (termasuk kolom tahun sebelumnya di laporan setahun sesudahnya).
         $kumulatif = function (string $fld, int $tahun, int $q) use ($qByYear, $annByYear, $angka, $arusKasBebas): ?float {
             $r = $qByYear[$tahun][$q] ?? null;
-            if (isset($r->$fld) && ($r->data_source ?? '') !== 'yfinance_tv') {
+            // Pendapatan ringkasan yang jauh lebih kecil dari kuartal sebelumnya di tahun itu bukan angka sejak awal tahun (EXCL 4Q23).
+            $turun = fn (object $r) => $fld === 'revenue' && $q > 1 && empty($r->dari_xlsx) && isset($qByYear[$tahun][$q - 1]->revenue) && $r->revenue < $qByYear[$tahun][$q - 1]->revenue * 0.9;
+            if (isset($r->$fld) && ($r->data_source ?? '') !== 'yfinance_tv' && !$turun($r)) {
                 return (float) $r->$fld;
             }
-            if ($q === 4 && isset($annByYear[$tahun]->$fld)) {
+            if ($q === 4 && isset($annByYear[$tahun]->$fld) && !$turun($annByYear[$tahun])) {
                 return (float) $annByYear[$tahun]->$fld;
             }
             $kas = ['operating_cash_flow' => 'cfo', 'investing_cash_flow' => 'cfi', 'financing_cash_flow' => 'cff'][$fld] ?? null;
@@ -1586,7 +1618,7 @@ class BuildTerminalDataCommand extends Command
             return $v === null ? null : round($v / 1e9, 2);
         };
 
-        $calcTTMField = function ($fld, $k) use ($allFinConverted, $getQuarterNum, $standaloneMap, $adaDiLaporan, $kumulatif, $qByYear, $annByYear, $angka) {
+        $calcTTMField = function ($fld, $k) use ($allFinConverted, $getQuarterNum, $standaloneMap, $adaDiLaporan, $kumulatif, $qByYear, $annByYear, $angka, $dasarSama) {
             $tahun = (int) $allFinConverted[$k]->year;
             $q = $getQuarterNum($allFinConverted[$k]);
 
@@ -1610,7 +1642,7 @@ class BuildTerminalDataCommand extends Command
             $setahun = $kumulatif($fld, $tahun - 1, 4);
             $lalu = $kumulatif($fld, $tahun - 1, $q);
             if ($setahun === null || $lalu === null || $fld === 'revenue' && $setahun < $lalu) return null;
-            if (!isset($qByYear[$tahun - 1][4]->$fld) && !isset($annByYear[$tahun - 1]->$fld) && !$angka->sedasar($tahun, $q)) return null;
+            if (!$dasarSama($tahun - 1, 4, $q) || !isset($qByYear[$tahun - 1][4]->$fld) && !isset($annByYear[$tahun - 1]->$fld) && !$angka->sedasar($tahun, $q)) return null;
 
             return round($setahun + $kini - $lalu, 2);
         };
@@ -1831,7 +1863,6 @@ class BuildTerminalDataCommand extends Command
 
         // Kuartal tanpa pendapatan dan sebabnya, untuk keterangan di kartu. Terisi sendiri begitu laporannya terbaca.
         $kosong = [];
-        $mulaiDagang = $riskDataObj['dates'][0] ?? null;
         $belumTercatat = fn (int $t, int $q) => $mulaiDagang && sprintf('%d-%02d-31', $t, $q * 3) < $mulaiDagang;
         $urut = array_map(fn ($f) => (int) $f->year * 4 + $getQuarterNum($f) - 1, $allFinConverted);
         for ($n = min($urut); $n <= max($urut); $n++) {
@@ -1841,13 +1872,16 @@ class BuildTerminalDataCommand extends Command
                 continue;
             }
             $f = $k === false ? null : $allFinConverted[$k];
-            $kini = $f ? $kumulatif('revenue', $t, $q) : null;
+            $kini = $f ? $f->revenue ?? $kumulatif('revenue', $t, $q) : null;
             $kosong[] = [sprintf('%02d Q%d', $t % 100, $q), match (true) {
                 $belumTercatat($t, $q) => 'belum tercatat di bursa',
                 !$f => 'laporannya belum ada',
                 !empty($f->satu_kuartal), $q > 1 && $kini !== null && $kumulatif('revenue', $t, $q - 1) > $kini => 'pendapatan sejak awal tahunnya lebih kecil dari kuartal sebelumnya, jadi tidak bisa diselisihkan',
+                !empty($f->salah_baris) => 'pendapatan yang tersimpan milik baris lain, laporan aslinya belum terbaca',
                 $kini === null => 'pendapatannya tidak ada di laporan',
+                $q > 1 && $kumulatif('revenue', $t, $q - 1) !== null && !$dasarSama($t, $q, $q - 1) => 'laporannya disajikan ulang, jadi tidak bisa diselisihkan',
                 $belumTercatat($t, $q - 1) => 'laporan ' . ($q - 1) . 'Q' . sprintf('%02d', $t % 100) . ' tidak ada karena belum tercatat di bursa',
+                in_array($n - 1, $urut, true) => 'pendapatan ' . ($q - 1) . 'Q' . sprintf('%02d', $t % 100) . ' belum terbaca',
                 default => 'laporan ' . ($q - 1) . 'Q' . sprintf('%02d', $t % 100) . ' belum ada',
             }];
         }
