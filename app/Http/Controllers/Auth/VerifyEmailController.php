@@ -49,6 +49,10 @@ class VerifyEmailController extends Controller
             return redirect()->route('login')->with('error', 'Link verifikasi tidak valid.');
         }
 
+        if (! $request->session()->has('url.intended') && ($ke = PostAuthRedirect::halamanPremium($request->query('ke')))) {
+            $request->session()->put('url.intended', $ke);
+        }
+
         if ($user->hasVerifiedEmail()) {
             if (! Auth::check()) {
                 Auth::login($user);

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\Auth\PostAuthRedirect;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -50,6 +51,8 @@ class CustomVerifyEmailNotification extends Notification
             [
                 'id' => $notifiable->getKey(),
                 'hash' => sha1($notifiable->getEmailForVerification()),
+                // Link ini sering terbuka di browser lain, jadi halaman yang tadinya dituju ikut dibawa. Null tidak masuk ke alamatnya
+                'ke' => PostAuthRedirect::halamanPremium(session('url.intended')),
             ]
         );
     }

@@ -1493,7 +1493,9 @@ class HomeController extends Controller
             \Illuminate\Support\Facades\Log::error("Gagal mengirim email aktivasi trial ke {$user->email}: " . $e->getMessage());
         }
 
-        return redirect()->back()
+        $tujuan = $request->session()->pull(\App\Services\Auth\PostAuthRedirect::TUJUAN);
+
+        return ($tujuan ? redirect()->to($tujuan) : redirect()->back())
             ->with('success', 'Trial 7 hari berhasil diaktifkan. Selamat menikmati akses premium!')
             ->with('ga4_event', [
                 'id' => (string) \Illuminate\Support\Str::uuid(),
@@ -1515,6 +1517,9 @@ class HomeController extends Controller
         $request->validate([
             'paket' => 'required|string',
             'bukti_transfer' => 'required|image|mimes:jpeg,png,jpg,webp|max:3072',
+        ], [
+            'bukti_transfer.max' => 'Ukuran bukti transfer melebihi 3 MB. Perkecil dulu atau pakai tangkapan layar.',
+            'bukti_transfer.*' => 'Bukti transfer tidak terbaca sebagai gambar JPG, PNG, atau WEBP. Coba pilih ulang filenya.',
         ]);
 
         $user = auth()->user();
