@@ -93,8 +93,8 @@ export function teksTanggal(t, gaya = 'panjang', hari = false) {
 /** Volume dengan K, M, B, T. */
 export function teksVolume(v) {
   if (v == null || !Number.isFinite(v)) return '–';
-  const [b, s] = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']].find(([b]) => v / b >= 0.9995) ?? [1, ''], n = v / b;
-  return n.toLocaleString('id-ID', { maximumFractionDigits: !s || n >= 100 ? 0 : n >= 10 ? 1 : 2 }) + s;
+  const [b, s] = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']].find(([b]) => Math.abs(v) / b >= 0.9995) ?? [1, ''], n = v / b, a = Math.abs(n);
+  return n.toLocaleString('id-ID', { maximumFractionDigits: !s || a >= 100 ? 0 : a >= 10 ? 1 : 2 }) + s;
 }
 
 /**

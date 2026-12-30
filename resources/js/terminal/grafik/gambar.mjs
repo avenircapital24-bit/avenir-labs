@@ -4,6 +4,7 @@
  * Gambar di panel indikator membawa kunci panelnya di `panel`, dan `p`-nya nilai indikator itu.
  */
 import { KUAS, kenaBentuk, LANJUT, lukisBentuk, pegangan } from './alat-lanjut.mjs';
+import { teksVolume } from './pengaturan.mjs';
 
 export { KUAS };
 export const ALAT = {
@@ -51,7 +52,7 @@ export function lukisGambar(alat, g, { pilih = false } = {}) {
     if (Math.abs(B.y - A.y) > 8) panah({ x: tx, y: A.y }, { x: tx, y: B.y }); if (t === 'measure' && x2 - x1 > 8) panah({ x: A.x, y: ty }, { x: B.x, y: ty });
     const p0 = g.pts[0].p, d = g.pts[1].p - p0, i0 = Math.round(Math.min(g.pts[0].i, g.pts[1].i)), i1 = Math.round(Math.max(g.pts[0].i, g.pts[1].i)), bar = i1 - i0; let vol = 0; for (let i = Math.max(0, i0 + 1); i <= Math.min(data.vol.length - 1, i1); i++) vol += (!panel.ind && data.vol[i]) || 0;
     // di panel indikator yang ditulis nilai awal dan akhirnya, karena selisih atau persennya tidak selalu berarti di satuan itu
-    const tanda = d >= 0 ? '+' : '−', baris = [panel.ind ? `${teksHarga(p0)} → ${teksHarga(p0 + d)}` : `${tanda}${teksHarga(Math.abs(d))}${p0 > 0 ? ` (${tanda}${koma(Math.abs(d / p0) * 100, 2)}%)` : ''}`]; if (bar) baris.push(`${bar} bar${vol && window.avenirSatuan ? `, vol ${window.avenirSatuan.satuan(vol, { desimal: 1 })}` : ''}`);
+    const tanda = d >= 0 ? '+' : '−', baris = [panel.ind ? `${teksHarga(p0)} → ${teksHarga(p0 + d)}` : `${tanda}${teksHarga(Math.abs(d))}${p0 > 0 ? ` (${tanda}${koma(Math.abs(d / p0) * 100, 2)}%)` : ''}`]; if (bar) baris.push(`${bar} bar${vol ? `, vol ${teksVolume(vol)}` : ''}`);
     ctx.font = huruf(600); const lebar = Math.max(...baris.map(b => ctx.measureText(b).width)) + 16, tinggi = baris.length * 15 + 8, by = naik ? Math.min(A.y, B.y) - tinggi - 6 : Math.max(A.y, B.y) + 6, yy = Math.max(panel.top + 2, Math.min(dasar - tinggi - 2, by)), xx = Math.max(2, Math.min(kanan - lebar - 2, tx - lebar / 2));
     ctx.beginPath(); ctx.roundRect(xx, yy, lebar, tinggi, 4); ctx.fill(); ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? '#fff' : '#07110c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; baris.forEach((b, k) => ctx.fillText(b, xx + lebar / 2, yy + 12 + k * 15));
   } else if (t === 'fib' || t === 'fibext') {

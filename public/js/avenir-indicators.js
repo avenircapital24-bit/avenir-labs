@@ -304,9 +304,12 @@
     'psar', 'adx', 'pivot', 'zigzag', 'pola', 'rsi', 'macd', 'stoch', 'stochrsi', 'wr',
     'cci', 'mom', 'roc', 'vol', 'value', 'obv', 'ad', 'atr', 'sdev',
   ];
+  // indikator tambahan dari terminal/grafik/indikator-lanjut.mjs, yang sudah dimuat lebih dulu oleh halamannya
+  const LANJUT = (root.AvIndLanjut && root.AvIndLanjut.DEFS) || {};
+  TARGET_IDS.push(...Object.keys(LANJUT));
   const TARGET_SET = new Set(TARGET_IDS);
   // satu garis satu warna; yang warnanya punya arti (naik, turun, awan) tidak bisa diubah
-  const PEWARNA = new Set(['ma', 'ema', 'wma', 'vwap', 'keltner', 'donch', 'psar', 'zigzag', 'rsi', 'stochrsi', 'wr', 'cci', 'mom', 'roc', 'obv', 'ad', 'atr', 'sdev']);
+  const PEWARNA = new Set(['ma', 'ema', 'wma', 'vwap', 'keltner', 'donch', 'psar', 'zigzag', 'rsi', 'stochrsi', 'wr', 'cci', 'mom', 'roc', 'obv', 'ad', 'atr', 'sdev', ...Object.keys(LANJUT).filter(k => LANJUT[k].warna)]);
   const CATEGORIES = ['Semua', 'Favorit', 'Moving Average', 'Pita dan Kanal', 'Tren', 'Osilator', 'Volume', 'Volatilitas'];
   const FAV_KEY = 'avInd.fav';
   const WARNA = /^#[0-9a-f]{6}$/i;

@@ -7503,6 +7503,8 @@ const IND_DEFS = {
   fcum:  {name:'Foreign Flow Kumulatif',cat:'Bandarmologi', pane:'sub', p:[], color:'#22c98d', h:0.18},
   bval:  {name:'Bandar Value (Rp)',     cat:'Bandarmologi', pane:'sub', p:[], color:'#e0a940', h:0.18},
 };
+/* Indikator tambahan dari terminal/grafik/indikator-lanjut.mjs; definisi lama yang belum pernah dibuka di dialog ikut diganti. */
+if (typeof window !== 'undefined' && window.AvIndLanjut) Object.assign(IND_DEFS, window.AvIndLanjut.DEFS);
 const MA_COLORS = ['#e0a940','#4d9fff','#b794f6','#22c98d','#4dd0e1','#f78fb3'];
 
 function indClampParams(type, rawParams, baseParams){
@@ -7555,6 +7557,7 @@ function _crossMarks(a,b,c){
 function indCompute(ind, D){
   const c = D.close, h = D.high, l = D.low, v = D.vol, P = ind.params;
   const T = (typeof window !== 'undefined' && window.AvIndTA) ? window.AvIndTA : TA;
+  if (typeof window !== 'undefined' && window.AvIndLanjut && window.AvIndLanjut.DEFS[ind.type]) return window.AvIndLanjut.hitung(ind, D);
   switch(ind.type){
     case 'ma':   return {lines:[{data:T.sma(c,P.n), color:ind.color}]};
     case 'ema':  return {lines:[{data:T.ema(c,P.n), color:ind.color}]};
@@ -7719,7 +7722,7 @@ function indCompute(ind, D){
     case 'linslope': return {lines:[{data:TAX.linreg(c,P.n),color:ind.color}], zero:true, fmt:x=>x.toLocaleString('id-ID', _D2)+'%'};
     case 'ad': { const o2=[]; let s=0;
       for(let i=0;i<c.length;i++){ const H=h[i],L=l[i]; if(c[i]==null){o2.push(null);continue;} if(H!==L) s+=((c[i]-L)-(H-c[i]))/(H-L)*(v[i]||0); o2.push(s); }
-      return {lines:[{data:o2,color:ind.color}], fmt:x=>satuan(x)}; }
+      return {lines:[{data:o2,color:ind.color}], fmt:x=>fmtVol(x)}; }
 
     case 'fpe':  return {lines:[{data:fundRatio(D.dates,'pe'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D1)+'×'};
     case 'fpbv': return {lines:[{data:fundRatio(D.dates,'pb'),color:ind.color}], fmt:x=>x.toLocaleString('id-ID', _D2)+'×'};
@@ -7753,7 +7756,7 @@ function indCompute(ind, D){
     case 'obv': {
       const o=[]; let s=0, p=null;
       for(let i=0;i<c.length;i++){ if(c[i]==null){o.push(null);continue;} if(p!=null) s+=c[i]>p?(v[i]||0):c[i]<p?-(v[i]||0):0; p=c[i]; o.push(s); }
-      return {lines:[{data:o,color:ind.color}], fmt:v=>satuan(v)};
+      return {lines:[{data:o,color:ind.color}], fmt:v=>fmtVol(v)};
     }
   }
   return {};

@@ -9,7 +9,7 @@
  * supaya menggerakkan kursor tidak menggambar ulang seluruh grafik.
  */
 import { angkaBulat, bukaPengganti, dalamPiksel, lukisBatang, lukisCandle, tahanNol, tandaWaktu, ukuranCandle } from './candle.mjs';
-import { LANJUT } from './alat-lanjut.mjs';
+import { LANJUT, profilVolume } from './alat-lanjut.mjs';
 import { ALAT, kenaGambar, KUAS, lukisGambar, TITIK } from './gambar.mjs';
 import { alasPekat, bawaan, letakLabel, rapikan, teksTanggal, temaDengan, tintaDi, uraiWarna, warnaJarang } from './pengaturan.mjs';
 
@@ -268,6 +268,12 @@ export function buatBagan(kanvas, opsi = {}) {
     const D = S.data, ambil = d => Array.from(d, (v, i) => (D.close[i] > 0 && v > 0 ? v : null)), h = ambil(D.high), l = ambil(D.low), c = ambil(D.close);
     [[h, T.up], [l, T.dn]].forEach(([d, w]) => { ctx.globalAlpha = 0.2; bidang({ a: d, b: c, naik: w }, p); ctx.globalAlpha = 1; garisData(d, p, w, 1); }); garisData(c, p, T.garis ?? T.text, S.tampil.tebal);
   }
+  /** Volume menurut harga dari bar di layar, rata kanan. Baris di area nilai lebih pekat, dan POC diberi garis. */
+  function lukisProfil({ baris, lebar, color }, p, a, b) {
+    const v = profilVolume(S.data, a, b, baris); if (!v) return; const kanan = ujung(), maks = lebarPlot() * lebar / 100, mx = v.jumlah[v.poc]; ctx.save(); ctx.fillStyle = color;
+    v.jumlah.forEach((q, k) => { if (!q) return; const y1 = yAt(v.lo + (k + 1) * v.t), y2 = yAt(v.lo + k * v.t), l = maks * q / mx; ctx.globalAlpha = k >= v.va[0] && k <= v.va[1] ? 0.38 : 0.18; ctx.fillRect(kanan - l, y1 + 0.5, l, Math.max(1, y2 - y1 - 1)); });
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = color; ctx.setLineDash([5, 3]); const y = yAt(v.harga(v.poc)); garisTajam(ctx, S.kiri, tajam(y), kanan, tajam(y)); ctx.restore();
+  }
   function lukisVolume(T, p) {
     const ind = S.inds.find(x => x.on && menumpuk(x)); if (!ind) return;
     const v = deret(ind).bars?.data; if (!v) return; const [a, b] = dilihat(), { badan } = ukuranCandle(jarak(), dpr); let mx = 0;
@@ -319,7 +325,7 @@ export function buatBagan(kanvas, opsi = {}) {
     potong(p, () => {
       const pakai = S.inds.filter(x => x.on && DEF[x.type].pane === 'price').map(x => [x, deret(x)]);
       pakai.forEach(([, s]) => (s.fill || []).forEach(f => bidang(f, p)));
-      lukisVolume(T, p); lukisHarga(T, p);
+      lukisVolume(T, p); pakai.forEach(([, s]) => s.profil && lukisProfil(s.profil, p, a, b)); lukisHarga(T, p);
       pakai.forEach(([x, s]) => {
         (s.lines || []).forEach(g => lukisGaris(g, p, x.w || g.w || 1.5));
         if (s.dots) { ctx.fillStyle = s.dots.color; const r = Math.max(1.1, Math.min(2.2, jarak() * 0.16)); for (let i = a; i <= b; i++) { const v = s.dots.data[i]; if (v != null) { ctx.beginPath(); ctx.arc(xAt(i), yAt(v), r, 0, 7); ctx.fill(); } } }
@@ -699,7 +705,7 @@ export function buatBagan(kanvas, opsi = {}) {
     fit(bar) { const N = n(), t = bar ? Math.min(N, bar) : N, sisa = S.tampil.kanan ?? Math.max(3, Math.round(t * (sempit() ? 0.05 : 0.04))); S.i0 = N - t - 0.5; S.i1 = N + sisa; if (t < 12) { S.i0 -= 3; } S.yManual = false; S.rasioNilai = null; panggil('onSkala', true); batasi(); draw(); },
     addInd(type, params, lain = {}) {
       const d = DEF[type]; if (!d) return null; const ma = S.inds.filter(x => d.group === 'Moving Average' && DEF[x.type].group === d.group), palet = window.MA_COLORS || [d.color], terpakai = ma.flatMap(x => (x.type === 'macross' ? ['#e0a940', '#4d9fff'] : [x.color]));
-      const ind = { id: `i${S.seq++}`, type, params: window.indClampParams(type, params, null), on: true, color: lain.color || (['ma', 'ema', 'wma'].includes(type) ? warnaJarang(palet, terpakai) : d.color) };
+      const ind = { id: `i${S.seq++}`, type, params: window.indClampParams(type, params, null), on: true, color: lain.color || (['ma', 'ema', 'wma'].includes(type) || (d.group === 'Moving Average' && d.warna && terpakai.includes(d.color)) ? warnaJarang(palet, terpakai) : d.color) };
       if (lain.w) ind.w = lain.w; S.inds.push(ind); ubahInd(); return ind;
     },
     updateInd(k, params, lain = {}) { const x = S.inds.find(z => z.id === k); if (!x) return; x.params = window.indClampParams(x.type, params, x.params); if (lain.color) x.color = lain.color; if (lain.w) x.w = lain.w; ubahInd(); },

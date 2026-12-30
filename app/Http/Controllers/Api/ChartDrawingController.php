@@ -21,7 +21,8 @@ class ChartDrawingController extends Controller
 
     /**
      * Indikator di dialog Indikator menu Technical beserta batas parameternya. Harus sama dengan IND_DEFS di mesin Terminal
-     * dan TARGET_IDS di avenir-indicators.js; tests/js/grafik-technical.test.mjs membandingkan ketiganya.
+     * dan TARGET_IDS di avenir-indicators.js; tests/js/indikator-lanjut.test.mjs membandingkan ketiganya. Yang ditambahkan sejak
+     * hma berasal dari resources/js/terminal/grafik/indikator-lanjut.mjs.
      *
      * @var array<string, array<string, array{min:int|float,max:int|float,int:bool}>>
      */
@@ -85,6 +86,60 @@ class ChartDrawingController extends Controller
             'm' => ['min' => 0, 'max' => 1, 'int' => true],
         ],
         'sdev' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'hma' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'dema' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'tema' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'vwma' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'smma' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'lsma' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'kama' => ['n' => ['min' => 2, 'max' => 500, 'int' => true]],
+        'env' => [
+            'n' => ['min' => 2, 'max' => 500, 'int' => true],
+            'k' => ['min' => 0.1, 'max' => 50, 'int' => false],
+        ],
+        'gator' => [],
+        'fraktal' => ['n' => ['min' => 2, 'max' => 20, 'int' => true]],
+        'vortex' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'aroon' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'uo' => [
+            'a' => ['min' => 1, 'max' => 100, 'int' => true],
+            'b' => ['min' => 2, 'max' => 200, 'int' => true],
+            'd' => ['min' => 3, 'max' => 400, 'int' => true],
+        ],
+        'trix' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'tsi' => [
+            'a' => ['min' => 2, 'max' => 200, 'int' => true],
+            'b' => ['min' => 2, 'max' => 100, 'int' => true],
+            'g' => ['min' => 1, 'max' => 100, 'int' => true],
+        ],
+        'cmo' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'ao' => [],
+        'cmf' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'mfi' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'chosc' => [
+            'f' => ['min' => 1, 'max' => 100, 'int' => true],
+            's' => ['min' => 2, 'max' => 200, 'int' => true],
+        ],
+        'pvt' => [],
+        'netvol' => [],
+        'volosc' => [
+            'f' => ['min' => 1, 'max' => 100, 'int' => true],
+            's' => ['min' => 2, 'max' => 200, 'int' => true],
+        ],
+        'vpvr' => [
+            'n' => ['min' => 10, 'max' => 100, 'int' => true],
+            'k' => ['min' => 10, 'max' => 60, 'int' => true],
+        ],
+        'bbpersen' => [
+            'n' => ['min' => 2, 'max' => 500, 'int' => true],
+            'k' => ['min' => 0.5, 'max' => 5, 'int' => false],
+        ],
+        'bblebar' => [
+            'n' => ['min' => 2, 'max' => 500, 'int' => true],
+            'k' => ['min' => 0.5, 'max' => 5, 'int' => false],
+        ],
+        'hv' => ['n' => ['min' => 2, 'max' => 400, 'int' => true]],
+        'chop' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
     ];
 
     /** Baris set indikator milik akun. Tanda ini tidak bisa menjadi kode saham, lihat normalizeSymbol(). */

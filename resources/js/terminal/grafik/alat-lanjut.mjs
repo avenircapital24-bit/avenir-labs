@@ -7,8 +7,9 @@
  * Sifat alat: `titik` banyaknya titik (Infinity sampai diselesaikan), `harga` hanya di panel harga, `lengkapi` melengkapi titik sesudah satu ketukan,
  * `ikat` menjaga titik lain saat satu titik ditarik, `pegangan` letak pegangannya kalau tidak di titiknya sendiri, `label` nilai yang ditulis di sumbu harga.
  */
+import { teksVolume as satuan } from './pengaturan.mjs';
+
 const koma = (v, d) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-const satuan = v => (globalThis.avenirSatuan ? globalThis.avenirSatuan.satuan(v, { desimal: 1 }) : koma(v, 0));
 const jepit = (v, a, b) => Math.max(a, Math.min(b, v)), ada = v => v != null && Number.isFinite(v) && v > 0;
 
 /** VWAP dari satu bar sampai bar terakhir: jumlah harga khas kali volume dibagi jumlah volume. Hari tanpa transaksi melanjutkan nilai sebelumnya. */

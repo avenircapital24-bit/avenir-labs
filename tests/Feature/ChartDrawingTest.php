@@ -529,4 +529,23 @@ class ChartDrawingTest extends TestCase
             ->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [['type' => 'tidakada', 'pts' => $titik]]])
             ->assertStatus(422);
     }
+
+    public function test_indikator_tambahan_disimpan_dan_isiannya_ditahan_di_batasnya(): void
+    {
+        $items = [
+            ['id' => 'hma', 'params' => ['n' => 21], 'on' => true],
+            ['id' => 'env', 'params' => ['n' => 20, 'k' => 7.5], 'on' => true],
+            ['id' => 'gator', 'params' => [], 'on' => true],
+            ['id' => 'uo', 'params' => ['a' => 7, 'b' => 14, 'd' => 28], 'on' => false],
+            ['id' => 'vpvr', 'params' => ['n' => 24, 'k' => 30], 'on' => true],
+        ];
+        $this->actingAs($this->userA)->putJson('/api/terminal/chart-indicators', ['indicators' => ['v' => 1, 'items' => $items]])->assertOk();
+        $isi = $this->actingAs($this->userA)->getJson('/api/terminal/chart-indicators')->assertOk()->json('indicators.items');
+        $this->assertSame(['hma', 'env', 'gator', 'uo', 'vpvr'], array_column($isi, 'id'));
+        $this->assertEquals(7.5, $isi[1]['params']['k']);
+
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-indicators', ['indicators' => ['v' => 1, 'items' => [['id' => 'hma', 'params' => ['n' => 9999], 'on' => true]]]])
+            ->assertStatus(422);
+    }
 }

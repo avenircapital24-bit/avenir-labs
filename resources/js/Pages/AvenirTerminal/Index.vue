@@ -1,4 +1,5 @@
 <script setup>
+import '@/terminal/grafik/indikator-lanjut.mjs';   // dibaca mesin Terminal dan dialog Indikator, jadi harus dimuat sebelum keduanya
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
