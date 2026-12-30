@@ -308,7 +308,8 @@ class DataAvenirTest extends CmsTestCase
     /** Semua angka laporan ditampilkan dalam rupiah, dikonversi dengan kurs CMS */
     public function test_emiten_dolar_ditampilkan_dalam_rupiah(): void
     {
-        $this->laporan('ADRO', [[2026, 3, 1250e6, 400e6, 210e6]], ['currency' => 'USD', 'unit' => 'full']);
+        $this->laporan('ADRO', [[2026, 3, 1250e6, 400e6, 210e6]], ['currency' => 'USD', 'unit' => 'full', 'eps' => 0.007]);
+        DB::table('stock_prices')->insert(['kode' => 'ADRO', 'date' => '2026-12-28', 'close' => 2000, 'volume' => 1e6, 'listed_shares' => 30e9, 'source' => 'ringkasan_saham']);
         $this->catatUlang();
         $f = $this->data('ADRO')['fundamental'];
         $kurs = CurrencyExchangeService::getQuarterRates(2026, 'Q3')['avg'];
