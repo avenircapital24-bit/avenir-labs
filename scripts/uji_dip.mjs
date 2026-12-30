@@ -56,8 +56,8 @@ for (let n = 0; n < ACAK; n++) {
 const p = (k, q) => { const v = acak.map(x => x[k]).sort((a, b) => a - b); return +v[Math.min(v.length - 1, Math.floor(q * v.length))].toFixed(2); }, U = hasil.utama;
 hasil.acak = { ket: `${ACAK} undian: hari dan jumlah sinyal sama dengan utama, sahamnya acak dari semesta konsensus yang sama`, medianReturnPersen: p('total', 0.5), p5: p('total', 0.05), p95: p('total', 0.95), medianRataTradePersen: p('trade', 0.5), medianWinRatePersen: p('menang', 0.5), utamaLebihBaikDariPersen: +(100 * acak.filter(x => x.total < U.returnPersen).length / ACAK).toFixed(1), utamaPerTradeLebihBaikDariPersen: +(100 * acak.filter(x => x.trade < U.rataTradePersen).length / ACAK).toFixed(1) };
 
-/* Pembanding yang sudah ada. IHSG tidak menghitung dividen, sama seperti strateginya. */
-const ix = bersihkanIndeks(bacaJson(masuk, 'indeks.json').ihsg, days), sebelum = days.slice(0, awal).findLast(d => ix.nilai.has(d)), dasar = ix.nilai.get(sebelum ?? hari.find(d => ix.nilai.has(d))), nIhsg = hari.map(d => ix.nilai.has(d) ? ATURAN.modal * ix.nilai.get(d) / dasar : null);
+/* Pembanding yang sudah ada. IHSG dimulai dari penutupan sesi pertama, sama seperti Avenir Picks dan strateginya. IHSG tidak menghitung dividen, sama seperti strateginya. */
+const ix = bersihkanIndeks(bacaJson(masuk, 'indeks.json').ihsg, days), dasar = ix.nilai.get(hari.find(d => ix.nilai.has(d))), nIhsg = hari.map(d => ix.nilai.has(d) ? ATURAN.modal * ix.nilai.get(d) / dasar : null);
 hasil.ihsg = { ket: 'IHSG dibeli di awal lalu didiamkan', ...ukur(hari, nIhsg), sesiKosong: nIhsg.filter(x => x == null).length, mingguan: mingguan(hari, nIhsg) };
 if (berkasPicks) {
   const P = JSON.parse(gunzipSync(readFileSync(berkasPicks))), n = new Map(P.titik.map(x => [x.date, x.nav])), nav = hari.map(d => n.get(d) ?? null), akhir = P.titik.at(-1).date;

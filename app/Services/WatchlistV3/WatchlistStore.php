@@ -144,13 +144,35 @@ class WatchlistStore
         return now()->timezone('Asia/Jakarta')->between(Carbon::parse('18:45', 'Asia/Jakarta'), Carbon::parse('19:05', 'Asia/Jakarta'));
     }
 
-    /** Alasan menunggu, atau null kalau server lengang. */
-    public function mengalah(): ?string
+    /**
+     * Alasan menunggu, atau null kalau server lengang. Tercatat di api_sync_logs (endpoint menunggu) selama masih menunggu.
+     * Pembaca xlsx (fs:isi, fs:tarik-idx) tidak ditunggu: jalannya 200 detik dari tiap 5 menit, jadi nyaris tidak ada celah. Cukup dijaga sisa memorinya.
+     */
+    public function mengalah(string $provider = self::PROVIDER): ?string
+    {
+        $sebab = $this->sebabSibuk();
+        try {
+            if (Schema::hasTable('api_sync_logs')) {
+                $catatan = DB::table('api_sync_logs')->where(['provider' => $provider, 'endpoint' => 'menunggu']);
+                if ($sebab === null) {
+                    $catatan->delete();
+                } elseif (! $catatan->update(['error_message' => $sebab, 'completed_at' => now(), 'updated_at' => now()])) {
+                    DB::table('api_sync_logs')->insert(['provider' => $provider, 'endpoint' => 'menunggu', 'status' => 'menunggu', 'error_message' => $sebab, 'credits_used' => 0, 'started_at' => now(), 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+        } catch (Throwable $e) {
+            report($e); // catatan yang gagal ditulis tidak boleh menahan hitungan
+        }
+
+        return $sebab;
+    }
+
+    private function sebabSibuk(): ?string
     {
         $lama = config('services.laporan_keuangan.sisa_ram_mb');
         config(['services.laporan_keuangan.sisa_ram_mb' => self::SISA_RAM_MB]);
         try {
-            return app(PengisiLaporan::class)->serverSibuk('artisan (fs:isi|fs:tarik-idx|terminal:build-data|terminal:fundamental-sekali|watchlist:calculate|eod:import-stored-files)');
+            return app(PengisiLaporan::class)->serverSibuk('artisan (terminal:build-data|terminal:fundamental-sekali|watchlist:calculate|eod:import-stored-files)');
         } finally {
             config(['services.laporan_keuangan.sisa_ram_mb' => $lama]);
         }

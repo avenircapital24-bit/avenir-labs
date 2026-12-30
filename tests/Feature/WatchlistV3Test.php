@@ -402,11 +402,14 @@ class WatchlistV3Test extends TestCase
         $this->assertStringContainsString('Ditunda', $jalan());
         $this->server(sisaMb: 400);
         $this->assertStringContainsString('sisa memori', $jalan());
+        $menunggu = DB::table('api_sync_logs')->where(['provider' => 'technical-labs', 'endpoint' => 'menunggu']);
+        $this->assertStringContainsString('sisa memori', $menunggu->clone()->value('error_message'), 'sebab menunggu bisa dibaca dari luar server');
         $this->assertNull($store->meta());
         $this->assertTrue($store->perlu(), 'menunggu tidak dihitung sebagai percobaan');
 
-        $this->server();
+        $this->server(perintah: 'php artisan fs:isi --detik=200'); // pembaca xlsx jalan hampir terus, jadi tidak ditunggu
         $this->assertStringContainsString('Technical Labs', $jalan());
+        $this->assertFalse($menunggu->exists());
         $versi = $store->meta()['versi'];
         $this->assertFalse($store->perlu());
         $this->assertSame('Tidak ada yang perlu dihitung.', $jalan());

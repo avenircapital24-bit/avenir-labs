@@ -49,7 +49,7 @@ class UjiDip
         if (! $this->perlu()) {
             return 'Tidak ada yang perlu diuji.';
         }
-        if ($sebab = $this->store->mengalah()) {
+        if ($sebab = $this->store->mengalah('uji-dip')) {
             return "Ditunda: $sebab";
         }
         $c = $this->catatan();

@@ -113,3 +113,18 @@ for (const [q, v] of [['500 juta', 5e8], ['500 M', 5e8], ['1 miliar', 1e9], ['1 
 assert.ok(K.parse('nilai transaksi minimal 5 M').notes.some(n => /juta/.test(n)), 'M diberi keterangan');
 for (const [v, t] of [[2.5e12, 'Rp2,50 T'], [3.4e9, 'Rp3,4 B'], [12e6, 'Rp12,0 jt'], [-3.4e9, '−Rp3,4 B']]) assert.equal(uang(v), t);
 console.log('OK: screener, konsensus, Picks, tesis, dan pengurai kriteria.');
+
+/* Dropdown buatan sendiri: daftarnya selalu utuh di layar, dan semua <select> diganti. */
+{
+  const { letak } = await import('../../resources/js/WatchlistV3/tampilan/dropdown.js');
+  const hp = { lebar: 390, tinggi: 780 }, isi = { lebar: 260, tinggi: 2000 }, kotak = (left, top, width = 230) => ({ left, top, width, bottom: top + 42 });
+  for (const t of [kotak(140, 120), kotak(140, 700), kotak(300, 400, 80), kotak(-10, 10), kotak(14, 350)]) for (const layar of [hp, { lebar: 320, tinggi: 420 }]) {
+    if (t.bottom > layar.tinggi) continue;
+    const p = letak(t, layar, isi);
+    assert.ok(p.kiri >= 8 && p.kiri + p.lebar <= layar.lebar - 8 && p.atas >= 8 && p.atas + p.tinggi <= layar.tinggi - 4, JSON.stringify([t, layar, p]));
+  }
+  assert.ok(letak(kotak(140, 700), hp, isi).atas < 700, 'dekat dasar layar, daftar membuka ke atas');
+  const baca = f => readFileSync(new URL(`../../resources/js/WatchlistV3/tampilan/${f}`, import.meta.url), 'utf8');
+  assert.match(baca('index.js'), /pasangDropdown\(akar\)/); assert.ok(!/\.wl-\w+ select\b/.test(baca('gaya.css')), 'gaya dropdown bawaan sudah tidak dipakai');
+}
+console.log('OK: dropdown.');

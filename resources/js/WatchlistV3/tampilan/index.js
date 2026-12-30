@@ -4,6 +4,7 @@ import axios from 'axios';
 import { esc, tglPanjang } from '../format.js';
 import { buatAi } from './ai.js';
 import { kosong, salin } from './alat.js';
+import { pasangDropdown } from './dropdown.js';
 import { buatInvesting } from './investing.js';
 import { buatPicks } from './picks.js';
 import { buatTesisTab } from './tesis.js';
@@ -18,10 +19,11 @@ export function pasang(akar, opsi) {
   const ambil = jalur => { if (!simpan.has(jalur)) simpan.set(jalur, http.get('/api/watchlist/v3/' + jalur, { params: { v: opsi.meta.versi }, timeout: 45000 }).then(r => { if (typeof r.data !== 'object') throw { response: { status: 403 } }; return r.data; }).catch(e => { simpan.delete(jalur); throw e; })); return simpan.get(jalur); };
 
   akar.innerHTML = `<header class="wl-kepala"><div><h1>Technical Labs</h1><p>Screener harian, portofolio simulasi Avenir Picks, serta tesis dan forecast teknikal.</p></div><div><p>Data penutupan <b>${tglPanjang(opsi.meta.as_of)}</b></p><div class="wl-aksi"><button type="button" class="wl-tombol" data-bagikan>Bagikan</button><button type="button" class="wl-tombol" data-cetak>Cetak</button></div></div></header>
-    <div class="wl-tab" role="tablist" aria-label="Bagian Technical Labs">${TAB.map(([id, nama]) => `<button type="button" role="tab" id="wl-tab-${id}" aria-controls="wl-isi-${id}" data-tab="${id}">${esc(nama)}${id === 'tesis' && opsi.tesisSegera ? ' <small>segera</small>' : ''}</button>`).join('')}</div>
+    <div class="wl-tab" role="tablist" aria-label="Bagian Technical Labs">${TAB.map(([id, nama]) => `<button type="button" role="tab" id="wl-tab-${id}" aria-controls="wl-isi-${id}" data-tab="${id}">${esc(nama).replace(' &amp; Forecast', '<span> &amp; Forecast</span>')}${id === 'tesis' && opsi.tesisSegera ? ' <small>segera</small>' : ''}</button>`).join('')}</div>
     ${TAB.map(([id]) => `<section role="tabpanel" id="wl-isi-${id}" aria-labelledby="wl-tab-${id}" class="wl-panel" hidden></section>`).join('')}
     <dialog class="wl-dialog" aria-label="Rincian"></dialog><div class="wl-kabar" role="status" hidden></div>`;
   const dlg = akar.querySelector('dialog'), kabarEl = akar.querySelector('.wl-kabar');
+  const lepasDropdown = pasangDropdown(akar);
   let waktu;
 
   const ctx = {
@@ -74,5 +76,5 @@ export function pasang(akar, opsi) {
   dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-tutup]')) dlg.close(); });
   window.addEventListener('hashchange', pindah);
   pindah();
-  return () => { window.removeEventListener('hashchange', pindah); clearTimeout(waktu); if (dlg.open) dlg.close(); akar.innerHTML = ''; };
+  return () => { lepasDropdown(); window.removeEventListener('hashchange', pindah); clearTimeout(waktu); if (dlg.open) dlg.close(); akar.innerHTML = ''; };
 }
