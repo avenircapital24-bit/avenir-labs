@@ -15,6 +15,7 @@ import TabFlow from './Partials/TabFlow.vue';
 import TabRisetArtikel from './Partials/TabRisetArtikel.vue';
 import TabProfile from './Partials/TabProfile.vue';
 import { ambilTeks } from '@/Composables/ambilData.mjs';
+import { ALAMAT_DATA, ALAMAT_MESIN, muatBerkas, unduhDuluan } from '@/terminal/muat-berkas.mjs';
 import { satuan, satuanMiliar, TINGKAT_KMBT } from '@/terminal/satuan.mjs';
 import { susunArus, jenisRingkasan } from '@/terminal/arus-laba-rugi.mjs';
 
@@ -152,6 +153,10 @@ onMounted(() => {
         if (oldDataScript) oldDataScript.remove();
     } catch (e) {}
 
+    // Keduanya mulai diunduh sekarang, bersamaan dengan pustaka grafik di bawah, lalu dijalankan berurutan di initTerminalApp.
+    const versiData = Date.now();
+    unduhDuluan(document, versiData);
+
     const cssLink = document.getElementById('avenir-terminal-css') || document.createElement('link');
     cssLink.rel = 'stylesheet';
     cssLink.href = '/css/avenir-terminal.css?v=' + Date.now();
@@ -236,12 +241,12 @@ onMounted(() => {
             .catch(() => {})
         ]))
         .then(() => {
-            initTerminalApp(loadScriptWithFallback);
+            initTerminalApp(loadScriptWithFallback, versiData);
         })
         .catch((err) => {
             console.warn('Script loading error:', err);
             if (window.jQuery || typeof window['bootTerminal'] === 'function') {
-                initTerminalApp(loadScriptWithFallback);
+                initTerminalApp(loadScriptWithFallback, versiData);
             } else {
                 loadError.value = 'Gagal mengunduh library dependency Terminal (jQuery/Select2/Chart.js). Periksa koneksi internet atau adblocker Anda.';
             }
@@ -268,7 +273,7 @@ onUnmounted(() => {
     document.body.classList.remove('fx-lock');
 });
 
-function initTerminalApp(loadScriptFn) {
+function initTerminalApp(loadScriptFn, versiData) {
     requestAnimationFrame(() => {
         loaderSubtitle.value = 'Menyiapkan Master Dataset Emiten BEI & Engine Grafik...';
         
@@ -281,20 +286,9 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
-        // Data dan mesinnya hanya ada di server sendiri, jadi yang gagal dicoba lagi dengan jeda sebelum halamannya menyerah.
-        const muatSkrip = async (src, id) => {
-            for (const jeda of [1500, 4000, 9000, null]) {
-                try {
-                    return await fetchScript(`${src}?v=${Date.now()}`, id);
-                } catch (e) {
-                    if (jeda === null) throw e;
-                    await new Promise((r) => setTimeout(r, jeda));
-                }
-            }
-        };
         const vCache = Date.now();
-        muatSkrip('/api/terminal/assets/data.js', 'avenir-terminal-data-script')
-            .then(() => muatSkrip('/api/terminal/assets/engine.js', 'avenir-terminal-engine-script'))
+        muatBerkas(fetchScript, `${ALAMAT_DATA}?v=${versiData}`, 'avenir-terminal-data-script')
+            .then(() => muatBerkas(fetchScript, ALAMAT_MESIN, 'avenir-terminal-engine-script'))
             .then(() => fetchScript(`/js/avenir-indicators.js?v=${vCache}`, 'avenir-indicators-script').catch(() => null))
             .then(() => {
                 setTimeout(() => {

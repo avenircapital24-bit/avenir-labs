@@ -111,7 +111,7 @@ class PrivateResearchAndTerminalTest extends TestCase
         $this->assertFileExists($this->temporary.'/app/public/reports/shared.pdf');
     }
 
-    public function test_terminal_assets_require_feature_access_and_are_not_cacheable(): void
+    public function test_terminal_assets_require_feature_access_and_paid_data_is_not_cacheable(): void
     {
         file_put_contents($this->temporary.'/app/terminal/avenir-terminal-data.js', 'window.test = true;');
         file_put_contents($this->temporary.'/app/terminal/terminal-data/TEST.json', '{}');
@@ -128,9 +128,47 @@ class PrivateResearchAndTerminalTest extends TestCase
         $admin->assignRole('admin');
         foreach ($paths as $path) {
             $response = $this->actingAs($admin)->get($path)->assertOk();
+            if ($path === '/api/terminal/assets/engine.js') {
+                continue; // kode program, diuji di bawah
+            }
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $this->assertNull($response->headers->get('ETag'));
         }
         $this->get('/api/terminal/assets/ticker/ABSENT.json')->assertNotFound();
         $this->assertFileDoesNotExist(public_path('js/avenir-terminal-engine.js'));
+    }
+
+    public function test_terminal_engine_is_revalidated_with_access_check_and_both_scripts_are_compressed(): void
+    {
+        $data = 'window.test = "'.str_repeat('angka ', 2000).'";';
+        $asal = $this->temporary.'/app/terminal/avenir-terminal-data.js';
+        file_put_contents($asal, $data);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $reader = User::factory()->create();
+        $reader->assignRole('user');
+        $gzip = ['Accept-Encoding' => 'gzip, br'];
+        $isi = fn ($r) => file_get_contents($r->baseResponse->getFile()->getPathname());
+
+        $mesin = $this->actingAs($admin)->get('/api/terminal/assets/engine.js', $gzip)->assertOk()->assertHeader('Content-Encoding', 'gzip');
+        $this->assertStringContainsString('private', $mesin->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-cache', $mesin->headers->get('Cache-Control'));
+        $this->assertStringNotContainsString('no-store', $mesin->headers->get('Cache-Control'));
+        $this->assertSame(file_get_contents(resource_path('js/terminal/avenir-terminal-engine.js')), gzdecode($isi($mesin)));
+
+        $tanda = $gzip + ['If-None-Match' => $mesin->headers->get('ETag')];
+        $this->actingAs($admin)->get('/api/terminal/assets/engine.js', $tanda)->assertStatus(304);
+        $this->actingAs($admin)->get('/api/terminal/assets/engine.js', ['If-None-Match' => 'W/"lama"'] + $gzip)->assertOk();
+        $this->actingAs($reader)->getJson('/api/terminal/assets/engine.js', $tanda)->assertForbidden(); // salinan lama tidak membuka akses
+
+        $padat = $this->actingAs($admin)->get('/api/terminal/assets/data.js', $gzip)->assertOk()->assertHeader('Content-Encoding', 'gzip');
+        $this->assertStringContainsString('no-store', $padat->headers->get('Cache-Control'));
+        $this->assertSame($data, gzdecode($isi($padat)));
+        $polos = $this->actingAs($admin)->get('/api/terminal/assets/data.js', ['Accept-Encoding' => 'identity'])->assertOk()->assertHeaderMissing('Content-Encoding');
+        $this->assertSame($data, $isi($polos));
+
+        file_put_contents($asal, 'window.test = 2;');
+        touch($asal, time() + 60);
+        $this->assertSame('window.test = 2;', gzdecode($isi($this->actingAs($admin)->get('/api/terminal/assets/data.js', $gzip)->assertOk())));
     }
 }
