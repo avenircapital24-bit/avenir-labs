@@ -101,6 +101,13 @@ class Internasional
         $this->proyeksi($X, $Y);
         $this->pasar($X, self::indeks($K, $B, $sumber), $ihsg);
         self::tandaiLama($X, $K, $B, $ihsg, $sumber, $sehat, $kini);
+        // Lisensi KOSPI (KOGL Tipe 1) mewajibkan sumbernya disebut di halaman yang menampilkannya.
+        $X['atribusi'] = '';
+        foreach (['idx_ks11' => [SumberKorea::NAMA, 'KOSPI: Financial Services Commission Korea, data.go.kr (KOGL Type 1).'], 'idx_csi' => [SumberCsi::NAMA, 'CSI 300: China Securities Index.']] as $k => [$nama, $teks]) {
+            $s = $sumber[$k] ?? [];
+            ksort($s);
+            $X['atribusi'] = trim($X['atribusi'].' '.(str_contains((string) end($s), $nama) ? $teks : ''));
+        }
         $this->jadwal($X, $K, $kini);
         $this->lintasAset($X, $B, $Y, $wti);
 

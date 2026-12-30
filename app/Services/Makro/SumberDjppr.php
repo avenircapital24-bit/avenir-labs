@@ -17,7 +17,7 @@ class SumberDjppr
 
     private const BERKAS = '#^https://api-djppr\.kemenkeu\.go\.id/web/api/v1/media/[0-9A-F-]{36}$#i';
 
-    private const BULAN = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'mei' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'agu' => 8, 'agt' => 8, 'sep' => 9, 'oct' => 10, 'okt' => 10, 'nov' => 11, 'dec' => 12, 'des' => 12];
+    public const BULAN = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'mei' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'agu' => 8, 'agt' => 8, 'sep' => 9, 'oct' => 10, 'okt' => 10, 'nov' => 11, 'dec' => 12, 'des' => 12];
 
     private const TENOR = [5 => 'sbn_5y', 10 => 'sbn_10y', 15 => 'sbn_15y', 20 => 'sbn_20y'];
 

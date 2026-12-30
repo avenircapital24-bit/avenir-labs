@@ -5,9 +5,12 @@ namespace App\Console\Commands;
 use App\Models\MacroSeries;
 use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\Simpanan;
+use App\Services\Makro\SumberCsi;
 use App\Services\Makro\SumberDjppr;
 use App\Services\Makro\SumberFred;
 use App\Services\Makro\SumberIndeks;
+use App\Services\Makro\SumberKorea;
+use App\Services\Makro\SumberPhei;
 use App\Services\Makro\SumberResmi;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -66,9 +69,9 @@ class SyncMacroDailyCommand extends Command
         $fred = SumberFred::tarik(! is_int($resmi['US Treasury']), $historyLimit);
         $this->line('  FRED: '.(is_int($fred) ? "{$fred} baris baru" : $fred));
 
-        // 4. Sumber yang pemiliknya minta izin tayang. Tanpa izin di MAKRO_IZIN keduanya dilewati dan angka lamanya tidak disentuh.
+        // 4. Sumber yang pemiliknya minta izin tayang. Tanpa izin di MAKRO_IZIN semuanya dilewati dan angka lamanya tidak disentuh. KOSPI sesudah FMP, dan hanya bila kuncinya terisi.
         $berizin = [];
-        foreach ([SumberIndeks::NAMA => SumberIndeks::tarik(...), 'DJPPR' => SumberDjppr::tarik(...)] as $nama => $f) {
+        foreach ([SumberIndeks::NAMA => SumberIndeks::tarik(...), SumberKorea::NAMA => SumberKorea::tarik(...), SumberCsi::NAMA => SumberCsi::tarik(...), 'DJPPR' => SumberDjppr::tarik(...), SumberPhei::NAMA => SumberPhei::tarik(...)] as $nama => $f) {
             try {
                 $berizin[$nama] = $f();
             } catch (\Throwable $e) {

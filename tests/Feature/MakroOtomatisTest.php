@@ -49,7 +49,7 @@ class MakroOtomatisTest extends TestCase
         return function ($r) use ($isi) {
             parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
 
-            return isset($isi[$q['symbol']]) ? Http::response($isi[$q['symbol']]) : Http::response(['Error Message' => 'rusak'], 402);
+            return isset($isi[$q['symbol']]) ? Http::response($isi[$q['symbol']]) : Http::response(['Error Message' => 'rusak'], 500);
         };
     }
 

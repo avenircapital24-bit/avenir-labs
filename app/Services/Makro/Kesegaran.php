@@ -14,7 +14,7 @@ class Kesegaran
     private const LIBUR_PANJANG = 10;
 
     /** Potongan nama sumber di tabel => nama di CatatanTarik */
-    private const PENARIK = ['(JISDOR)' => 'JISDOR', 'US Treasury' => 'US Treasury', 'Bank of New York' => 'New York Fed', SumberIndeks::NAMA => SumberIndeks::NAMA, 'lewat FRED' => 'FRED', 'DJPPR' => 'DJPPR'];
+    private const PENARIK = ['(JISDOR)' => 'JISDOR', 'US Treasury' => 'US Treasury', 'Bank of New York' => 'New York Fed', SumberIndeks::NAMA => SumberIndeks::NAMA, SumberKorea::NAMA => SumberKorea::NAMA, SumberCsi::NAMA => SumberCsi::NAMA, 'lewat FRED' => 'FRED', 'DJPPR' => 'DJPPR', SumberPhei::NAMA => SumberPhei::NAMA];
 
     /** Pemilik datanya minta izin tertulis sebelum angkanya tampil di situs berbayar. Diisi di server lewat MAKRO_IZIN sesudah izinnya ada. */
     public static function berizin(string $nama): bool

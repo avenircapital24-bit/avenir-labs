@@ -131,7 +131,12 @@ return [
         'key' => env('FMP_API_KEY'),
     ],
 
-    // Sumber makro yang pemiliknya sudah memberi izin tayang, dipisah koma: fmp, djppr, spdji, nasdaq, nikkei, cboe.
+    // KOSPI dari portal data pemerintah Korea.
+    'data_go_kr' => [
+        'key' => env('DATA_GO_KR_KEY'),
+    ],
+
+    // Sumber makro yang pemiliknya sudah memberi izin tayang, dipisah koma: fmp, djppr, phei, csi, spdji, nasdaq, nikkei, cboe.
     'makro' => [
         'izin' => env('MAKRO_IZIN', ''),
     ],
