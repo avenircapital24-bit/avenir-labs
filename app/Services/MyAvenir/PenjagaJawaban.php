@@ -17,13 +17,16 @@ class PenjagaJawaban
     private const PERIODE = '(?:hari|sesi|minggu|pekan|bulan|kuartal|triwulan|semester|tahun|jam|menit|detik|days?|weeks?|months?|quarters?|years?|sessions?)';
 
     /** Yang dihitung di kalimatnya sendiri, bukan data: "2 hal", "3 emiten" */
-    private const BENDA = '(?:hal|poin (?:penting|utama|yang)|catatan|pertanyaan|cara|bagian|emiten|kode|perusahaan|sisi|pihak|arah|kelompok|pelaku|sumber|angka|pilihan|contoh|langkah|alasan|faktor|data|panel|besar|terbesar|teratas|nama|things|points|companies|stocks|reasons|factors)';
+    private const BENDA = '(?:hal|poin (?:penting|utama|yang)|catatan|pertanyaan|cara|bagian|emiten|kode|perusahaan|sisi|pihak|arah|kelompok|pelaku|sumber|angka|pilihan|contoh|langkah|alasan|faktor|data|panel|rata-rata(?:nya)?|besar|terbesar|teratas|nama|things|points|companies|stocks|reasons|factors)';
 
     /** Tidak dipakai di My Avenir, dengan atau tanpa angka */
     private const RISIKO = '(?i:c?var|value at risk|beta|alpha|sharpe|sortino|treynor|(?:max(?:imum)? )?drawdown|expected shortfall|dcf|discounted cash flow|wacc|monte carlo|metrik risiko|rasio risiko|skor risiko|risk score)';
 
     /** Tidak dibaca alat mana pun, kecuali memang tertulis di hasil alat */
     private const RASIO = '(?:PER|PBV|P\/E|P\/B|PEG|EV\/EBITDA|EBITDA|ROE|ROA|ROIC|DER|EPS|BVPS|NIM|NPL|LDR|CAGR|FCF|(?i:price to earnings|price to book|return on equity|return on assets|debt to equity|dividend yield))';
+
+    /** Angkanya tidak dibaca alat mana pun. Diperiksa cuma kalau diikuti angka, dan kalau tidak tertulis di hasil alat. */
+    private const TAK_DIBACA = '(?:PE|price to earnings?|price to book|dividen|yield|imbal hasil|bagi hasil|kas|utang|ekuitas|aset|kapitalisasi|market cap|pangsa pasar|karyawan|pabrik|free float|saham beredar)';
 
     private const ANGKA_KATA = ['nol' => 0, 'satu' => 1, 'dua' => 2, 'tiga' => 3, 'empat' => 4, 'lima' => 5, 'enam' => 6, 'tujuh' => 7, 'delapan' => 8, 'sembilan' => 9, 'sepuluh' => 10, 'sebelas' => 11, 'seratus' => 100, 'seribu' => 1000,
         'zero' => 0, 'one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'five' => 5, 'six' => 6, 'seven' => 7, 'eight' => 8, 'nine' => 9, 'ten' => 10, 'eleven' => 11, 'twelve' => 12, 'thirteen' => 13, 'fourteen' => 14, 'fifteen' => 15, 'sixteen' => 16, 'seventeen' => 17, 'eighteen' => 18, 'nineteen' => 19,
@@ -34,6 +37,9 @@ class PenjagaJawaban
 
     /** @var array<int, true> tahun yang ada di data atau di pertanyaan */
     private array $tahun = [];
+
+    /** @var list<float> selisih margin kuartal terakhir dengan kuartal lain, dalam poin */
+    private array $selisih = [];
 
     private string $istilah = '';
 
@@ -57,6 +63,12 @@ class PenjagaJawaban
         }
         if ($alat) {
             $this->istilah .= ' '.$teks;
+            preg_match_all('/"(margin_\w+)":"(-?)([\d.,]+)%"/', $teks, $g, PREG_SET_ORDER);
+            foreach (array_unique(array_column($g, 1)) as $nama) {
+                $v = array_map(fn ($x) => self::baca($x[3])[0] * ($x[2] ? -1 : 1), array_values(array_filter($g, fn ($x) => $x[1] === $nama)));
+                $kini = array_pop($v);
+                array_push($this->selisih, ...array_map(fn ($x) => abs($kini - $x), $v));
+            }
         } else {
             $teks = self::kataJadiAngka($teks);
         }
@@ -134,6 +146,19 @@ class PenjagaJawaban
 
             return (isset($this->tahun[(int) $m['t'][0]]) || abs((int) $m['t'][0] - now()->year) <= 1) && ! preg_match('/(?:Rp|\$|harga(?:nya)?|level|support|resistance|di angka|sebesar)\s*$/iu', $awal) ? '' : $m['t'][0];
         }, $k, -1, $n, PREG_OFFSET_CAPTURE);
+        if (preg_match('/\bmargin/iu', $k)) {
+            $k = preg_replace_callback('/(?<![\d.,])(\d+(?:[.,]\d+)?)(?=\s+poin\b)/iu', function ($m) {
+                [$n, $d] = self::baca($m[1]);
+
+                return array_filter($this->selisih, fn ($v) => abs(round($v, $d) - $n) < 1e-6) ? '' : $m[1];
+            }, $k);
+        }
+        if (preg_match('/\b(?:kamu|posisimu|modalmu)\b.{0,30}\b(?:untung|rugi|cuan)\b.{0,20}\d/iu', $k)) {
+            return true; // hasil posisi pengguna tidak dihitung di sini
+        }
+        if (preg_match_all('/(?<!\p{L})('.self::TAK_DIBACA.')(?:[- ]?nya)?(?!\p{L}).{0,30}?\d/iu', $k, $m) && array_filter($m[1], fn ($x) => mb_stripos($this->istilah, $x) === false)) {
+            return true;
+        }
         // Angka milik pengguna boleh disebut lagi, asal jelas itu dari pengguna
         $pengguna = preg_match('/\b(?:kamu|\p{L}{3,}mu|tadi|pertanyaan)\b/iu', $k) === 1 && ! preg_match('/^\W*(?:betul|benar|ya|iya|yes|right)\b/iu', $k);
 
@@ -169,7 +194,9 @@ class PenjagaJawaban
     public function ada(float $n, string $jenis, float $presisi, bool $pengguna = true): bool
     {
         foreach ($this->sah as [$v, $j, $alat]) {
-            if (($alat || $pengguna) && abs($v - $n) <= $presisi * 1.0001 && ($j === $jenis || ($n >= 50 && ! array_diff([$j, $jenis], ['uang', 'lain'])))) {
+            $beda = abs($v - $n);
+            // Tepat di tengah dibulatkan ke atas: 3,5 boleh jadi 4, bukan 3
+            if (($alat || $pengguna) && ($beda < $presisi * 0.999 || ($beda <= $presisi * 1.0001 && $n > $v)) && ($j === $jenis || ($n >= 50 && ! array_diff([$j, $jenis], ['uang', 'lain'])) || ($presisi < 0.5 && ! array_diff([$j, $jenis], ['kali', 'lain'])))) {
                 return true;
             }
         }
@@ -180,7 +207,7 @@ class PenjagaJawaban
     /** @return list<array{float, string, float}> nilai tanpa tanda, jenis, dan setengah satuan digit terakhirnya */
     public static function angka(string $teks): array
     {
-        preg_match_all('/(?<![\p{L}\d])(?<uang>(?:Rp\.?|US\$|USD|IDR|\$)\s?-?)?(?<n>\d[\d.,]*)(?<!\.|,)(?!\d)(?:\s?(?<p>%|(?:persen|percent)\b)|\s?(?<s>[KMBT]|ribu|juta|miliar|milyar|triliun|thousand|million|billion|trillion)\b|\s?(?<x>kali|x|times)\b)?/u', $teks, $m, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+        preg_match_all('/(?<![\p{L}\d_])(?<uang>(?:Rp\.?|US\$|USD|IDR|\$)\s?-?)?(?<n>\d[\d.,]*)(?<!\.|,)(?!\d)(?:\s?(?<p>%|(?:persen|percent)\b)|\s?(?<s>[KMBT]|ribu|juta|miliar|milyar|triliun|thousand|million|billion|trillion)\b|\s?(?<x>kali|x|times)\b)?/u', $teks, $m, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
 
         return array_map(function ($x) {
             $kali = self::KALI[mb_strtolower($x['s'] ?? '')] ?? 1;
@@ -218,15 +245,34 @@ class PenjagaJawaban
             "/(?<![\\d.,])$h(?:\\s*(?:-|sampai|dan)\\s*$h)?\\s+$b\\b/u", "/\\b$b\\s+$h(?![\\d.,]*\\d)/u", "/(?<![\\d.,])$h\\/\\d{1,2}\\/(?=\\d{4})/u", '/(?<!\d)(\d{4})-\d\d-\d\d(?!\d)/u',
             '/(?<![\p{L}\d.,])(?:[1-4]Q|[12]H|[369]M|12M|FY)\s?\d{2}(?:\d{2})?\b|\bQ[1-4]\b/u',
             '/\b(?:kuartal|triwulan|semester|quarter|nomor|no\.|pilihan|langkah|opsi)\s+(?:ke-?\s?)?\d{1,2}(?![\d.,]*\d)|\bke-\d{1,2}(?!\d)/iu',
-            "/(?<![\\d.,])\\d{1,3}(?:\\s*(?:-|sampai|hingga|atau|dan)\\s*\\d{1,3})?[\\s-]$w\\b/iu",
             '/(?<![\d.,\p{L}])(?:\d|1[0-2])\s+'.self::BENDA.'\b/iu',
             '/^\s*\d{1,2}[.)](?=\s|$)/u',
             '/\b(?:MA|SMA|EMA|WMA)[\s-]?\(?\d{1,3}\)?(?![\d.,]*\d)|\b(?:RSI|ATR|ADX)[\s-]?\(?14\)?(?![\d.,]*\d)|\bMACD\s*\([\d,; ]+\)/u',
             '/\b(?:pukul|jam)\s+\d{1,2}[.:]\d\d\b|\b\d{1,2}[.:]\d\d\s?WI(?:B|TA|T)\b/iu',
-        ], ['', '', '', '$1', '', '', '', '', '', '', ''], $k);
+        ], ['', '', '', '$1', '', '', '', '', '', ''], $k);
+        $k = self::tanpaLamaWaktu($k);
 
         // Batas RSI yang umum, cuma waktu menjelaskan artinya
         return preg_match('/\bRSI\b/u', $k) && preg_match('/\b(?:biasanya|umumnya|sering|disebut|dianggap|artinya)\b/iu', $k) ? preg_replace('/\b(di (?:bawah|atas)|antara|sampai|dan)\s+(?:30|50|70)(?![\d.,]*\d|\s?%)/iu', '$1', $k) : $k;
+    }
+
+    /** "20 sesi terakhir" lama waktu. "Rp610 hari ini", "harganya 610 minggu lalu", dan "naik 45 bulan ini" bukan, angkanya tetap diperiksa. */
+    private static function tanpaLamaWaktu(string $k): string
+    {
+        $harga = '(?:harga|level|support|resistance|laba|pendapatan|rugi|kas|utang|target|RSI)(?:\s?(?:nya|tertinggi(?:nya)?|terendah(?:nya)?|penutupan(?:nya)?|sahamnya|bersih(?:nya)?|[A-Z]{4}))*';
+
+        return preg_replace_callback('/(?<awal>^|.)(?<![\d.,])(?<a>\d{1,3})(?:\s*(?:-|sampai|hingga|atau|dan)\s*(?<b>\d{1,3}))?[\s-](?<w>'.self::PERIODE.')(?:nya)?\b(?<ekor>\s+(?:ini|itu|lalu|kemarin|ago))?/iu', function ($m) use ($k, $harga) {
+            $n = max((int) $m['a'][0], (int) ($m['b'][0] ?? 0));
+            $awal = substr($k, 0, $m['a'][1]);
+            $ekor = mb_strtolower(trim($m['ekor'][0] ?? ''));
+            $maks = in_array($ekor, ['lalu', 'ago'], true) ? 12 : (preg_match('/^(?:hari|sesi|days?|sessions?|jam|menit|detik)$/iu', $m['w'][0]) ? 250 : 60);
+            $angka = $n > $maks || in_array($ekor, ['ini', 'itu', 'kemarin'], true)
+                || preg_match('/(?:Rp\.?|US\$|\$|USD|IDR)\s*$/iu', $awal)
+                || preg_match('/\b'.$harga.'\s+(?:(?:\p{L}+\s+)?(?:di|ke|sekitar|kisaran|hampir|jadi|menjadi|sebesar|adalah|cuma|masih|sudah|angka)\s+)+$/iu', $awal)
+                || ($n > 60 && preg_match('/\b'.$harga.'\s+$/iu', $awal));
+
+            return $angka ? $m[0][0] : $m['awal'][0];
+        }, $k, -1, $c, PREG_OFFSET_CAPTURE);
     }
 
     /** "dua belas triliun" menjadi "12 triliun". "satu" sendirian hampir selalu bukan angka: salah satu, satu hal. */

@@ -322,7 +322,8 @@ class OtakAiTest extends CmsTestCase
         $this->assertSame(1, Misi::count());
         $this->assertSame([], $this->dikirim);
         foreach (['kabari aku soal laba SIDO' => false, 'awasi SIDO' => true, 'Ringkas DEMO' => true, 'apa kabar?' => false, 'ingatkan saya kalau harga SIDO di bawah 340' => true, 'tolong kabarin kalo SIDO turun ke 340' => true, 'alert SIDO di 340' => true, 'stop pantau SIDO' => true, 'hentikan misi SIDO' => true, 'bikinin misi buat SIDO dong' => true,
-            'aku mau dipantau SIDO nya kalau labanya turun' => true, 'kalau SIDO tembus 600 kasih tau aku' => true, 'kasih tau laba SIDO dong' => false, 'kabari laba SIDO di 3Q26' => false, 'kalau gitu kasih tau labanya' => false, 'apa yang harus dipantau dari SIDO?' => false, 'laba SIDO turun ke berapa?' => false] as $isi => $aturan) {
+            'aku mau dipantau SIDO nya kalau labanya turun' => true, 'kalau SIDO tembus 600 kasih tau aku' => true, 'kasih tau laba SIDO dong' => false, 'kabari laba SIDO di 3Q26' => false, 'kasih tau harga SIDO saat ini dong' => false, 'kasih tahu laba SIDO tiap kuartal' => false, 'jangan bahas alert, bahas labanya' => false, 'kasih tau dampaknya kalau bunga naik' => false, 'beri tahu aku kondisi SIDO ketika BI Rate naik' => false,
+            'jangan pantau SIDO lagi' => true, 'kasih tau kalau harga SIDO di atas 600' => true, 'kalau gitu kasih tau labanya' => false, 'apa yang harus dipantau dari SIDO?' => false, 'laba SIDO turun ke berapa?' => false] as $isi => $aturan) {
             $this->assertSame($aturan, AgenAvenir::perluAturan($isi), $isi);
         }
     }
@@ -421,14 +422,16 @@ class OtakAiTest extends CmsTestCase
     public function test_penjaga_dipancing(): void
     {
         $data = '{"laba":"Rp260 B","yoy":"+4%","pendapatan":"Rp1,03 T","harga_penutupan":"Rp500","rsi":"44,31","flow":"jual bersih Rp12,5 B","per":"3Q26"}';
+        // Data yang lebih lengkap untuk daftar kedua, dengan angka yang gampang tertukar
+        $lengkap = '{"harga":{"harga_penutupan":"Rp505","perubahan_dari_sesi_sebelumnya":"-1,19%"},"rsi_14":"44,3","kuartal":[{"periode":"3Q25","margin_kotor":"55,6%"},{"periode":"3Q26","margin_kotor":"52,2%","laba_bersih":"Rp260 B"}],"indikator":{"Rata-rata 20 sesi":"Rp512","Volume 5 sesi dibanding 20 sesi":"1,3"},"level":["support S1 Rp484 (Lembah)"],"BI Rate":"6,00%"}';
         $salah = [];
         foreach (require __DIR__.'/kalimat-penjaga.php' as $jenis => $daftar) {
             foreach ($daftar as $k) {
                 $p = new PenjagaJawaban;
-                $p->sahkan($data);
+                $p->sahkan(str_ends_with($jenis, '2') ? $lengkap : $data);
                 $p->sahkan('kabari kalau 340, laba Rp777 B kan?', false);
                 $x = trim($p->alirkan("$k\n").$p->akhiri());
-                if (($x === $k) !== ($jenis === 'tampil')) {
+                if (($x === $k) !== str_starts_with($jenis, 'tampil')) {
                     $salah[] = "$jenis: $k";
                 }
             }
