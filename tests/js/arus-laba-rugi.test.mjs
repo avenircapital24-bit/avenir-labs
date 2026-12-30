@@ -362,3 +362,15 @@ test('jenis pendapatan dari lembar xlsx: dipakai kalau semua laporannya ada dan 
     assert.notEqual(coba([{ periode: '2019-1', mata_uang: uang, jenis: [{ nama: 'Kredit', nilai: v }] }], 'ytd', kode).rincian, 'jenis', 'laporannya tidak ada');
   }
 });
+
+test('bank: rincian lembar bunga mengalir ke pendapatan bunga, tidak pernah lewat beban pokok dan laba bruto', () => {
+  const lap = JSON.parse(fs.readFileSync(new URL('./bbca-2q26.json', import.meta.url), 'utf8'));
+  for (const basis of ['ytd', 'q', 'ttm']) {
+    const m = susunArus(lap, { basis }), ke = (a, b) => m.L.some(l => l[0] === a && l[1] === b), id = l => m.N.find(x => x.l === l)?.id, bagian = m.N.filter(x => /^segmen/.test(x.id));
+    if (basis === 'ytd') { assert.deepEqual(bagian.slice(0, 3).map(x => [x.l, +(x.v / 1e12).toFixed(2)]), [['Kredit yang diberikan', 33.65], ['Efek-efek', 13.25], ['Pembiayaan konsumen', 1.68]]); assert.equal(+(bagian.reduce((a, x) => a + x.v, 0) / 1e12).toFixed(2), 49.77); }
+    else assert.equal(bagian.length, 0, 'laporan pembandingnya belum punya rincian');
+    for (const x of bagian) assert.ok(ke(x.id, 'pokok'), x.l);
+    for (const [a, b] of [['pokok', 'Beban bunga'], ['pokok', 'Pendapatan bunga bersih'], ['Pendapatan bunga bersih', 'Pendapatan operasional'], ['Pendapatan dividen', 'Pendapatan operasional'], ['Laba sebelum pencadangan', 'CKPN aset keuangan']]) assert.ok(ke(a === 'pokok' ? a : id(a), id(b)), `${basis}: ${a} ke ${b}`);
+    assert.ok(!m.N.some(x => /beban pokok|laba (bruto|kotor)|jumlah segmen/i.test(x.l)), basis);
+  }
+});
