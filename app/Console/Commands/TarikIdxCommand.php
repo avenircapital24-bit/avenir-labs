@@ -124,16 +124,10 @@ class TarikIdxCommand extends Command
         if (! empty($tickers)) {
             $q->whereIn('kode', array_map('strtoupper', $tickers));
         }
-        foreach ($q->get(['kode', 'fiscal_year', 'period_type']) as $row) {
-            $roman = match ($row->period_type) {
-                'Q1' => 'I',
-                'Q2' => 'II',
-                'Q3' => 'III',
-                'FY', 'Q4', 'Annual' => 'Tahunan',
-                default => null,
-            };
-            if ($roman) {
-                $map["{$row->kode}|{$row->fiscal_year}|{$roman}"] = true;
+        foreach ($q->get(['kode', 'fiscal_year', 'quarter']) as $row) {
+            $norm = IdxXlsxFetcher::normalizePeriod((string) $row->quarter);
+            if ($norm) {
+                $map["{$row->kode}|{$row->fiscal_year}|{$norm[1]}"] = true;
             }
         }
 
