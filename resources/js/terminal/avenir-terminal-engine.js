@@ -337,6 +337,8 @@ function getTerminalChartTheme() {
     axis: isLight ? '#CFDAD3' : '#263F32',
     muted: isLight ? '#52635A' : '#97AEA1',
     text: isLight ? '#101914' : '#ECF3EE',
+    utama: isLight ? '#101411' : '#fafafa',   // garis dan angka emiten yang dibuka
+    median: isLight ? '#A9541A' : '#E09A63',
     cross: isLight ? 'rgba(16, 25, 20, 0.4)' : 'rgba(236, 243, 238, 0.45)',
     tag: isLight ? '#FFFFFF' : '#1C3327',
     level: isLight ? 'rgba(16, 25, 20, 0.12)' : 'rgba(236, 243, 238, 0.08)',
@@ -354,21 +356,38 @@ function tintaGrafik(gelap, terang = gelap) {
   return temaTerang() ? `rgba(16,25,20,${terang})` : `rgba(255,255,255,${gelap})`;
 }
 
-function updateTerminalChartTheme() {
-  if (typeof Chart !== 'undefined' && Chart.instances) {
-    const theme = getTerminalChartTheme();
-    Object.values(Chart.instances).forEach(chart => {
-      chart.options.color = theme.muted;
-      Object.values(chart.scales || {}).forEach(scale => {
-        const options = scale.options;
-        if (options.grid && options.grid.display !== false) options.grid.color = theme.grid;
-        if (options.border && options.border.display !== false) options.border.color = theme.axis;
-        if (options.ticks && options.ticks.display !== false) options.ticks.color = theme.muted;
-      });
-      chart.update('none');
-    });
+/* Warna tema yang ditulis waktu grafik dibuat (sumbu, legenda, judul, titik) ditukar ke tema baru, lalu grafiknya dicat ulang
+   saat itu juga. Data, periode, dan rentangnya tidak disentuh. */
+let _temaGrafik = getTerminalChartTheme(), _gantiTema = false;
+function tukarWarnaGrafik(isi, peta, sudah = new Set()) {
+  if (!isi || typeof isi !== 'object' || sudah.has(isi)) return;
+  sudah.add(isi);
+  for (const k of Object.keys(isi)) {
+    const v = isi[k];
+    if (typeof v === 'string') { if (peta.has(v)) isi[k] = peta.get(v); }
+    else if (v && typeof v === 'object' && k !== 'data' && (Array.isArray(v) || [Object.prototype, null].includes(Object.getPrototypeOf(v)))) tukarWarnaGrafik(v, peta, sudah);
   }
-  window.dispatchEvent(new Event('resize'));
+}
+function updateTerminalChartTheme() {
+  const lama = _temaGrafik, baru = _temaGrafik = getTerminalChartTheme();
+  if (lama.bg === baru.bg) return;
+  const peta = new Map(['bg', 'grid', 'axis', 'muted', 'text', 'utama', 'median'].map(k => [lama[k], baru[k]]));
+  const grafik = Object.values((typeof Chart !== 'undefined' && Chart.instances) || {});
+  grafik.forEach(c => {
+    tukarWarnaGrafik(c.config.options, peta); tukarWarnaGrafik(c.config.data.datasets, peta);
+    const kotak = ((c.config.options || {}).plugins || {}).tooltip;
+    if (kotak && kotak.backgroundColor === lama.tag) kotak.backgroundColor = baru.tag;
+  });
+  // Yang sedang terlihat dicat di frame yang sama dengan pergantian tema, sisanya satu per satu sesudahnya
+  const cat = c => { try { if (c.ctx) c.update('none'); } catch (e) { console.warn('Tema grafik:', e); } };
+  const terlihat = c => { const r = c.canvas && c.canvas.getBoundingClientRect(); return !!r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight; };
+  const nanti = grafik.filter(c => !terlihat(c));
+  grafik.filter(c => !nanti.includes(c)).forEach(cat);
+  const lanjut = () => { const c = nanti.shift(); if (c) { cat(c); requestAnimationFrame(lanjut); } };
+  requestAnimationFrame(lanjut);
+  // Kanvas lain mengecat ulang dirinya lewat resize. Isi tab tidak perlu dibangun ulang, warnanya sudah ikut tema.
+  _gantiTema = true;
+  try { window.dispatchEvent(new Event('resize')); } finally { _gantiTema = false; }
 }
 
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
@@ -1718,7 +1737,7 @@ function renderHero(){
     `Data pasar <b>${DB.enriched}</b> &nbsp;·&nbsp; Risk harian <b>${nRisk}</b> emiten &nbsp;·&nbsp; per <b>${DB.asof}</b>`;
 }
 if(document.getElementById('tbl')){fillSelects();bindFilters();renderPresets();refreshScreen();}
-window.addEventListener('resize',()=>{if(view==='financial'&&active)renderFinancial();});
+window.addEventListener('resize',()=>{if(!_gantiTema&&view==='financial'&&active)renderFinancial();});
 
 /* ===== RISK ENGINE v2 · data harga HARIAN asli (ANTM & ELSA dari CSV) ===== */
 const _RD = {'_dates':[],'e':{}};
@@ -2199,7 +2218,7 @@ function drawRisk(tk){
       ctx.textAlign = kanan ? 'left' : 'right'; ctx.textBaseline = 'alphabetic';
       ctx.fillText('VaR 95% ' + _fPct(S.var95, 2), kanan ? vx + 6 : vx - 6, area.top - 6);
       // label batang ekor, di atas batang tertinggi yang dilewati teksnya
-      ctx.fillStyle = C.mut; ctx.font = fontBase + "px 'system-ui', system-ui"; ctx.textAlign = 'center';
+      ctx.fillStyle = getTerminalChartTheme().muted; ctx.font = fontBase + "px 'system-ui', system-ui"; ctx.textAlign = 'center';
       const lebar = x.getPixelForValue(B.kiri + B.w) - x.getPixelForValue(B.kiri);
       B.batang.forEach(b => {
         if (!b.ekorKiri && !b.ekorKanan) return;
@@ -2218,7 +2237,7 @@ function drawRisk(tk){
     data: { datasets: [
       { label: 'datar', data: [], backgroundColor: _css('datar'), barPercentage: 1, categoryPercentage: .94, stack: 'b', order: 2 },
       { label: 'gerak', data: [], backgroundColor: [], barPercentage: 1, categoryPercentage: .94, stack: 'b', order: 2 },
-      { type: 'line', label: 'normal', data: [], borderColor: _css('normal'), borderWidth: 2, pointRadius: 0,
+      { type: 'line', label: 'normal', data: [], borderColor: () => _css('normal'), borderWidth: 2, pointRadius: 0,
         pointHoverRadius: 0, pointHitRadius: 0, tension: 0, stack: 'n', order: 1 } ] },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
@@ -2477,7 +2496,7 @@ function drawRisk(tk){
   const years=[...new Set(Object.keys(mo).map(k=>k.slice(0,4)))].sort();
   const mn=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const cf=v=>{if(v==null)return 'transparent';const a=Math.min(Math.abs(v)/15,1)*.75+.12;return v>=0?`rgba(34,201,141,${a})`:`rgba(255,92,114,${a})`;};
-  const cfTxt=v=>{if(v==null)return 'inherit';const a=Math.min(Math.abs(v)/15,1)*.75+.12;return document.documentElement.dataset.theme==='light'||a>(v>=0?0.5:0.68)?'#0a0b0d':'#f4f7f5';};
+  const cfTxt=v=>{if(v==null)return 'inherit';const a=Math.min(Math.abs(v)/15,1)*.75+.12;return a>(v>=0?0.5:0.68)?'#0a0b0d':'var(--warna-sel)';};
   let hm='<tr><th></th>'+mn.map(m=>`<th>${m}</th>`).join('')+'</tr>';
   years.forEach(y=>{hm+=`<tr><td class="lbl">${y}</td>`;
     for(let m=1;m<=12;m++){const k=`${y}-${String(m).padStart(2,'0')}`;const v=mo[k];
@@ -2512,7 +2531,7 @@ function drawRisk(tk){
     let tt='<tr><th>Periode</th><th>Total Return</th><th>CAGR</th><th>Volatilitas</th><th>Sharpe</th><th>Max DD</th></tr>';
     ORD.forEach(([k,lbl])=>{
       const t=D.trailing[k];
-      if(!t){ tt+=`<tr><td class="l">${lbl}</td><td class="v" colspan="5" style="color:${C.mut};text-align:right">— data belum mencukupi</td></tr>`; return; }
+      if(!t){ tt+=`<tr><td class="l">${lbl}</td><td class="v" colspan="5" style="color:var(--text-dim);text-align:right">— data belum mencukupi</td></tr>`; return; }
       tt+=`<tr><td class="l">${lbl}</td>`+
           `<td class="v" style="color:${(t.total??0)>=0?C.grn:C.red}">${t.total==null?'—':fmtPct(t.total)}</td>`+
           `<td class="v" style="color:${(t.cagr??0)>=0?C.grn:C.red}">${t.cagr==null?'—':fmtPct(t.cagr)}</td>`+
@@ -4388,7 +4407,7 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
   if ($('taLevels')) {
     const line = (lbl, v, col) => v == null ? '' :
       `<tr><td class="l">${lbl}</td><td class="v" style="color:${col}">${nf(v, 0)}</td>` +
-      `<td class="v" style="color:${C.mut}">${((v / last - 1) * 100).toLocaleString('id-ID', _D1)}%</td></tr>`;
+      `<td class="v" style="color:var(--text-dim)">${((v / last - 1) * 100).toLocaleString('id-ID', _D1)}%</td></tr>`;
     let t = '<tr><th>Level</th><th>Harga</th><th>Jarak</th></tr>';
     (pv ? pv.resistance.slice().reverse() : []).forEach((r, i) => t += line('Resistance ' + (pv.resistance.length - i), r.v, C.red));
     t += line('Harga terakhir', last, 'var(--text)');
@@ -4406,7 +4425,7 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
   if ($('taDiag')) {
     const row = (l, v, c, note) =>
       `<tr><td class="l">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+      `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     const hNote = H == null ? 'data kurang' : H > 0.55 ? 'persisten / trending'
       : H < 0.45 ? 'anti-persisten / mean-reverting' : 'mendekati acak';
     const vNote = VR == null ? 'data kurang' : VR > 1.1 ? 'trending (VR>1)'
@@ -4414,9 +4433,9 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
     const vcAvg = VC.slice(0, 3).reduce((a, b) => a + b, 0) / 3;
     $('taDiag').innerHTML =
       '<tr><th>Diagnostik</th><th>Nilai</th><th>Interpretasi</th></tr>' +
-      row('Hurst exponent', H == null ? '—' : H.toLocaleString('id-ID', _D3), H == null ? C.mut : (H > 0.55 ? C.grn : H < 0.45 ? C.red : C.amb), hNote) +
-      row('Variance ratio (q=5)', VR == null ? '—' : VR.toLocaleString('id-ID', _D3), VR == null ? C.mut : (VR > 1.1 ? C.grn : VR < 0.9 ? C.red : C.amb), vNote) +
-      row('Vol clustering (ACF |r| 1–3)', vcAvg.toLocaleString('id-ID', _D3), vcAvg > 0.15 ? C.amb : C.mut,
+      row('Hurst exponent', H == null ? '—' : H.toLocaleString('id-ID', _D3), H == null ? 'var(--text-dim)' : (H > 0.55 ? C.grn : H < 0.45 ? C.red : C.amb), hNote) +
+      row('Variance ratio (q=5)', VR == null ? '—' : VR.toLocaleString('id-ID', _D3), VR == null ? 'var(--text-dim)' : (VR > 1.1 ? C.grn : VR < 0.9 ? C.red : C.amb), vNote) +
+      row('Vol clustering (ACF |r| 1–3)', vcAvg.toLocaleString('id-ID', _D3), vcAvg > 0.15 ? C.amb : 'var(--text-dim)',
         vcAvg > 0.15 ? 'volatilitas mengelompok' : 'klaster lemah') +
       row('Posisi vs MA200', D.ma200 && lastOf(D.ma200) ? ((last / lastOf(D.ma200) - 1) * 100).toLocaleString('id-ID', _D1) + '%' : '—',
         D.ma200 && lastOf(D.ma200) && last >= lastOf(D.ma200) ? C.grn : C.red,
@@ -4426,14 +4445,14 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
   /* ---------- ringkasan berbasis aturan ---------- */
   if ($('taVerdict')) {
     const R = skorTeknikal({ last, ma20: lastOf(D.ma20), ma50: lastOf(D.ma50), ma200: lastOf(D.ma200), hist: histV, rsi: rsiV, pdi: pdiV, mdi: mdiV });
-    const col = R.skor == null ? C.mut : R.skor >= 1 ? C.grn : R.skor <= -1 ? C.red : C.amb;
+    const col = R.skor == null ? 'var(--text-dim)' : R.skor >= 1 ? C.grn : R.skor <= -1 ? C.red : C.amb;
     const tanda = v => v == null ? '' : v > 0 ? '+1' : v < 0 ? '-1' : '0', h = v => nf(v, v < 100 ? 1 : 0);
     const angka = {
       ma: r => `${h(r.a)} vs ${h(r.b)}`, ma200: r => `${h(r.a)} vs ${h(r.b)}`, macd: r => nf(r.a, Math.abs(r.a) < 10 ? 2 : 0),
       rsi: r => nf(r.a, 1), di: r => `${nf(r.a, 1)} vs ${nf(r.b, 1)}`,
     };
     const baris = R.sinyal.map(r => `<tr><td class="l">${r.nama}<span>${r.nilai == null ? 'data belum cukup' : r.arti}</span></td><td class="v">${r.nilai == null ? '' : angka[r.k](r)}</td>` +
-      `<td class="v" style="color:${r.nilai > 0 ? C.grn : r.nilai < 0 ? C.red : C.mut}">${tanda(r.nilai)}</td></tr>`).join('');
+      `<td class="v" style="color:${r.nilai > 0 ? C.grn : r.nilai < 0 ? C.red : 'var(--text-dim)'}">${tanda(r.nilai)}</td></tr>`).join('');
     const tren = adxV == null ? 'ADX belum bisa dihitung.' : `ADX ${nf(adxV, 1)}, ${adxV >= 25 ? 'tren kuat' : 'tren lemah, arah mudah berbalik'}.`;
     $('taVerdict').innerHTML =
       `<div class="ta-asal">${D.kode || ''} &middot; data ${trTgl(dates[dates.length - 1])}</div>` +
@@ -5037,9 +5056,9 @@ function drawQuantTA(D, C, grid, noLeg, push) {
     const cell = (s, h) => {
       if (!s) return '<td class="v">—</td><td class="v">—</td>';
       const sig = s.t != null && Math.abs(s.t) >= 2;
-      const col = sig ? (s.excess >= 0 ? C.grn : C.red) : C.mut;
+      const col = sig ? (s.excess >= 0 ? C.grn : C.red) : 'var(--text-dim)';
       return `<td class="v" style="color:${col}">${(s.excess > 0 ? '+' : '') + s.excess.toLocaleString('id-ID', _D2)}%</td>` +
-        `<td class="v" style="color:${sig ? col : C.mut}">${s.t == null ? '—' : s.t.toLocaleString('id-ID', _D2)}${sig ? '*' : ''}</td>`;
+        `<td class="v" style="color:${sig ? col : 'var(--text-dim)'}">${s.t == null ? '—' : s.t.toLocaleString('id-ID', _D2)}${sig ? '*' : ''}</td>`;
     };
     let t = '<tr><th class="lt">Sinyal</th><th>N</th><th>Win 5h</th>' +
       H.map(h => `<th>Δ${h}h</th><th>t</th>`).join('') + '</tr>';
@@ -5142,14 +5161,14 @@ function drawQuantTA(D, C, grid, noLeg, push) {
     let t = '<tr><th class="lt">Horizon q</th><th>Variance Ratio</th><th>z</th><th>Interpretasi</th></tr>';
     vrRows.forEach(x => {
       const sig = x.z != null && Math.abs(x.z) >= 1.96;
-      const col = !sig ? C.mut : (x.vr > 1 ? C.grn : C.red);
+      const col = !sig ? 'var(--text-dim)' : (x.vr > 1 ? C.grn : C.red);
       const note = x.vr == null ? 'data kurang'
         : !sig ? 'tidak beda dari acak'
           : x.vr > 1 ? 'momentum (return menerus)' : 'mean reversion (return berbalik)';
       t += `<tr><td class="lt">${x.q} hari</td>` +
         `<td class="v" style="color:${col}">${x.vr == null ? '—' : x.vr.toLocaleString('id-ID', _D3)}</td>` +
         `<td class="v" style="color:${col}">${x.z == null ? '—' : x.z.toLocaleString('id-ID', _D2)}${sig ? '*' : ''}</td>` +
-        `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+        `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     });
     $('qtVR').innerHTML = t;
   }
@@ -5220,16 +5239,16 @@ function drawQuantTA(D, C, grid, noLeg, push) {
   if ($('qtStruct')) {
     const row = (l, v, c, note) =>
       `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+      `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     const upA = avg(runsUp), dnA = avg(runsDn);
     $('qtStruct').innerHTML =
       '<tr><th class="lt">Ukuran</th><th>Nilai</th><th>Catatan</th></tr>' +
       row('Proporsi hari naik', (pUp * 100).toLocaleString('id-ID', _D1) + '%', pUp >= .5 ? C.grn : C.red, `dari ${dirs.length} hari`) +
       row('Rata-rata run naik', upA ? upA.toLocaleString('id-ID', _D2) + ' hari' : '—',
-        (upA && expUp && upA > expUp * 1.1) ? C.grn : C.mut,
+        (upA && expUp && upA > expUp * 1.1) ? C.grn : 'var(--text-dim)',
         expUp ? `harapan acak ${expUp.toLocaleString('id-ID', _D2)} — ${upA > expUp * 1.1 ? 'lebih panjang, ada persistensi' : 'sejalan acak'}` : '') +
       row('Rata-rata run turun', dnA ? dnA.toLocaleString('id-ID', _D2) + ' hari' : '—',
-        (dnA && expDn && dnA > expDn * 1.1) ? C.red : C.mut,
+        (dnA && expDn && dnA > expDn * 1.1) ? C.red : 'var(--text-dim)',
         expDn ? `harapan acak ${expDn.toLocaleString('id-ID', _D2)}` : '') +
       row('Efficiency ratio (20h)', erAvg ? erAvg.toLocaleString('id-ID', _D3) : '—',
         erAvg > .4 ? C.grn : erAvg < .25 ? C.red : C.amb,
@@ -6686,13 +6705,13 @@ function drawQuant(code, R) {
   /* ---------- badges ---------- */
   const bd = [
     ['VOL KONDISIONAL', String(G.cond_vol_now).replace('.', ',') + '%', G.cond_vol_now > G.uncond_vol ? C.red : C.grn, 'saat ini (GARCH)'],
-    ['VOL JANGKA PANJANG', String(G.uncond_vol).replace('.', ',') + '%', C.mut, 'tanpa syarat'],
+    ['VOL JANGKA PANJANG', String(G.uncond_vol).replace('.', ',') + '%', 'var(--text-dim)', 'tanpa syarat'],
     ['PERSISTENSI α+β', nf(G.persist, 3), G.persist > 0.95 ? C.red : C.amb, halfLife ? 'half-life ' + halfLife.toLocaleString('id-ID', _D0) + ' hari' : ''],
     ['t-DISTRIBUSI df', nf(G.tdf, 1), C.amb, G.tdf < 10 ? 'ekor tebal' : 'mendekati normal'],
-    ['LEVERAGE γ', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : C.mut, J.leverage ? 'shock negatif lebih besar' : 'simetris'],
+    ['LEVERAGE γ', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : 'var(--text-dim)', J.leverage ? 'shock negatif lebih besar' : 'simetris'],
     ['PROB NAIK 63H', String(G.final.prob_up).replace('.', ',') + '%', G.final.prob_up >= 50 ? C.grn : C.red, 'dari ' + G.nsim.toLocaleString('id-ID') + ' lintasan'],
     ['PROB TURUN ≥10%', String(G.final.prob_down10).replace('.', ',') + '%', C.red, 'dalam 3 bulan'],
-    ['SESI DIPAKAI', S.n_days, S.n_days < 250 ? C.amb : C.mut, S.n_days < 250 ? 'di bawah 250' : 'memadai'],
+    ['SESI DIPAKAI', S.n_days, S.n_days < 250 ? C.amb : 'var(--text-dim)', S.n_days < 250 ? 'di bawah 250' : 'memadai'],
   ];
   if ($('qlBadges')) $('qlBadges').innerHTML = bd.map(([l, v, c, s]) =>
     `<div class="rsk-bdg"><div class="k">${l}</div><div class="v" style="color:${c}">${v}</div><div class="s">${s}</div></div>`).join('');
@@ -6754,7 +6773,7 @@ function drawQuant(code, R) {
           ctx.beginPath(); ctx.moveTo(a.left, yLR); ctx.lineTo(a.right, yLR); ctx.stroke();
           const x0 = x.getPixelForValue(0); ctx.strokeStyle = 'rgba(122,128,140,.45)'; ctx.setLineDash([3, 3]);
           ctx.beginPath(); ctx.moveTo(x0, a.top); ctx.lineTo(x0, a.bottom); ctx.stroke(); ctx.setLineDash([]);
-          ctx.font = "10px 'system-ui', system-ui"; ctx.fillStyle = C.mut;
+          ctx.font = "10px 'system-ui', system-ui"; ctx.fillStyle = getTerminalChartTheme().muted;
           // label jangka panjang di sisi yang berlawanan dengan ujung prakiraan
           const dibawah = FC[H - 1] > LR; ctx.textAlign = 'right'; ctx.textBaseline = dibawah ? 'top' : 'bottom';
           ctx.fillText('jangka panjang ' + fAng(LR) + '%', a.right - 2, yLR + (dibawah ? 4 : -4));
@@ -6806,7 +6825,7 @@ function drawQuant(code, R) {
           ctx.save(); ctx.font = "9.5px 'system-ui', system-ui"; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           const lab = [['maks', akhirK.max], ['P75', akhirK.p75], ['median', akhirK.median], ['P25', akhirK.p25], ['min', akhirK.min]].map(([t, v]) => ({ t, py: y.getPixelForValue(v) }));
           for (let i = 1; i < lab.length; i++) if (lab[i].py - lab[i - 1].py < 11) lab[i].py = lab[i - 1].py + 11;
-          lab.forEach(l => { ctx.fillStyle = l.t === 'median' ? C.amb : C.mut; ctx.fillText(l.t, xk + 10, l.py); });
+          lab.forEach(l => { ctx.fillStyle = l.t === 'median' ? C.amb : getTerminalChartTheme().muted; ctx.fillText(l.t, xk + 10, l.py); });
           // titik kini berwarna sesuai persentil
           K.forEach((c, i) => { const px = x.getPixelForValue(i), py = y.getPixelForValue(c.current);
             ctx.fillStyle = warnaKini(c.rank); ctx.strokeStyle = getTerminalChartTheme().bg; ctx.lineWidth = 1.5;
@@ -6851,18 +6870,18 @@ function drawQuant(code, R) {
     const lr = 2 * dLL, sig = lr > 3.84;
     const row = (l, v, c, note) =>
       `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+      `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     $('qlModel').innerHTML =
       '<tr><th class="lt">Parameter</th><th>Nilai</th><th>Catatan</th></tr>' +
       row('GARCH α (reaksi shock)', nf(G.alpha, 3), C.amb, 'bobot kejutan kemarin') +
       row('GARCH β (memori)', nf(G.beta, 3), C.amb, 'bobot volatilitas kemarin') +
       row('Persistensi α+β', nf(G.persist, 3), G.persist > 0.95 ? C.red : C.grn,
         G.persist > 0.95 ? 'sangat persisten, guncangan lama mereda' : halfLife ? 'setengah guncangan reda dalam ' + halfLife.toLocaleString('id-ID', _D0) + ' hari' : '') +
-      row('GJR γ (asimetri)', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : C.mut,
+      row('GJR γ (asimetri)', nf(J.gamma, 3), J.gamma > 0.02 ? C.red : 'var(--text-dim)',
         J.gamma > 0.02 ? 'penurunan menaikkan volatilitas lebih besar' : 'efek leverage lemah') +
-      row('Log-likelihood GARCH', nf(J.garchLoglik, 1), C.mut, 'model dasar') +
-      row('Log-likelihood GJR', nf(J.loglik, 1), dLL > 0 ? C.grn : C.mut, 'model asimetris') +
-      row('Uji rasio likelihood', nf(lr, 2), sig ? C.grn : C.mut,
+      row('Log-likelihood GARCH', nf(J.garchLoglik, 1), 'var(--text-dim)', 'model dasar') +
+      row('Log-likelihood GJR', nf(J.loglik, 1), dLL > 0 ? C.grn : 'var(--text-dim)', 'model asimetris') +
+      row('Uji rasio likelihood', nf(lr, 2), sig ? C.grn : 'var(--text-dim)',
         sig ? 'GJR signifikan lebih baik (LR > 3,84)' : 'tambahan asimetri tidak signifikan');
   }
 
@@ -6871,7 +6890,7 @@ function drawQuant(code, R) {
   if (RG && $('qlRegime')) {
     const row = (l, v, c, note) =>
       `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+      `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     const turb = RG.nowState !== 'Tenang';
     $('qlRegime').innerHTML =
       '<tr><th class="lt">Rezim</th><th>Nilai</th><th>Catatan</th></tr>' +
@@ -7253,7 +7272,7 @@ function drawAlgo() {
       `<div class="alg-cmp">` +
       `<div class="alg-cmp-i"><span class="k">Strategi nyata</span><span class="v" style="color:${C.blu}">${realRate.toLocaleString('id-ID', _D1)}%</span><span class="s">${pass}/${tot} lolos</span></div>` +
       `<div class="alg-cmp-x">vs</div>` +
-      `<div class="alg-cmp-i"><span class="k">Sinyal acak</span><span class="v" style="color:${C.mut}">${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1) + '%'}</span><span class="s">${NB ? NB.pass + '/' + NB.tot + ' lolos' : ''}</span></div>` +
+      `<div class="alg-cmp-i"><span class="k">Sinyal acak</span><span class="v" style="color:var(--text-dim)">${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1) + '%'}</span><span class="s">${NB ? NB.pass + '/' + NB.tot + ' lolos' : ''}</span></div>` +
       `</div>` +
       `<p>${verdict === 'TIDAK LOLOS'
         ? `Sinyal acak yang dijalankan melalui protokol seleksi yang <b>sama persis</b> ${nullRate != null && nullRate > realRate ? 'justru lolos lebih sering' : 'lolos sama seringnya'} (${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1)}%) ${nullRate != null && nullRate > realRate ? 'daripada' : 'dengan'} strategi teknikal (${realRate.toLocaleString('id-ID', _D1)}%). Artinya kelolosan yang muncul tidak dapat dibedakan dari kebetulan, dan tidak ada dasar untuk menerbitkan sinyal beli/jual dari aturan-aturan ini.`
@@ -7274,10 +7293,10 @@ function drawAlgo() {
       const ms = med(v.sh), mc = med(v.cagr), mb = med(v.bh);
       const beat = mc != null && mb != null && mc > mb;
       t += `<tr><td class="lt">${k}</td>` +
-        `<td class="v" style="color:${v.pass ? C.amb : C.mut}">${v.pass}/${v.tot}</td>` +
-        `<td class="v" style="color:${(ms || 0) > 0.3 ? C.grn : (ms || 0) < 0 ? C.red : C.mut}">${nf(ms)}</td>` +
+        `<td class="v" style="color:${v.pass ? C.amb : 'var(--text-dim)'}">${v.pass}/${v.tot}</td>` +
+        `<td class="v" style="color:${(ms || 0) > 0.3 ? C.grn : (ms || 0) < 0 ? C.red : 'var(--text-dim)'}">${nf(ms)}</td>` +
         `<td class="v" style="color:${beat ? C.grn : C.red}">${pc(mc)}</td>` +
-        `<td class="v" style="color:${C.mut}">${pc(mb)}</td>` +
+        `<td class="v" style="color:var(--text-dim)">${pc(mb)}</td>` +
         `<td class="v">${med(v.tr) == null ? '—' : med(v.tr)}</td></tr>`;
     });
     $('algBoard').innerHTML = t;
@@ -7296,7 +7315,7 @@ function drawAlgo() {
       rows.sort((a, b) => b.oos.sharpe - a.oos.sharpe).forEach(r => {
         t += `<tr><td class="lt" style="font-weight:600;color:var(--text)">${r.code}</td>` +
           `<td class="lt">${r.fam}<span class="own-cls">${r.label}</span></td>` +
-          `<td class="v" style="color:${r.posNow ? C.grn : C.mut}">${r.posNow ? 'LONG' : 'CASH'}</td>` +
+          `<td class="v" style="color:${r.posNow ? C.grn : 'var(--text-dim)'}">${r.posNow ? 'LONG' : 'CASH'}</td>` +
           `<td class="v" style="color:${r.oos.cagr > 0 ? C.grn : C.red}">${pc(r.oos.cagr)}</td>` +
           `<td class="v">${nf(r.oos.sharpe)}</td>` +
           `<td class="v" style="color:${C.red}">${pc(r.oos.maxdd)}</td>` +
@@ -7325,8 +7344,8 @@ function drawAlgo() {
       let t = '<tr><th class="lt">Strategi</th><th>CAGR IS</th><th>Sharpe IS</th><th>CAGR OOS</th><th>Sharpe OOS</th><th>Max DD OOS</th><th>Transaksi</th><th>Win</th><th>Status</th></tr>';
       A.rows.forEach(r => {
         t += `<tr><td class="lt">${r.fam}<span class="own-cls">${r.label}</span></td>` +
-          `<td class="v" style="color:${C.mut}">${pc(r.is.cagr)}</td>` +
-          `<td class="v" style="color:${C.mut}">${nf(r.is.sharpe)}</td>` +
+          `<td class="v" style="color:var(--text-dim)">${pc(r.is.cagr)}</td>` +
+          `<td class="v" style="color:var(--text-dim)">${nf(r.is.sharpe)}</td>` +
           `<td class="v" style="color:${r.oos.cagr > 0 ? C.grn : C.red}">${pc(r.oos.cagr)}</td>` +
           `<td class="v" style="color:${(r.oos.sharpe || 0) > 0.3 ? C.grn : C.red}">${nf(r.oos.sharpe)}</td>` +
           `<td class="v" style="color:${C.red}">${pc(r.oos.maxdd)}</td>` +
@@ -8043,7 +8062,7 @@ function drawPola() {
         const x = r.h[hz];
         if (!x) { t += '<td class="v">—</td><td class="v">—</td><td class="v">—</td>'; return; }
         const sig = x.t != null && Math.abs(x.t) >= 2;
-        const col = sig ? (x.excess >= 0 ? C.grn : C.red) : C.mut;
+        const col = sig ? (x.excess >= 0 ? C.grn : C.red) : 'var(--text-dim)';
         t += `<td class="v" style="color:${col}">${pc(x.excess)}</td>` +
           `<td class="v" style="color:${x.thin ? C.amb : col}">${x.thin ? '<span class="qt-warn">N kecil</span>' : nf(x.t) + (sig ? '*' : '')}</td>` +
           `<td class="v" style="color:${x.win >= 50 ? C.grn : C.red}">${x.win.toLocaleString('id-ID', _D0)}%</td>`;
@@ -8079,7 +8098,7 @@ function drawPola() {
             `<td class="v">${Math.round(p.level).toLocaleString('id-ID')}</td>`;
           H.forEach(hz => {
             const i = p.confirm;
-            if (i + hz >= D.close.length) { t += '<td class="v" style="color:' + C.mut + '">berjalan</td>'; return; }
+            if (i + hz >= D.close.length) { t += '<td class="v" style="color:var(--text-dim)">berjalan</td>'; return; }
             const r = (D.close[i + hz] / D.close[i] - 1) * 100;
             const eff = d.dir === 1 ? r : -r;      // dinilai dari sisi posisi yang disarankan pola
             t += `<td class="v" style="color:${eff >= 0 ? C.grn : C.red}">${pc(eff, 1)}</td>`;
@@ -8259,9 +8278,9 @@ function drawFundAnalysis(code) {
       for (let i = 4; i < arr.length; i++) { const g = fnYoY(arr, i); if (g != null) { tot++; if (g > 0) hit++; } }
       return `<tr><td class="lt">${nama}</td>` +
         `<td class="v">${unit === 'uang' ? _fmtM(l.v) : nf(l.v, 1) + (unit || '')}</td>` +
-        `<td class="v" style="color:${yoy == null ? C.mut : yoy >= 0 ? C.grn : C.red}">${pc(yoy)}${yoyLbl}</td>` +
-        `<td class="v" style="color:${qoq == null ? C.mut : qoq >= 0 ? C.grn : C.red}">${pc(qoq)}</td>` +
-        `<td class="v" style="color:${C.mut}">${tot ? hit + '/' + tot + ' kuartal' : '—'}</td></tr>`;
+        `<td class="v" style="color:${yoy == null ? 'var(--text-dim)' : yoy >= 0 ? C.grn : C.red}">${pc(yoy)}${yoyLbl}</td>` +
+        `<td class="v" style="color:${qoq == null ? 'var(--text-dim)' : qoq >= 0 ? C.grn : C.red}">${pc(qoq)}</td>` +
+        `<td class="v" style="color:var(--text-dim)">${tot ? hit + '/' + tot + ' kuartal' : '—'}</td></tr>`;
     };
     $('faGrowth').innerHTML =
       `<tr><th class="lt">Pos</th><th>Kuartal terakhir</th><th>YoY</th><th>QoQ</th><th>Tumbuh YoY</th></tr>` +
@@ -8286,7 +8305,7 @@ function drawFundAnalysis(code) {
     const roeCalc = (margin != null && turn != null && lev != null) ? margin / 100 * turn * lev * 100 : null;
     const roeRep = fnLast(F.roe) ? fnLast(F.roe).v : null;
     const row = (l, v, note, c) => `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+      `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     $('faDupont').innerHTML =
       '<tr><th class="lt">Komponen</th><th>Nilai</th><th>Arti</th></tr>' +
       row('Margin laba bersih', margin == null ? '—' : nf(margin, 2) + '%', 'laba per rupiah pendapatan', margin >= 0 ? C.grn : C.red) +
@@ -8294,7 +8313,7 @@ function drawFundAnalysis(code) {
       row('Leverage (aset/ekuitas)', lev == null ? '—' : nf(lev, 2) + '×', lev > 5 ? 'sangat bergantung utang' : lev > 2.5 ? 'leverage sedang' : 'leverage rendah', lev > 5 ? C.red : C.amb) +
       row('ROE hasil perkalian', roeCalc == null ? '—' : nf(roeCalc, 2) + '%', 'margin × perputaran × leverage', C.blu) +
       row('ROE dilaporkan', roeRep == null ? '—' : nf(roeRep, 2) + '%',
-        (roeCalc != null && roeRep != null && Math.abs(roeCalc - roeRep) > 3) ? 'selisih besar — basis TTM vs pelaporan berbeda' : 'sejalan', C.mut);
+        (roeCalc != null && roeRep != null && Math.abs(roeCalc - roeRep) > 3) ? 'selisih besar — basis TTM vs pelaporan berbeda' : 'sejalan', 'var(--text-dim)');
     if ($('faDupontNote')) $('faDupontNote').textContent =
       ttmRev == null ? 'Perhitungan TTM butuh 4 kuartal berurutan; sebagian kuartal belum tersedia sehingga margin dan perputaran tidak dihitung.'
         : 'Margin dan perputaran memakai basis TTM (4 kuartal terakhir); leverage memakai neraca periode terakhir.';
@@ -8334,8 +8353,8 @@ function drawFundAnalysis(code) {
         t += `<tr><td class="lt">${nama}</td>` +
           `<td class="v" style="color:${better ? C.grn : C.red}">${nf(me, 2)}${u}</td>` +
           `<td class="v" style="color:${C.amb}">${nf(sub, 2)}${u}</td>` +
-          `<td class="v" style="color:${C.mut}">${sec == null ? '—' : nf(sec, 2) + u}</td>` +
-          `<td class="v" style="color:${C.mut}">${pasar == null ? '—' : nf(pasar, 2) + u}</td>` +
+          `<td class="v" style="color:var(--text-dim)">${sec == null ? '—' : nf(sec, 2) + u}</td>` +
+          `<td class="v" style="color:var(--text-dim)">${pasar == null ? '—' : nf(pasar, 2) + u}</td>` +
           `<td class="v" style="color:${better ? C.grn : C.red}">${higher ? 'di atas' : 'di bawah'} sub-sektor` +
           `${gap == null ? '' : ' ' + gap.toLocaleString('id-ID', _D0) + '%'}</td></tr>`;
       });
@@ -8350,7 +8369,7 @@ function drawFundAnalysis(code) {
   if ($('faQuality')) {
     const i = fnLast(F.eq) ? fnLast(F.eq).i : -1;
     const row = (l, v, c, note) => `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
-      `<td class="v" style="color:${C.mut};font-weight:400">${note}</td></tr>`;
+      `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     // porsi laba milik pemegang saham induk
     const ni = ni_q[i] != null ? ni_q[i] : (lastNi ? lastNi.v : null);
     const po = po_q[i] != null ? po_q[i] : null;
@@ -8370,17 +8389,17 @@ function drawFundAnalysis(code) {
     $('faQuality').innerHTML =
       '<tr><th class="lt">Ukuran</th><th>Nilai</th><th>Catatan</th></tr>' +
       row('Laba milik pemilik induk', share == null ? '—' : nf(share, 1) + '%',
-        share == null ? C.mut : share > 90 ? C.grn : share > 70 ? C.amb : C.red,
+        share == null ? 'var(--text-dim)' : share > 90 ? C.grn : share > 70 ? C.amb : C.red,
         share == null ? 'tidak tersedia' : share > 90 ? 'nyaris seluruhnya milik induk' : 'sebagian mengalir ke kepentingan nonpengendali') +
-      row('Pertumbuhan ekuitas YoY', pc(eqG), eqG == null ? C.mut : eqG >= 0 ? C.grn : C.red,
+      row('Pertumbuhan ekuitas YoY', pc(eqG), eqG == null ? 'var(--text-dim)' : eqG >= 0 ? C.grn : C.red,
         (eqG != null && asG != null) ? (eqG >= asG ? 'tumbuh secepat atau melebihi aset' : 'lebih lambat dari aset (' + pc(asG) + ') — leverage naik') : '') +
       row('Kuartal rugi', nQ ? lossQ + ' dari ' + nQ : '—', lossQ ? C.red : C.grn,
         lossQ ? 'ada kuartal dengan laba bersih negatif' : 'tidak ada kuartal rugi pada rentang ini') +
       row('Volatilitas laba (CV)', cv == null ? '—' : nf(cv, 0) + '%', cv > 60 ? C.red : cv > 30 ? C.amb : C.grn,
         cv == null ? '' : cv > 60 ? 'laba sangat berfluktuasi antar kuartal' : cv > 30 ? 'fluktuasi sedang' : 'laba relatif stabil') +
-      row('D/E terakhir', der == null ? '—' : nf(der, 2) + '×', der == null ? C.mut : der > 3 ? C.red : der > 1.5 ? C.amb : C.grn,
+      row('D/E terakhir', der == null ? '—' : nf(der, 2) + '×', der == null ? 'var(--text-dim)' : der > 3 ? C.red : der > 1.5 ? C.amb : C.grn,
         der == null ? '' : der > 3 ? 'utang jauh melebihi ekuitas' : der > 1.5 ? 'utang di atas ekuitas' : 'struktur modal konservatif') +
-      row('Ekuitas', eq == null ? '—' : _fmtM(eq), eq != null && eq < 0 ? C.red : C.mut,
+      row('Ekuitas', eq == null ? '—' : _fmtM(eq), eq != null && eq < 0 ? C.red : 'var(--text-dim)',
         eq != null && eq < 0 ? 'EKUITAS NEGATIF — kewajiban melampaui aset' : '');
   }
 
@@ -9788,10 +9807,9 @@ function drawValuation(code) {
   const mktLatestVal = (mktHist && mktHist.length > 0) ? (() => { for (let i = mktHist.length - 1; i >= 0; i--) if (mktHist[i] != null) return mktHist[i]; return null; })() : null;
 
   const secLabel = (secName === 'Energy' || secName === 'Energi') ? 'Energi' : secName;
-  const isLight = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.theme === 'light');
   const isHeroLoss = (M === 'pe' && isLoss);
   // Emiten: putih di dark theme, hitam di light theme. Rugi tetap merah.
-  const heroColor = isHeroLoss ? '#ff5c72' : (isLight ? '#101411' : '#fafafa');
+  const heroColor = isHeroLoss ? '#ff5c72' : 'var(--warna-emiten)';
 
   // Kembalikan blok 6 KPI dengan tampilan kartu rapi & responsif (mobile & desktop) tanpa sub-sektor
   if ($('vlHead')) {
@@ -9806,7 +9824,7 @@ function drawValuation(code) {
     const mktValTxt = mktLatestVal != null ? nf(mktLatestVal) + '×' : '—';
 
     $('vlHead').innerHTML =
-      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${heroColor};box-shadow:0 0 5px ${heroColor}66;"></span>${MN} TTM</span><span class="v" style="color:${heroColor};font-weight:700;">${curDisplay}</span></div>` +
+      `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:${heroColor};box-shadow:0 0 5px color-mix(in srgb, ${heroColor} 40%, transparent);"></span>${MN} TTM</span><span class="v" style="color:${heroColor};font-weight:700;">${curDisplay}</span></div>` +
       `<div class="vl-kpi"><span class="k">Status</span><span class="v" style="color:${statusCol};"><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${statusCol}18;border:1px solid ${statusCol}44;font-size:12px;line-height:1.4;">${valStatus}</span></span></div>` +
       `<div class="vl-kpi"><span class="k">Persentil</span><span class="v">${pctlVal == null ? '—' : pctlVal.toLocaleString('id-ID', _D0) + '%'}</span></div>` +
       `<div class="vl-kpi"><span class="k" style="display:flex;align-items:center;gap:5px;"><span style="width:6px;height:6px;border-radius:50%;background:rgba(0,245,155,0.7);"></span>Kisaran Wajar</span><span class="v" style="color:#e2e8f0;">${band ? nf(band[0], 1) + '–' + nf(band[1], 1) + '×' : '—'}</span></div>` +
@@ -9909,7 +9927,7 @@ function drawValuation(code) {
     // Garisnya hanya nilai positif. Yang ekstrem dipotong di tepi atas supaya sumbunya tetap terbaca, dan masa rugi jadi pita di dasar grafik.
     const batasSumbu = _batasSumbuValuasi(valid, M, hi), rugi = arr.map(v => M === 'pe' && v != null && v < 0);
     const garis = arr.map(v => v > 0 ? Math.min(v, batasSumbu) : null);
-    const warnaGaris = isLight ? '#101411' : '#fafafa';
+    const warnaGaris = theme.utama;
     const smoothArr = smoothValuationSeries(garis, 3, true);
     const smoothSubHist = smoothValuationSeries(cleanSubHist, 4, true);
     const smoothSecHist = smoothValuationSeries(cleanSecHist, 4, true);
@@ -10177,11 +10195,11 @@ function drawValuation(code) {
           while (j + 1 < rugi.length && rugi[j + 1]) j++;
           const kiri = Math.max(a.left, x.getPixelForValue(i)), lebar = Math.max(2, Math.min(a.right, x.getPixelForValue(j)) - kiri);
           ctx.save();
-          ctx.fillStyle = isLight ? 'rgba(214,48,72,.14)' : 'rgba(255,92,114,.2)';
+          ctx.fillStyle = temaTerang() ? 'rgba(214,48,72,.14)' : 'rgba(255,92,114,.2)';
           ctx.fillRect(kiri, a.bottom - 14, lebar, 14);
           ctx.font = '600 10px system-ui, sans-serif';
           if (lebar > ctx.measureText('rugi').width + 6) {
-            ctx.fillStyle = isLight ? '#b3263c' : '#ff8fa0';
+            ctx.fillStyle = temaTerang() ? '#b3263c' : '#ff8fa0';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.fillText('rugi', kiri + lebar / 2, a.bottom - 7);
           }
@@ -10406,7 +10424,7 @@ function drawValuation(code) {
         if (xMedian != null) {
           ctx.beginPath();
           ctx.setLineDash([5, 4]);
-          ctx.strokeStyle = '#E09A63';
+          ctx.strokeStyle = warna.median;
           ctx.lineWidth = 1.3;
           ctx.moveTo(xMedian, area.top);
           ctx.lineTo(xMedian, area.bottom);
@@ -10414,7 +10432,7 @@ function drawValuation(code) {
           ctx.setLineDash([]);
         }
         if (tataLabel.median) {
-          ctx.fillStyle = '#E09A63';
+          ctx.fillStyle = warna.median;
           ctx.font = fontMedian;
           ctx.fillText(tataLabel.median.teks, tataLabel.median.kotak[0], tataLabel.median.kotak[3] - 2);
         }
@@ -12422,11 +12440,9 @@ function _skGaris(layout) {
   return garis;
 }
 
-function _skBuildSvgMarkup(layout, isDark) {
+function _skBuildSvgMarkup(layout) {
   const { N, W, H, nw, fs, tw, baris, fmt } = layout;
-  const txtMain = isDark ? "#E8F2EB" : "#0F172A";
-  const txtSub = isDark ? "#A3BBAE" : "#475569";
-  const txtLoss = isDark ? "#F28B9C" : "#DC2626";
+  const txtMain = 'var(--sk-utama)', txtSub = 'var(--sk-redup)', txtLoss = 'var(--sk-rugi)';
 
   const paths = _skGaris(layout).map(({ a, b, w, v, d }) => {
     const col = _skWarnaAliran(a, b);
@@ -12513,7 +12529,6 @@ const _skSkalaHp = {};
 
 function _skMountInteractiveCanvas(container, m, code, opts) {
   opts = opts || {};
-  const isDark = document.documentElement.dataset.theme !== 'light' && !document.documentElement.classList.contains('light');
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   // Di HP arahnya sama dengan desktop, dari kiri ke kanan. Kanvasnya lebih lebar dari layar supaya hurufnya terbaca, jadi digeser ke samping.
@@ -12532,16 +12547,14 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   let locked = false;
   let tx = 0, ty = 0, scale = 1, awal = 1, kanvas = 1;
 
-  const tbBg = isDark ? 'rgba(13,22,17,0.92)' : 'rgba(248,250,252,0.95)';
-  const tbBr = isDark ? '#1E3326' : '#CBD5E1';
-  const tbTx = isDark ? '#CFE3D6' : '#1E293B';
-  const tbMut = isDark ? '#8BA092' : '#64748B';
+  // Warnanya variabel CSS (avenir-terminal-rapi.css), jadi ikut tema seketika tanpa digambar ulang
+  const tbBr = 'var(--sk-tepi)', tbTx = 'var(--sk-teks)', tbMut = 'var(--sk-samar)', tombol = 'var(--sk-tombol)';
   const btnCss = `background:transparent;border:1px solid ${tbBr};color:${tbTx};border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;`;
   const modeOnCss = `background:rgba(16,185,129,0.16);border:1px solid #10b981;color:#10b981;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
 
-  const ikonCss = `width:34px;height:34px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};cursor:pointer;`;
-  const modeCss = aktif => `border:none;border-radius:7px;height:28px;padding:0 9px;font-size:12px;font-weight:600;cursor:pointer;${aktif ? (isDark ? 'background:#163024;color:#4cc98d;' : 'background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,.08);') : `background:transparent;color:${tbMut};`}`;
-  const pilihMode = `<div class="sk-mode" style="display:inline-flex;align-items:center;padding:2px;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0b1510' : '#f1f5f9'};gap:2px;">
+  const ikonCss = `width:34px;height:34px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid ${tbBr};border-radius:9px;background:${tombol};color:${tbTx};cursor:pointer;`;
+  const modeCss = aktif => `border:none;border-radius:7px;height:28px;padding:0 9px;font-size:12px;font-weight:600;cursor:pointer;${aktif ? 'background:var(--sk-aktif);color:var(--sk-aktif-teks);box-shadow:var(--sk-aktif-bayang);' : `background:transparent;color:${tbMut};`}`;
+  const pilihMode = `<div class="sk-mode" style="display:inline-flex;align-items:center;padding:2px;border:1px solid ${tbBr};border-radius:9px;background:var(--sk-wadah);gap:2px;">
         <button type="button" data-act="mode-compact" style="${modeCss(_skViewMode === 'compact')}">Ringkas</button>
         <button type="button" data-act="mode-detailed" style="${modeCss(_skViewMode === 'detailed')}">Detail</button>
       </div>`;
@@ -12551,15 +12564,15 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
 
   const mobileBottomBar = `
     <div class="sk-geser" style="height:12px;display:flex;align-items:center;">
-      <div style="flex:1;height:4px;border-radius:99px;background:${isDark ? '#1a2c22' : '#e2e8f0'};position:relative;overflow:hidden"><i style="position:absolute;top:0;bottom:0;left:0;width:30%;border-radius:99px;background:#10b981"></i></div>
+      <div style="flex:1;height:4px;border-radius:99px;background:var(--sk-jejak);position:relative;overflow:hidden"><i style="position:absolute;top:0;bottom:0;left:0;width:30%;border-radius:99px;background:#10b981"></i></div>
     </div>
     <div class="sk-bottom-bar" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-      <div style="display:inline-flex;align-items:center;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};overflow:hidden;">
+      <div style="display:inline-flex;align-items:center;border:1px solid ${tbBr};border-radius:9px;background:${tombol};overflow:hidden;">
         <button type="button" data-act="zoom-out" aria-label="Perkecil" style="width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">－</button>
         <span class="sk-zoom-pct" style="font-size:12px;font-weight:600;color:${tbTx};min-width:42px;text-align:center;border-left:1px solid ${tbBr};border-right:1px solid ${tbBr};line-height:32px;">100%</span>
         <button type="button" data-act="zoom-in" aria-label="Perbesar" style="width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;color:${tbTx};font-size:15px;font-weight:600;cursor:pointer;">＋</button>
       </div>
-      <button type="button" data-act="fit" style="height:34px;padding:0 10px;border:1px solid ${tbBr};border-radius:9px;background:${isDark ? '#0e1b14' : '#ffffff'};color:${tbTx};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;">Lihat utuh</button>
+      <button type="button" data-act="fit" style="height:34px;padding:0 10px;border:1px solid ${tbBr};border-radius:9px;background:${tombol};color:${tbTx};font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;">Lihat utuh</button>
       <button type="button" data-act="balik" data-tampil="inline-flex" aria-label="Kembalikan susunan node" title="Kembalikan susunan" style="${ikonCss}display:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
       <span style="margin-right:auto"></span>
       ${opts.isFullscreen ? '' : `<button type="button" data-act="full" aria-label="Layar penuh" style="${ikonCss}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>`}
@@ -12610,7 +12623,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
           <g class="sk-vp"></g>
         </svg>
       </div>
-        <div class="sk-tip" style="position:absolute;pointer-events:none;display:none;z-index:20;max-width:min(260px,80%);padding:7px 10px;border-radius:7px;font-size:11.5px;line-height:1.4;background:${isDark ? 'rgba(9,17,13,.96)' : 'rgba(15,23,42,.95)'};color:#F8FAFC;border:1px solid ${tbBr};box-shadow:0 8px 20px rgba(0,0,0,.35)"></div>
+        <div class="sk-tip" style="position:absolute;pointer-events:none;display:none;z-index:20;max-width:min(260px,80%);padding:7px 10px;border-radius:7px;font-size:11.5px;line-height:1.4;background:var(--sk-tip);color:#F8FAFC;border:1px solid ${tbBr};box-shadow:0 8px 20px rgba(0,0,0,.35)"></div>
       </div>
       ${isMobile ? mobileBottomBar : ''}
     </div>
@@ -12686,7 +12699,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   };
 
   const renderGraph = () => {
-    const markup = _skBuildSvgMarkup(layout, isDark);
+    const markup = _skBuildSvgMarkup(layout);
     vp.innerHTML = markup.paths + markup.nodes;
     vp.querySelectorAll('.sk-node-grp').forEach(grp => {
       grp.style.cursor = locked ? 'default' : 'grab';
@@ -12709,7 +12722,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   if (isMobile && window.matchMedia?.('(pointer: coarse)').matches && !_skPetunjuk && !tahuGeser(0)) {
     const p = document.createElement('div');
     p.className = 'sk-petunjuk'; p.textContent = 'Tahan node lalu geser untuk memindahkannya';
-    p.style.cssText = `position:absolute;z-index:15;pointer-events:none;white-space:nowrap;padding:4px 10px;border-radius:99px;font-size:11px;background:${isDark ? 'rgba(9,17,13,.94)' : 'rgba(15,23,42,.92)'};color:#F8FAFC;border:1px solid ${tbBr};transition:opacity .4s`;
+    p.style.cssText = `position:absolute;z-index:15;pointer-events:none;white-space:nowrap;padding:4px 10px;border-radius:99px;font-size:11px;background:var(--sk-tip);color:#F8FAFC;border:1px solid ${tbBr};transition:opacity .4s`;
     const wadah = stage.parentElement; wadah.appendChild(p);
     // Ditaruh hanya di bagian kosong yang tidak menutupi tulisan, batang, atau garis. Kalau tidak ada, tidak ditampilkan; petunjuknya tetap ada waktu node diketuk.
     const r = wadah.getBoundingClientRect(), lebarP = p.offsetWidth, tinggiP = p.offsetHeight, isi = [...vp.querySelectorAll('.sk-lnk, .sk-node, .sk-l, .sk-v')].map(e => e.getBoundingClientRect());
@@ -12934,11 +12947,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     else if (act === 'full') { _skOpenFull(m, code); }
     else if (act === 'menu') {
       document.querySelectorAll('.sk-sheet-ov').forEach(el => el.remove());
-      const shBg = isDark ? '#122219' : '#ffffff';
-      const shBr = isDark ? '#1e3528' : '#e2e8f0';
-      const shTx = isDark ? '#e8f2eb' : '#0f172a';
-      const shMut = isDark ? '#8ba092' : '#64748b';
-      const shBtn = isDark ? '#16291f' : '#f8fafc';
+      const shBg = 'var(--sk-lembar)', shBr = 'var(--sk-lembar-tepi)', shTx = 'var(--sk-utama)', shMut = 'var(--sk-samar)', shBtn = 'var(--sk-lembar-tombol)';
       const rowCss = `width:100%;display:flex;align-items:center;gap:12px;padding:13px 4px;background:transparent;border:none;border-bottom:1px solid ${shBr};color:${shTx};font-size:14px;font-weight:500;cursor:pointer;text-align:left;`;
       const ov = document.createElement('div');
       ov.className = 'sk-sheet-ov';
@@ -12987,12 +12996,15 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
       const salinan = svg.cloneNode(true), nama = String(byCode.get(code)?.n || '');
       salinan.classList.remove('has-hover');
       salinan.querySelector('.sk-vp').removeAttribute('transform');
-      const isi = [...salinan.childNodes].map(x => new XMLSerializer().serializeToString(x)).join('');
+      const mentah = [...salinan.childNodes].map(x => new XMLSerializer().serializeToString(x)).join('');
       const simpan = (blob) => {
         const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = _skNamaUnduh(m, code, act); a.click();
         setTimeout(() => URL.revokeObjectURL(url), 4000);
       };
       const gambar = (alamat) => new Promise((ya, tidak) => { const i = new Image(); i.onload = () => ya(i); i.onerror = tidak; i.src = alamat; });
+      // Berkas unduhan berdiri sendiri, jadi variabel warnanya diganti nilai tema yang sedang dipakai
+      const isDark = !temaTerang(), akar = getComputedStyle(document.documentElement);
+      const isi = mentah.replace(/var\((--sk-[\w-]+)\)/g, (_, n) => akar.getPropertyValue(n).trim());
       _skLogo(isDark).then(async (logo) => {
         const { svg: lembar, lebar, tinggi } = _skLembarUnduh({ isi, W: layout.W, H: layout.H, m, code, nama, isDark, logo });
         const berkas = new Blob([lembar], { type: 'image/svg+xml;charset=utf-8' });
@@ -13020,9 +13032,8 @@ function _skOpenFull(m, code) {
   if (!m) return;
   const o = document.createElement("div");
   o.className = "sk-ov";
-  const terang = document.documentElement.dataset.theme === 'light' || document.documentElement.classList.contains('light');
-  o.style.cssText = `position:fixed;inset:0;z-index:9999;background:${terang ? '#FFFFFF' : '#070E0B'};display:flex;flex-direction:column`;
-  o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid ${terang ? '#E2E8F0' : '#1C3025'};color:${terang ? '#0F172A' : '#E8F2EB'};font:13px Inter,Arial,sans-serif"><b>Arus Laba Rugi ${code ? '· ' + code : ''}</b><span style="color:${terang ? '#64748B' : '#8BA092'};font-size:11.5px;flex:1">${m.per}</span><button type="button" class="sk-close-full" style="background:transparent;border:1px solid ${terang ? '#CBD5E1' : '#24382D'};color:${terang ? '#475569' : '#A3BBAE'};border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">Tutup</button></div><div class="sk-full-body" style="flex:1;padding:10px;overflow:hidden"></div>`;
+  o.style.cssText = `position:fixed;inset:0;z-index:9999;background:var(--sk-layar);display:flex;flex-direction:column`;
+  o.innerHTML = `<div style="display:flex;align-items:baseline;gap:10px;padding:14px 16px;border-bottom:1px solid var(--sk-lembar-tepi);color:var(--sk-utama);font:13px Inter,Arial,sans-serif"><b>Arus Laba Rugi ${code ? '· ' + code : ''}</b><span style="color:var(--sk-samar);font-size:11.5px;flex:1">${m.per}</span><button type="button" class="sk-close-full" style="background:transparent;border:1px solid var(--sk-tepi);color:var(--sk-redup);border-radius:999px;padding:6px 14px;font-size:12px;cursor:pointer">Tutup</button></div><div class="sk-full-body" style="flex:1;padding:10px;overflow:hidden"></div>`;
   document.body.appendChild(o);
   o.querySelector(".sk-close-full").onclick = () => o.remove();
   _skMountInteractiveCanvas(o.querySelector(".sk-full-body"), m, code, { isFullscreen: true });
@@ -14007,7 +14018,7 @@ function drawIntrinsic(code, forceFullRender = false) {
       t += `<tr><td class="lt">${x.n}</td><td class="v">${nf(x.mult, 2)}\u00d7</td>` +
         `<td>${nf(x.base, 0)}<span class="own-cls">${x.unit}</span></td>` +
         `<td class="v">${nf(x.val)}</td>` +
-        `<td class="v" style="color:${d == null ? C.mut : d >= 0 ? C.grn : C.red}">${d == null ? '\u2014' : (d > 0 ? '+' : '') + d.toLocaleString('id-ID', _D0) + '%'}</td></tr>`;
+        `<td class="v" style="color:${d == null ? 'var(--text-dim)' : d >= 0 ? C.grn : C.red}">${d == null ? '\u2014' : (d > 0 ? '+' : '') + d.toLocaleString('id-ID', _D0) + '%'}</td></tr>`;
     });
     body.innerHTML =
       `<div id="ivVerdictWrap">${verdict(R.avg)}</div>` +

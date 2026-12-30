@@ -543,3 +543,17 @@ html[data-theme="light"] .terminal-page-wrapper.terminal-page-wrapper .fl-mtabs 
 .terminal-page-wrapper .own-tautan { color: inherit; text-decoration: underline; text-decoration-color: var(--text-dimmer); text-underline-offset: 3px; }
 .terminal-page-wrapper .own-tautan:hover { color: var(--green); }
 .terminal-page-wrapper .own-tautan:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* Warna yang ditulis mesin Terminal ke dalam diagram dan tabel. Dipasang di html karena jendela layar penuh dan lembar pengaturan Sankey ada di luar .terminal-page-wrapper. */
+html {
+  --warna-emiten: #fafafa; --warna-sel: #f4f7f5;
+  --sk-utama: #E8F2EB; --sk-redup: #A3BBAE; --sk-rugi: #F28B9C; --sk-tepi: #1E3326; --sk-teks: #CFE3D6; --sk-samar: #8BA092;
+  --sk-tombol: #0E1B14; --sk-wadah: #0B1510; --sk-aktif: #163024; --sk-aktif-teks: #4CC98D; --sk-aktif-bayang: none; --sk-jejak: #1A2C22;
+  --sk-tip: rgba(9, 17, 13, .96); --sk-lembar: #122219; --sk-lembar-tepi: #1E3528; --sk-lembar-tombol: #16291F; --sk-layar: #070E0B;
+}
+html[data-theme="light"] {
+  --warna-emiten: #101411; --warna-sel: #0a0b0d;
+  --sk-utama: #0F172A; --sk-redup: #475569; --sk-rugi: #DC2626; --sk-tepi: #CBD5E1; --sk-teks: #1E293B; --sk-samar: #64748B;
+  --sk-tombol: #FFFFFF; --sk-wadah: #F1F5F9; --sk-aktif: #FFFFFF; --sk-aktif-teks: #0F172A; --sk-aktif-bayang: 0 1px 2px rgba(0, 0, 0, .08); --sk-jejak: #E2E8F0;
+  --sk-tip: rgba(15, 23, 42, .95); --sk-lembar: #FFFFFF; --sk-lembar-tepi: #E2E8F0; --sk-lembar-tombol: #F8FAFC; --sk-layar: #FFFFFF;
+}
