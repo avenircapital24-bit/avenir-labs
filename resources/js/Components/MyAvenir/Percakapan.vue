@@ -1,8 +1,9 @@
 <script setup>
-import { nextTick, onMounted, ref, watch } from 'vue';
-import { ArrowUp, MicOff } from 'lucide-vue-next';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { ArrowUp, Mic, Square, Volume2 } from 'lucide-vue-next';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import { angka, waktu } from '@/Composables/useMyAvenir';
+import { bacaanPesan, useSuara } from '@/Composables/useSuara';
 
 const props = defineProps({
   pesan: { type: Array, required: true }, misi: { type: Array, required: true }, tesis: { type: Array, required: true }, saran: { type: Array, required: true },
@@ -18,13 +19,33 @@ const terisi = (p) => p.lampiran.baris.filter((b) => b[1] !== null);
 const catatan = (p) => { const x = p.lampiran.baris.filter((b) => b[1] === null).map((b) => b[0]); return p.lampiran.catatan ?? (x.length ? `Belum terbaca waktu kartu ini dibuat: ${x.join(', ')}. Tanyakan lagi untuk data terbarunya.` : ''); };
 const uang = (x, j) => (j === 'persen' ? `${angka(x)}%` : `Rp${angka(x)} B`);
 
+const { bisaBicara, bisaBaca, tanpaSuaraId, mendengar, membaca, galat: galatSuara, otomatis, bicara, lepas, bacakan, siapkan, diam, aturOtomatis } = useSuara();
+let lewatSuara = false; // isi kotaknya berasal dari mikrofon
+const bacaOtomatis = computed(() => otomatis.value === true);
+const kataSuara = computed(() => (bisaBicara.value ? (bisaBaca.value ? '' : 'Jawabannya belum bisa dibacakan di peramban ini.')
+  : bisaBaca.value ? 'Peramban ini belum bisa mengubah suara jadi teks. Untuk bicara, buka di Chrome atau pakai mikrofon di keyboard HP-mu. Jawabannya tetap bisa dibacakan.'
+    : 'Peramban ini belum mendukung suara. Coba di Chrome.'));
+
+function mulaiBicara() {
+  const awal = isi.value.trim();
+  bicara((x) => { isi.value = `${awal} ${x}`.trim().slice(0, 1000); lewatSuara = true; tinggiKotak(); });
+}
 async function kirimkan(teks = isi.value) {
   const x = teks.trim();
   if (!x || props.sibuk) return;
+  const jawabDenganSuara = props.asli && (otomatis.value ?? (lewatSuara && teks === isi.value));
+  lepas(); diam();
+  if (jawabDenganSuara) siapkan();
+  lewatSuara = false;
   isi.value = ''; tinggiKotak();
-  if (!(await props.kirim(x)) && !isi.value) { isi.value = x; tinggiKotak(); }
+  if (!(await props.kirim(x))) { if (!isi.value) { isi.value = x; tinggiKotak(); } return; }
+  await nextTick();
+  const p = props.pesan.at(-1);
+  if (jawabDenganSuara && p?.peran === 'agen') bacakan(p.id, bacaanPesan(p));
 }
 function tinggiKotak() { nextTick(() => { const k = kotak.value; if (k) { k.style.height = 'auto'; k.style.height = `${Math.min(k.scrollHeight, 132)}px`; } }); }
+/** Mengetik menghentikan mikrofon, supaya ketikannya tidak tertimpa */
+function diketik() { lepas(); if (!isi.value.trim()) lewatSuara = false; tinggiKotak(); }
 function enter(e) { if (!e.shiftKey && !e.isComposing) { e.preventDefault(); kirimkan(); } }
 const keBawah = () => nextTick(() => { if (daftar.value) daftar.value.scrollTop = daftar.value.scrollHeight; });
 onMounted(keBawah);
@@ -72,7 +93,7 @@ defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?
           <div v-else-if="p.lampiran.jenis === 'saran'" class="saran"><button v-for="s in p.lampiran.isi" :key="s" type="button" :disabled="!!sibuk" @click="kirimkan(s)">{{ s }}</button></div>
           <p v-if="p.lampiran.sumber" class="sumber"><button v-if="p.lampiran.jenis === 'sumber'" type="button" class="tautan" @click="emit('data', p.lampiran.panel, p.lampiran.kode)">{{ p.lampiran.sumber }}</button><template v-else>{{ p.lampiran.sumber }}</template>, {{ p.lampiran.per }}</p>
         </template>
-        <time :datetime="p.waktu">{{ waktu(p.waktu) }}</time>
+        <p class="kaki"><time :datetime="p.waktu">{{ waktu(p.waktu) }}</time><button v-if="asli && bisaBaca && p.peran === 'agen'" type="button" class="tautan dengar" @click="bacakan(p.id, bacaanPesan(p))"><component :is="membaca === p.id ? Square : Volume2" :size="13" aria-hidden="true" />{{ membaca === p.id ? 'Hentikan' : 'Bacakan' }}</button></p>
       </article>
       <article v-if="terkirim" class="pengguna"><p class="isi">{{ terkirim }}</p></article>
     </div>
@@ -81,10 +102,24 @@ defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?
       <p v-if="galat" class="galat" role="alert">{{ galat }}</p>
       <div v-if="!pesan.length" class="saran"><button v-for="s in saran" :key="s" type="button" :disabled="!!sibuk" @click="kirimkan(s)">{{ s }}</button></div>
       <form @submit.prevent="kirimkan()">
-        <textarea ref="kotak" v-model="isi" rows="1" maxlength="1000" placeholder="Titipkan pekerjaan atau tanya datanya" aria-label="Pesan untuk agent" @input="tinggiKotak" @keydown.enter="enter" />
+        <textarea ref="kotak" v-model="isi" rows="1" maxlength="1000" placeholder="Tanya atau beri tugas" aria-label="Pesan untuk agent" @input="diketik" @keydown.enter="enter" />
+        <button v-if="asli && bisaBicara" type="button" class="ikon" :class="{ hidup: mendengar }" :aria-pressed="mendengar" :disabled="!!sibuk" :aria-label="mendengar ? 'Berhenti mendengar' : 'Bicara'" @click="mulaiBicara"><component :is="mendengar ? Square : Mic" :size="17" aria-hidden="true" /></button>
         <button type="submit" class="utama ikon" :disabled="!isi.trim() || !!sibuk" aria-label="Kirim"><ArrowUp :size="17" aria-hidden="true" /></button>
       </form>
-      <p class="suara"><MicOff :size="13" aria-hidden="true" /> Suara belum aktif<Keterangan nama="Suara"><p>Nanti kamu bisa menahan tombol untuk bicara dan mendengar jawabannya. Sekarang belum ada yang merekam, dan halaman ini tidak meminta izin mikrofon.</p></Keterangan></p>
+      <template v-if="asli">
+        <p v-if="mendengar" class="suara" role="status">Mendengarkan. Di Chrome dan sebagian peramban lain, suaramu diproses layanan peramban, bukan Avenir.</p>
+        <p v-else-if="galatSuara" class="suara" role="alert">{{ galatSuara }}</p>
+        <p v-else-if="kataSuara" class="suara">{{ kataSuara }}</p>
+        <p v-if="bisaBicara || bisaBaca" class="suara">
+          <label v-if="bisaBaca"><input type="checkbox" :checked="bacaOtomatis" @change="aturOtomatis($event.target.checked)"> Bacakan tiap jawaban</label><template v-else>Suara</template>
+          <Keterangan nama="Suara">
+            <p v-if="bisaBicara">Tekan mikrofon, bicara, lalu cek teksnya sebelum dikirim. Peramban baru meminta izin mikrofon waktu tombolnya ditekan.</p>
+            <p v-if="bisaBicara">Suaramu diubah jadi teks oleh peramban. Di Chrome dan sebagian peramban lain, suaranya dikirim ke layanan peramban itu. Avenir cuma menerima teks yang kamu kirim, suaranya tidak kami terima atau simpan.</p>
+            <p v-if="bisaBaca">Pertanyaan lewat mikrofon dijawab dengan suara juga, kecuali pilihan ini pernah kamu matikan. Bacaannya memakai suara di HP atau komputermu, dan bisa dihentikan kapan saja.</p>
+            <p v-if="tanpaSuaraId">Suara bahasa Indonesia belum terpasang di perangkat ini, jadi logatnya bisa terdengar asing.</p>
+          </Keterangan>
+        </p>
+      </template>
     </div>
   </section>
 </template>
@@ -98,7 +133,8 @@ article { max-width: 620px; margin: 0 auto; padding: 10px 0; }
 .isi { line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .pengguna { display: flex; flex-direction: column; align-items: flex-end; }
 .pengguna .isi { max-width: 85%; padding: 7px 12px; border-radius: 8px; background: var(--brand-soft); }
-time { display: block; margin-top: 3px; font-size: 11.5px; color: var(--brand-muted); }
+.kaki { display: flex; align-items: center; gap: 12px; margin-top: 3px; font-size: 11.5px; color: var(--brand-muted); }
+.ma .kaki .dengar { display: inline-flex; align-items: center; gap: 4px; color: var(--brand-muted); text-decoration: none; }
 .kartu { margin-top: 8px; padding: 10px 12px 12px; border: 1px solid var(--brand-border); border-radius: 8px; background: var(--brand-surface); }
 .kartu h3 { font-size: 13.5px; font-weight: 700; }
 .kartu ul { margin-top: 4px; line-height: 1.5; }
@@ -122,6 +158,9 @@ td:last-child { font-weight: 700; }
 form { display: flex; align-items: flex-end; gap: 8px; max-width: 620px; margin: 0 auto; }
 form textarea { flex: 1; min-width: 0; resize: none; }
 .ikon { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; }
-.suara { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 7px; font-size: 12px; color: var(--brand-muted); }
+.ma .ikon.hidup { border-color: var(--brand-accent); background: var(--brand-soft); color: var(--brand-accent); }
+.suara { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 620px; margin: 7px auto 0; font-size: 12px; line-height: 1.45; text-align: center; color: var(--brand-muted); }
+.suara label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.ma .suara input { flex: none; width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--brand-accent); }
 .galat { max-width: 620px; margin: 0 auto 8px; font-size: 13px; line-height: 1.45; color: var(--status-down); }
 </style>

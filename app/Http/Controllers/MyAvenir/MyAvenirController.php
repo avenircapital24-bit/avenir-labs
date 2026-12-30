@@ -16,16 +16,22 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as JawabanHttp;
 
 /** Pemilik datanya selalu akun yang sedang masuk. Tidak ada user_id yang dibaca dari permintaan. */
 class MyAvenirController extends Controller
 {
     public function __construct(private AgenContoh $contoh, private AgenAvenir $avenir, private DataContoh $data, private DataAvenir $asli) {}
 
-    public function halaman(Request $request): Response
+    public function halaman(Request $request): Response|JawabanHttp
     {
-        $keadaan = $this->ruang($request)->keadaan();
         $asli = DataAvenir::boleh($request->user());
+        // Izin mikrofon menempel di dokumen yang dimuat penuh, jadi pindah lewat tautan Inertia dimuat ulang sekali
+        if ($asli && $request->header('X-Inertia') && ! $request->header('X-Inertia-Partial-Component')) {
+            return Inertia::location($request->fullUrl());
+        }
+        $request->attributes->set('izin_mikrofon', $asli);
+        $keadaan = $this->ruang($request)->keadaan();
         $pantauan = $asli ? $this->asli->pantauan($request->user()) : [];
 
         return Inertia::render('V2/MyAvenir', [

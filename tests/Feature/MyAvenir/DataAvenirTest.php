@@ -3,6 +3,7 @@
 namespace Tests\Feature\MyAvenir;
 
 use App\Http\Controllers\DeskBriefController;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\MyAvenir\Misi;
 use App\Models\User;
 use App\Services\MyAvenir\DataAvenir;
@@ -122,6 +123,29 @@ class DataAvenirTest extends CmsTestCase
         // Tim internal tetap memakai contoh, walau mengaku sedang membuka SIDO
         $this->assertStringContainsString('belum disambungkan', $this->tanya('Bagaimana teknikal SIDO?', 'SIDO', $this->tim)['isi']);
         $this->actingAs($this->tim)->get('/my-avenir')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('asli', false)->where('data.contoh', true)->where('pantauan', [])->etc());
+    }
+
+    public function test_mikrofon_cuma_dibuka_di_halaman_my_avenir_untuk_admin(): void
+    {
+        $izin = fn (?User $u, string $ke) => ($u ? $this->actingAs($u) : $this)->get($ke)->headers->get('Permissions-Policy');
+        $tutup = 'camera=(), microphone=(), geolocation=(), payment=()';
+        $this->assertSame($tutup, $izin(null, '/login'));
+        $this->assertSame('camera=(), microphone=(self), geolocation=(), payment=()', $izin($this->admin, '/my-avenir'));
+        foreach (['/', '/my-avenir/studio'] as $ke) {
+            $this->assertSame($tutup, $izin($this->admin, $ke), $ke);
+        }
+        $this->assertSame($tutup, $izin($this->tim, '/my-avenir'));
+        config(['my_avenir.aktif' => false]);
+        $this->assertSame($tutup, $izin($this->admin, '/my-avenir'));
+    }
+
+    /** Izin mikrofon menempel di dokumen, jadi admin yang datang lewat tautan Inertia memuat halamannya penuh sekali */
+    public function test_pindah_lewat_tautan_memuat_halaman_penuh_untuk_admin(): void
+    {
+        $h = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())];
+        $this->actingAs($this->admin)->get('/my-avenir?a=1', $h)->assertStatus(409)->assertHeader('X-Inertia-Location', url('/my-avenir?a=1'));
+        $this->get('/my-avenir', $h + ['X-Inertia-Partial-Component' => 'V2/MyAvenir', 'X-Inertia-Partial-Data' => 'keadaan'])->assertOk()->assertJsonPath('component', 'V2/MyAvenir');
+        $this->actingAs($this->tim)->get('/my-avenir', $h)->assertOk()->assertJsonPath('component', 'V2/MyAvenir');
     }
 
     public function test_peran_yang_dicabut_langsung_berlaku(): void
