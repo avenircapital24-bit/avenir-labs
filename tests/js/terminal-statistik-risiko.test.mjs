@@ -142,7 +142,8 @@ test('Perbandingan Return: IHSG dan emiten terbesar sejenis, semua mulai 0% di h
   assert.deepEqual([...setahun.garis.map(g => g.kode)], ['ANTM', 'IHSG', 'AMMN', 'BRPT', 'TPIA', 'SMGR']);
   for (const B of [semua, setahun]) for (const g of B.garis) { assert.equal(g.isi[0], 0); assert.equal(g.isi.length, B.t.length); }
   assert.deepEqual([...semua.garis.map(g => g.isi.at(-1))], [50, -10, 100, -10, -50, -40]);
-  assert.equal(setahun.t.length, 252);
+  assert.equal(setahun.awal, X.t.filter(h => h <= '2025-12-29').at(-1));   // sama dengan hari dasar 1 Tahun di Trailing Returns
+  assert.equal(k.bandingGaris('ANTM', X, seri, calon, 756).awal, X.t.filter(h => h <= '2023-12-29').at(-1));
 
   // Emiten baru IPO: mulai dari hari pertamanya sendiri. Tanpa jawaban server: garisnya sendiri tetap tampil.
   isi('BARU', [['2026-06-01', 100], ['2026-12-29', 150]]);

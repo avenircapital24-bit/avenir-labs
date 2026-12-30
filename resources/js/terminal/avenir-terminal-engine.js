@@ -1865,6 +1865,7 @@ function rdEpisode(X){
    Emiten aktif dibanding IHSG dan empat emiten terbesar di sub-industrinya. Kalau yang bisa dibandingkan kurang dari dua, dari sektornya.
    Semua garis mulai 0% di hari yang sama, jadi emiten yang belum tercatat di hari itu diganti yang terbesar berikutnya. */
 const BANDING_JUMLAH = 4, BANDING_CADANGAN = 6;
+function mundurBulan(t,b){ const [th,bl,tg]=t.split('-').map(Number), m=th*12+bl-1-b, y=Math.floor(m/12), k=m%12; return new Date(Date.UTC(y,k,Math.min(tg,new Date(Date.UTC(y,k+1,0)).getUTCDate()))).toISOString().slice(0,10); }
 function bandingCalon(kode, daftar){
   const i=daftar.find(x=>x.c===kode), besar=[...new Map(daftar.filter(x=>x.c!==kode && x.mc>0).map(x=>[x.c,x])).values()].sort((a,b)=>b.mc-a.mc);
   if(!i) return [];
@@ -1872,9 +1873,12 @@ function bandingCalon(kode, daftar){
     .filter(([,nama])=>nama).map(([tingkat,nama,cocok])=>({tingkat,nama,kode:besar.filter(cocok).slice(0,BANDING_CADANGAN).map(x=>x.c)}));
 }
 
-/* `X` seri rdSesuai emiten aktif, `seri` = {kode: seri rdSesuai}, `bar` jumlah hari bursa terakhir atau 0 untuk semua. */
+/* `X` seri rdSesuai emiten aktif, `seri` = {kode: seri rdSesuai}, `bar` isi tombol rentang atau 0 untuk semua.
+   1Y, 3Y, 5Y dihitung per tanggal seperti Trailing Returns: setahun di bursa sekitar 240 hari, jadi 252 hari mundur terlalu jauh. */
 function bandingGaris(kode, X, seri, calon, bar){
-  const n=X.t.length, dari=Math.max(X.mulai, bar>0 ? n-Math.min(n,bar) : 0), t=X.t.slice(dari), awal=t[0];
+  const n=X.t.length, batas=n && bar>0 ? mundurBulan(X.t[n-1],Math.round(bar/21)) : null; let i0=n-1;
+  while(batas && i0>0 && X.t[i0]>batas) i0--;
+  const dari=Math.max(X.mulai, batas ? i0 : 0), t=X.t.slice(dari), awal=t[0];
   const garis=(k,S)=>{
     let i=-1; const isi=[];
     let dasar=null;
@@ -1921,6 +1925,7 @@ function pasangBanding(ch, kode, X, {tebal,tipis,persen}){
       borderColor:!i ? '#35d06f' : g.kode==='IHSG' ? '#8b97a3' : WARNA[w++], borderDash:g.kode==='IHSG' ? [5,3] : [], borderWidth:i ? tipis : tebal,
     }));
     ch.data.datasets.forEach(d=>{ d.backgroundColor=d.borderColor; });
+    ch.options.scales.y.min=Math.max(...B.garis.flatMap(g=>g.isi))>200 ? -100 : undefined;   // return tidak pernah di bawah -100%, sumbunya juga
     ch.update('none');
     if(ket) ket.textContent='Semua mulai 0% di '+trTgl(B.awal)+'. '+(pesan || (B.asal ? (B.garis.some(g=>g.kode==='IHSG') ? 'Pembanding: IHSG dan ' : 'Pembanding: ')+B.asal.kode.length+' emiten terbesar di '+B.asal.tingkat+' '+B.asal.nama+(B.asal.lewat ? ' yang datanya ada sejak tanggal itu.' : '.') : 'Belum ada emiten sejenis yang bisa dibandingkan dari tanggal itu.'));
   };
@@ -1943,9 +1948,9 @@ function pasangBanding(ch, kode, X, {tebal,tipis,persen}){
    YTD memakai penutupan terakhir tahun lalu. Periode yang belum tercakup data tidak diisi. */
 function rdTrailing(X){
   const T={}, n=X.t.length; if(n<2) return T;
-  const akhir=X.t[n-1], [th,bl,tg]=akhir.split('-').map(Number);
+  const akhir=X.t[n-1], th=+akhir.slice(0,4);
   const sebelum=t=>{ let i=n-1; while(i>=0 && X.t[i]>t) i--; return i; };
-  const lalu=b=>{ const m=th*12+bl-1-b, y=Math.floor(m/12), k=m%12; return new Date(Date.UTC(y,k,Math.min(tg,new Date(Date.UTC(y,k+1,0)).getUTCDate()))).toISOString().slice(0,10); };
+  const lalu=b=>mundurBulan(akhir,b);
   const isi=(k,i0,bulan)=>{ if(i0>=0 && i0<n-1) T[k]=rdMetrik(X,i0,{bulan,minHari:10}); };
   [['1B',1],['3B',3],['6B',6],['1T',12],['2T',24],['3T',36]].forEach(([k,b])=>isi(k,sebelum(lalu(b)),b));
   isi('YTD',Math.max(0,sebelum((th-1)+'-12-31')));
