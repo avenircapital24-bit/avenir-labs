@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Storage;
 class PengisiLaporan
 {
     public const MAKS_COBA = 3;
+    /** Sumber yang sedang putus membuat semua file gagal. Putaran itu dihentikan di sini, supaya jatah mencoba file lainnya tidak ikut habis. */
+    private const MAKS_GAGAL_BERUNTUN = 5;
     /** Ruang database per file, diukur di MariaDB 10.11 dengan 110 file: 160 KB. */
     private const BYTE_PER_FILE = 165 * 1024;
     private const TANDA_PENUH = 'laporan_keuangan_isi_berhenti';
@@ -33,6 +35,10 @@ class PengisiLaporan
     private ?string $sibuk = null;
     /** @var array<string, true> */
     private array $kodeMasuk = [];
+    /** @var list<int> nomor baris antrean yang sudah diurutkan, dikerjakan dari depan */
+    private array $giliran = [];
+    /** @var array<string, float>|null */
+    private ?array $kapitalisasi = null;
 
     public function __construct(private DynamicFinancialStatementService $layanan) {}
 
@@ -110,7 +116,7 @@ class PengisiLaporan
         foreach (glob("{$proc}/[0-9]*/cmdline") ?: [] as $f) {
             // Cukup nama programnya dan perintah pertamanya, supaya skrip yang cuma menyebut kata itu tidak ikut terhitung.
             $perintah = implode(' ', array_slice(explode("\0", (string) @file_get_contents($f, length: 600)), 0, 4));
-            if (strlen($perintah) < 400 && preg_match('/\b(vite(\.js)? build|npm (ci|install|run build)|composer(\.phar)? (install|update))\b/', $perintah)) {
+            if (strlen($perintah) < 400 && preg_match('/\b(vite(\.js)? build|npm (ci|install|run build)|composer(\.phar)? (install|update)|artisan (migrate|config:cache|route:cache|event:cache|view:cache|optimize))\b/', $perintah)) {
                 return $this->sibuk = 'situs sedang dibangun';
             }
         }
@@ -158,6 +164,8 @@ class PengisiLaporan
     {
         $selesai = microtime(true) + $detik;
         $hitung = ['ok' => 0, 'exists' => 0, 'gagal' => 0];
+        $beruntun = 0;
+        $this->giliran = [];
         while (microtime(true) < $selesai) {
             if ($sebab = $this->alasanBerhenti()) {
                 if (Cache::add(self::TANDA_PENUH, $sebab, now()->addDay())) {
@@ -168,8 +176,7 @@ class PengisiLaporan
                 return $hitung + ['sisa' => $this->sisa(), 'berhenti' => $sebab];
             }
             Cache::forget(self::TANDA_PENUH);
-            $item = DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where(fn ($q) => $q->where('kode', $kode)->orWhere('sumber', 'r2')))
-                ->orderByRaw("case sumber when 'r2' then 0 when 'drive' then 2 else 1 end")->orderByDesc('urutan')->orderBy('id')->first();
+            $item = $this->berikutnya($kode);
             if (!$item) {
                 break;
             }
@@ -190,9 +197,50 @@ class PengisiLaporan
                 'updated_at' => now(),
             ]);
             $kabar && $kabar(($berhasil ? "[{$r['status']}] " : '[gagal] ') . $item->nama_file . ($berhasil ? '' : ' ' . ($r['message'] ?? '')));
+            $beruntun = $berhasil ? 0 : $beruntun + 1;
+            if ($beruntun >= self::MAKS_GAGAL_BERUNTUN) {
+                $sebab = "{$beruntun} file berturut-turut gagal, dilanjutkan putaran berikutnya";
+                Cache::put(self::TANDA_PENUH, $sebab, now()->addDay());
+                Log::warning("Pengisian laporan keuangan berhenti: {$sebab}.");
+
+                return $hitung + ['sisa' => $this->sisa(), 'berhenti' => $sebab];
+            }
         }
 
         return $hitung + ['sisa' => $this->sisa()];
+    }
+
+    /**
+     * Baris antrean berikutnya: daftar isi arsip dulu, lalu laporan terbaru lebih dulu untuk semua emiten. Di periode yang sama, emiten dengan
+     * kapitalisasi terbesar didahulukan. Satu periode diurutkan sekali, lalu dikerjakan sampai habis.
+     */
+    private function berikutnya(?string $kode): ?object
+    {
+        if (!$this->giliran) {
+            $kelompok = "case sumber when 'r2' then 0 when 'drive' then 2 else 1 end";
+            $antre = fn () => DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where(fn ($q) => $q->where('kode', $kode)->orWhere('sumber', 'r2')));
+            $depan = $antre()->selectRaw("{$kelompok} as kelompok, urutan")->orderByRaw($kelompok)->orderByDesc('urutan')->first();
+            if (!$depan) {
+                return null;
+            }
+            $besar = $this->kapitalisasi();
+            $this->giliran = $antre()->whereRaw("{$kelompok} = ?", [$depan->kelompok])->where('urutan', $depan->urutan)->orderBy('id')->get(['id', 'kode'])
+                ->sortByDesc(fn ($b) => $besar[$b->kode] ?? 0)->pluck('id')->all();
+        }
+
+        return DB::table('fs_fill_items')->find(array_shift($this->giliran));
+    }
+
+    /** @return array<string, float> harga penutupan terakhir dikali jumlah saham, hanya untuk mengurutkan antrean */
+    private function kapitalisasi(): array
+    {
+        if ($this->kapitalisasi === null) {
+            $hari = Schema::hasTable('stock_prices') ? DB::table('stock_prices')->max('date') : null;
+            $this->kapitalisasi = $hari ? DB::table('stock_prices')->where('date', $hari)->selectRaw('kode, close * listed_shares as nilai')->pluck('nilai', 'kode')
+                ->mapWithKeys(fn ($n, $k) => [strtoupper(str_replace('.JK', '', (string) $k)) => (float) $n])->all() : [];
+        }
+
+        return $this->kapitalisasi;
     }
 
     private function satu(object $item): array

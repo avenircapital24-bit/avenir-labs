@@ -291,13 +291,54 @@ class LaporanKeuanganTest extends TestCase
         $this->assertNull($tulis(900, 'php artisan queue:work'));
         $this->assertSame('situs sedang dibangun', $tulis(900, 'node /home/x/node_modules/.bin/vite build'));
         $this->assertSame('situs sedang dibangun', $tulis(900, 'npm ci'));
+        $this->assertSame('situs sedang dibangun', $tulis(900, 'php artisan migrate --force'));
         $this->assertNull($tulis(900, 'bash -c echo ' . str_repeat('x', 400) . ' npm ci'));
         $this->assertSame('sisa memori 300 MB, batasnya 500 MB', $tulis(300, 'php artisan queue:work'));
     }
 
-    public function test_pengisian_otomatis_mati_sampai_dinyalakan(): void
+    public function test_pengisian_otomatis_jalan_dengan_jeda_malam_dan_bisa_dimatikan(): void
     {
-        $this->assertFalse(config('services.laporan_keuangan.isi_otomatis'));
+        $this->assertTrue(config('services.laporan_keuangan.isi_otomatis'));
+        $this->assertFalse(config('services.laporan_keuangan.isi_capex'), 'ringkasan yang sudah tampil tidak ditulis');
+        $acara = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'fs:isi'));
+        foreach (['18:20' => true, '18:25' => false, '19:10' => false, '19:59' => false, '20:05' => true, '02:00' => true] as $jam => $jalan) {
+            $this->travelTo(\Illuminate\Support\Carbon::parse("2026-12-30 {$jam}:00", 'Asia/Jakarta'));
+            $this->assertSame($jalan, $acara->filtersPass(app()), $jam);
+        }
+        config(['services.laporan_keuangan.isi_otomatis' => false]);
+        $this->assertFalse($acara->filtersPass(app()));
+    }
+
+    public function test_periode_terbaru_dikerjakan_dulu_dan_emiten_besar_di_depan(): void
+    {
+        config(['services.laporan_keuangan.sisa_disk_gb' => 0]);
+        Schema::dropIfExists('stock_prices');
+        Schema::create('stock_prices', function ($t) {
+            $t->string('kode');
+            $t->date('date');
+            $t->decimal('close', 15, 2)->nullable();
+            $t->bigInteger('listed_shares')->nullable();
+        });
+        DB::table('stock_prices')->insert([['kode' => 'KECL', 'date' => '2026-12-29', 'close' => 50, 'listed_shares' => 1000], ['kode' => 'BSAR', 'date' => '2026-12-29', 'close' => 9000, 'listed_shares' => 123000000000], ['kode' => 'KECL', 'date' => '2026-12-28', 'close' => 9e9, 'listed_shares' => 1000]]);
+        foreach ([['KECL', 'II', 8106], ['KECL', 'III', 8107], ['TANP', 'III', 8107], ['BSAR', 'II', 8106], ['BSAR', 'III', 8107]] as [$kode, $q, $urutan]) {
+            DB::table('fs_fill_items')->insert(['sumber' => 'unggahan', 'kunci' => "/tidak/ada/{$kode}{$q}", 'nama_file' => "{$kode}-{$q}", 'kode' => $kode, 'urutan' => $urutan]);
+        }
+        $urut = [];
+        app(PengisiLaporan::class)->kerjakan(20, null, function ($s) use (&$urut) {
+            preg_match('/^\[gagal\] (\S+)/', $s, $m) && $urut[] = $m[1];
+        });
+        $this->assertSame(['BSAR-III', 'KECL-III', 'TANP-III', 'BSAR-II', 'KECL-II'], $urut);
+    }
+
+    public function test_sumber_yang_putus_tidak_menghabiskan_jatah_mencoba(): void
+    {
+        config(['services.laporan_keuangan.sisa_disk_gb' => 0]);
+        foreach (range(1, 9) as $n) {
+            DB::table('fs_fill_items')->insert(['sumber' => 'unggahan', 'kunci' => "/tidak/ada/{$n}", 'nama_file' => "{$n}", 'kode' => 'UJIX', 'urutan' => 1]);
+        }
+        $hasil = app(PengisiLaporan::class)->kerjakan(20);
+        $this->assertSame([5, 4], [$hasil['gagal'], $hasil['sisa']]);
+        $this->assertStringContainsString('berturut-turut gagal', $hasil['berhenti']);
     }
 
     public function test_arsip_rusak_tidak_menghentikan_antrean(): void

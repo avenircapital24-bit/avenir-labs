@@ -36,12 +36,13 @@ class IsiLaporanKeuanganCommand extends Command
 
             return self::FAILURE;
         }
-        if ($this->option('daftar') || !$sumber && $pengisi->perluDaftarBaru()) {
+        // Mengumpulkan daftar file bisa makan waktu sepuluh menit, jadi tidak dimulai menjelang jam sibuk server.
+        if ($this->option('daftar') || !$sumber && !now()->between('17:30', '20:00') && $pengisi->perluDaftarBaru()) {
             $this->info('File baru di antrean: ' . json_encode($pengisi->daftar($kabar, $sumber)));
         }
         $this->info('Hasil: ' . json_encode($pengisi->kerjakan(max(1, (int) $this->option('detik')), strtoupper((string) $this->option('kode')) ?: null, $kabar)));
-        // Arus kas emiten yang baru masuk dipakai juga untuk capex dan FCF di tab Fundamental.
-        if ($baru = $pengisi->kodeBaru()) {
+        // Capex dan FCF di tab Fundamental mengubah angka ringkasan yang sudah tampil, jadi bawaannya tidak ikut. Jalankan `financials:isi-capex` sendiri.
+        if (config('services.laporan_keuangan.isi_capex') && ($baru = $pengisi->kodeBaru())) {
             $this->info('Capex: ' . json_encode($capex->isi($baru)));
         }
 

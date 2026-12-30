@@ -155,9 +155,11 @@ foreach (['19:45', '20:45', '21:45', '22:45', '07:30'] as $jam) {
 }
 
 // 10. Laporan keuangan menu Finansial Terminal: file xlsx yang belum masuk dikerjakan sedikit-sedikit, dan daftar filenya dilihat lagi sehari sekali.
-// Bawaannya mati. Nyalakan dengan LAPKEU_ISI_OTOMATIS=true sesudah pengisian manual dan ruang disknya dicek.
+// Berhenti sendiri saat disk atau memori menipis dan saat situs dibangun. Jeda 18.25 sampai 20.00 WIB, saat data Terminal dibangun.
+// Cara mematikannya ada di config/services.php, bagian laporan_keuangan.
 Schedule::command('fs:isi --detik=200')
     ->everyFiveMinutes()
     ->when(fn () => config('services.laporan_keuangan.isi_otomatis'))
+    ->skip(fn () => now()->between('18:25', '20:00'))
     ->withoutOverlapping(120)
     ->runInBackground();
