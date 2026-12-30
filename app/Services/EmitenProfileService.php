@@ -335,11 +335,12 @@ class EmitenProfileService
             return [$satuan, $entities];
         }
         $bulan = ['Mar' => '03', 'Jun' => '06', 'Sep' => '09', 'Des' => '12'];
-        $tanggal = preg_match('/per \d+ (Mar|Jun|Sep|Des) (\d{4})/', $satuan, $m) ? "{$m[2]}-{$bulan[$m[1]]}-30" : null;
+        $tanggal = fn (?string $teks): ?string => preg_match('/(?:^|total aset )per \d+ (Mar|Jun|Sep|Des) (\d{4})/i', (string) $teks, $m) ? "{$m[2]}-{$bulan[$m[1]]}-30" : null;
+        $umum = $tanggal(strstr($satuan, 'per ') ?: null);
         $kurs = [];
         foreach ($entities as [, &$e]) {
             if ($e['assets'] !== null) {
-                $d = $tanggal ?? $per[$e['source']];
+                $d = $tanggal($e['note']) ?? $umum ?? $per[$e['source']];
                 $e['assets'] = round($e['assets'] * ($kurs[$d] ??= $this->kursPenutupan($d)), 2);
             }
         }

@@ -64,7 +64,7 @@ test('entitas yang sudah digabung, dialihkan, atau berhenti diberi status, dan d
     if (M.el.pfSubsidiariesJudul.textContent !== 'Anak Usaha') sebagian.push(kode);
     for (const s of M.el.pfSubsidiaries.cari('small').map(t => t.textContent)) (hitung[kode] ??= {})[s] = (hitung[kode][s] ?? 0) + 1;
   }
-  assert.deepEqual(sebagian.sort(), ['ALII', 'BRMS', 'BUMI', 'COIN', 'INDF', 'MAPI', 'MGLV', 'PNBN', 'ULTJ']);
+  assert.deepEqual(sebagian.sort(), ['ALII', 'MAPI', 'MGLV', 'PNBN', 'ULTJ']);
   assert.equal(hitung.SMGR['Sudah digabung'], 10);
   assert.equal(hitung.INPP['Sudah dialihkan'], 1);
   assert.ok(!hitung.BBRI?.['Sudah digabung']);
