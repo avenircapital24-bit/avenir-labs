@@ -50,6 +50,25 @@ test('nilai tanpa keterangan, label mengikuti isinya', () => {
   assert.equal(M.profilJabatan('Direktur (Pelaksana Tugas Direktur Utama)'), 'Direktur (Pelaksana Tugas Direktur Utama)');
   assert.equal(M.profilStatusEntitas('Lewat PT A. Dalam likuidasi (akta 1 Juni 2026)'), 'Dalam likuidasi');
   assert.equal(M.profilStatusEntitas('Lewat PT A'), '');
+  assert.equal(M.profilStatusEntitas('Melalui PT A. Digabung ke PT B, akta 23 Desember 2026'), 'Sudah digabung');
+  assert.equal(M.profilStatusEntitas('Dialihkan ke PT B pada 12 November 2026'), 'Sudah dialihkan');
+  assert.equal(M.profilStatusEntitas('Perjanjian bersyarat untuk digabung ke PT B, belum efektif'), '');
+  assert.equal(M.profilStatusEntitas('Melalui PT A. Penerima penggabungan anak usaha, akta 23 Desember 2026'), '');
+  assert.equal(M.profilStatusEntitas('Lewat PT A; tidak lagi beroperasi'), 'Tidak beroperasi');
+});
+
+test('entitas yang sudah digabung, dialihkan, atau berhenti diberi status, dan daftar yang belum lengkap disebut di judulnya', () => {
+  const data = JSON.parse(baca('database/data/profil-emiten.json')).emiten, hitung = {}, sebagian = [];
+  for (const [kode, p] of Object.entries(data)) {
+    M.renderCompanyProfile(kode, null, detail(p));
+    if (M.el.pfSubsidiariesJudul.textContent !== 'Anak Usaha') sebagian.push(kode);
+    for (const s of M.el.pfSubsidiaries.cari('small').map(t => t.textContent)) (hitung[kode] ??= {})[s] = (hitung[kode][s] ?? 0) + 1;
+  }
+  assert.deepEqual(sebagian.sort(), ['ALII', 'BRMS', 'BUMI', 'COIN', 'INDF', 'MAPI', 'MGLV', 'PNBN', 'ULTJ']);
+  assert.equal(hitung.SMGR['Sudah digabung'], 10);
+  assert.equal(hitung.INPP['Sudah dialihkan'], 1);
+  assert.ok(!hitung.BBRI?.['Sudah digabung']);
+  assert.ok(hitung.UNSP['Tidak beroperasi'] >= 11, JSON.stringify(hitung.UNSP));
 });
 
 test('semua emiten: tidak ada sumber atau keterangan di layar, total aset ada di dekat nama', () => {

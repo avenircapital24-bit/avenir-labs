@@ -4450,8 +4450,11 @@ function profilJabatan(jabatan){
 /* Dari catatan entitas hanya keadaan usahanya yang tampil. */
 function profilStatusEntitas(catatan){
   const c = catatan || '';
-  return /likuidasi/i.test(c) ? 'Dalam likuidasi'
-    : /tidak (?:aktif|beroperasi)|berhenti beroperasi|operasi dihentikan|dormant/i.test(c) ? 'Tidak beroperasi'
+  // Yang baru direncanakan ("untuk digabung ke") belum mengubah keadaannya, jadi cuma kalimat yang dimulai dengan kejadiannya.
+  return /(?:^|[.;] )digabung ke /i.test(c) ? 'Sudah digabung'
+    : /(?:^|[.;] )dialihkan ke /i.test(c) ? 'Sudah dialihkan'
+    : /likuidasi/i.test(c) ? 'Dalam likuidasi'
+    : /tidak (?:lagi )?(?:aktif|beroperasi)|berhenti beroperasi|operasi dihentikan|dormant/i.test(c) ? 'Tidak beroperasi'
     : /belum (?:aktif )?beroperasi|praoperasi/i.test(c) ? 'Belum beroperasi'
     : /(?:dalam|tahap) (?:pengembangan|konstruksi)/i.test(c) ? 'Dalam pengembangan' : '';
 }
@@ -4524,6 +4527,7 @@ function renderProfileDetail(detail){
 
   const E = detail.entities || {};
   const active = (E.anak_usaha||[]).filter(e => e.status!=='dilepas');
+  profilJudul('pfSubsidiaries', 'Anak Usaha', active.some(e => /daftar anak usaha belum lengkap/i.test(e.note||'')));
   // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat K, M, B, T.
   const asetSatuan = String(detail.assets_unit || ''), kali = /miliar/i.test(asetSatuan) ? 1e9 : /juta/i.test(asetSatuan) ? 1e6 : /ribu/i.test(asetSatuan) ? 1e3 : 1;
   const mata = asetSatuan.match(/US\$|USD|Rp/), unit = mata ? ' ('+mata[0]+')' : '';
