@@ -4707,7 +4707,8 @@ function fetchRealProfileOwnershipFor(code){
     .then(data => {
       if(data) {
         DB_PROFILE_CACHE[code] = data;
-        if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0) {
+        // Daftar yang sudah tertanam di sini kadang lebih baru daripada kiriman server
+        if(data.ownership && Array.isArray(data.ownership.holders) && data.ownership.holders.length > 0 && !(OWNDATA[code]?.asof > data.ownership.asof)) {
           OWNDATA[code] = data.ownership;
         }
       }

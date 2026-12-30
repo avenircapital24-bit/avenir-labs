@@ -975,6 +975,12 @@ class DeskBriefController extends Controller
                 }
             }
 
+            if (!$holders && $bawaan = app(\App\Services\Pasar\PemegangBawaan::class)->untuk($symbol)) {
+                ['asof' => $asof, 'holders' => $holders] = $bawaan;
+                $total = array_sum(array_column($holders, 'p'));
+                $publicPct = max(0, round(100 - $total, 2));
+            }
+
             $peers = [];
             $subIndustry = $stock?->sub_industry ?: $stock?->sector;
             if ($subIndustry) {

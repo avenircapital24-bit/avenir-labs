@@ -83,6 +83,7 @@ const level = computed(() => !t.value.level ? [] : ['R2', 'R1', 'S1', 'S2'].map(
           <tr><th scope="row">Di luar daftar</th><td>{{ angka(o.sisa, 2) }}%</td></tr>
         </tbody>
       </table>
+      <p v-if="o.catatan" class="sumber">{{ o.catatan }}</p>
     </template>
     <p v-if="isi.sumber" class="sumber">{{ isi.sumber }}, {{ isi.per }}</p>
   </section>

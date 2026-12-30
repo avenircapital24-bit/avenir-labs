@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\MyAvenir\Misi;
 use App\Models\User;
 use App\Services\MyAvenir\DataAvenir;
+use App\Services\Pasar\PemegangBawaan;
 use App\Services\Proyeksi\Teknikal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +38,7 @@ class DataAvenirTest extends CmsTestCase
         parent::setUp();
         Carbon::setTestNow('2026-12-29 21:30:00');
         config(['my_avenir.aktif' => true]);
+        $this->mock(PemegangBawaan::class, fn ($m) => $m->shouldReceive('untuk')->andReturnNull()); // berkasnya berisi emiten sungguhan
         Queue::fake();
         Storage::fake('public');
         foreach (['SIDO' => 'Industri Jamu Uji', 'KLBF' => 'Farmasi Uji', 'BBCA' => 'Bank Uji', 'ADRO' => 'Tambang Uji', 'KSNG' => 'Emiten Kosong', 'LABA' => 'Emiten Laba', 'DATA' => 'Emiten Data', 'NAIK' => 'Emiten Naik', 'EMAS' => 'Emiten Emas', 'HOKI' => 'Emiten Hoki'] as $k => $n) {
@@ -273,6 +275,20 @@ class DataAvenirTest extends CmsTestCase
         $this->assertSame([6, null], [count($k['baris']), $k['catatan']]);
         Exceptions::assertNothingReported();
         File::deleteDirectory($folder);
+    }
+
+    public function test_pemegang_dari_berkas_bawaan_menyebut_tanggalnya(): void
+    {
+        $this->app->instance(PemegangBawaan::class, new PemegangBawaan);
+        $d = $this->data('BBCA')['kepemilikan'];
+        $this->assertSame(['Dwimuria Investama Andalan', 54.94, 'per 29 Mei 2026'], [$d['pemegang'][0]['nama'], $d['pemegang'][0]['persen'], $d['per']]);
+        $this->assertStringContainsString('Belum ada daftar yang lebih baru', $d['catatan']);
+        $isi = $this->tanya('Siapa pemegang saham BBCA?')['isi'];
+        $this->assertStringContainsString('yang tercatat per 29 Mei 2026, dari yang terbesar: Dwimuria Investama Andalan 54,94%', $isi);
+        $this->assertStringContainsString('Belum ada daftar yang lebih baru', $isi);
+        // Emiten yang punya snapshot tetap memakai snapshotnya
+        $d = $this->data('SIDO')['kepemilikan'];
+        $this->assertSame(['PT Induk Uji', 'per 30 Nov 2026', null], [$d['pemegang'][0]['nama'], $d['per'], $d['catatan']]);
     }
 
     public static function cacheServer(): array

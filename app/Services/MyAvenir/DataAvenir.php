@@ -136,7 +136,8 @@ class DataAvenir
             }
 
             return ['pemegang' => array_map(fn ($h) => ['nama' => (string) $h['n'], 'persen' => round((float) $h['p'], 2), 'asing' => (bool) $h['f']], array_slice($o['holders'], 0, 8)), 'jumlah' => count($o['holders']), 'sisa' => (float) $o['public'],
-                'sumber' => 'Data kepemilikan KSEI dan IDX', 'per' => 'per '.self::tanggal((string) $o['asof'])];
+                'sumber' => 'Data kepemilikan KSEI dan IDX', 'per' => 'per '.self::tanggal((string) $o['asof']),
+                'catatan' => Carbon::parse($o['asof'])->lt(now()->subDays(60)) ? 'Belum ada daftar yang lebih baru di data Avenir, jadi porsinya bisa sudah berubah.' : null];
         });
     }
 
