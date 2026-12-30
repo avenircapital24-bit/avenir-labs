@@ -502,6 +502,12 @@ final class UboDariLbre
             && !preg_match('/^(INDONESIA|INVESTAMA|INVESTMENTS?|INVESTINDO|HOLDINGS?|CAPITAL|GROUP|JAYA|UTAMA|MANDIRI|PERSADA|LIMITED|LTD|PTE)$/u', $k));
     }
 
+    /** Yang satu Sdn Bhd, yang lain jelas-jelas berbentuk badan lain. */
+    private static function beda(string $a, string $b): bool
+    {
+        return preg_match('/\bSDN\b/iu', $a) && !preg_match('/\bSDN\b/iu', $b) && preg_match('/\b(PT|TBK|PTE|PRIVATE|LTD|LIMITED|INC|LLC)\b/iu', $b);
+    }
+
     private function cari(array $daftar, string $nama, ?float $persen, ?string $asal = null): ?string
     {
         $k = self::kunci($nama);
@@ -524,6 +530,10 @@ final class UboDariLbre
             } elseif ($badan && min(strlen($k), strlen($lain)) >= 10 && (str_contains($k, $lain) || str_contains($lain, $k))) {
                 $skor = 0.5;
             } else {
+                continue;
+            }
+            // "X Sdn Bhd" dan "X Pte Ltd" (atau PT, Ltd) perusahaan yang berbeda, walau sisa namanya sama.
+            if ($skor <= 1 && (self::beda($nama, $h['nama']) || self::beda($h['nama'], $nama))) {
                 continue;
             }
             // "Broker X A/C PT Y": rekening X di KSEI bisa berisi saham banyak nasabah, jadi porsinya harus cocok.

@@ -137,6 +137,16 @@ class SusunanLbreTest(unittest.TestCase):
                 self.assertIn('tidak terbaca: 1 laporan (LAIN 2026-11)', keluaran.getvalue())
             self.assertEqual(json.loads(output.read_text())['2026-11']['KRGB']['ubo'], ubo)
 
+    def test_isi_kosong_laporan_awal_tidak_dihitung_mengisi_laporan_koreksi(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'lbre_data.json'
+            output.write_text(json.dumps({'2026-11': {'KRGB': {'ticker': 'KRGB', 'period': '2026-11', 'koreksi': True, 'mgmt': [], 'big': []}}}))
+            with patch('sys.argv', ['parse_lbre_pdf.py', str(CONTOH / 'format-baru.pdf'), '--isi-kosong', '--output', str(output)]), \
+                    redirect_stdout(io.StringIO()) as keluaran:
+                lbre.main()
+            self.assertIn('Terisi: 0 laporan', keluaran.getvalue())
+            self.assertIn('tetap kosong: 1 laporan (KRGB 2026-11)', keluaran.getvalue())
+
     def test_dua_penulis_bersamaan_tidak_saling_menimpa(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / 'lbre_data.json'

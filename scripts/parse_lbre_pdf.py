@@ -643,8 +643,13 @@ def main():
                     for k in ("mgmt", "big", "lt5", "nonwarkatType", "ksei", "freefloat", "ubo"):
                         if not rec.get(k) and lama.get(k):
                             rec[k] = lama[k]
-                    terbaca[(rec["period"], rec["ticker"])] = (bool(rec["mgmt"]), bool(rec["big"]))
-            write_dataset(merge_lbre(data, clean_nan(records), clean_nan(lamps)), args.output)
+            data = merge_lbre(data, clean_nan(records), clean_nan(lamps))
+            if args.isi_kosong:
+                # Dihitung sesudah digabung: PDF laporan awal tidak mengisi laporan koreksinya.
+                for rec in records:
+                    hasil = data[rec["period"]][rec["ticker"]]
+                    terbaca[(rec["period"], rec["ticker"])] = (bool(hasil.get("mgmt")), bool(hasil.get("big")))
+            write_dataset(data, args.output)
         total[0] += len(records)
         total[1] += len(lamps)
         records.clear()

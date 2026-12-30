@@ -77,6 +77,14 @@ class UboDariLbreTest extends TestCase
         $this->assertNull($r['porsi']);
     }
 
+    public function test_sdn_bhd_tidak_disambung_ke_private_limited_yang_senama(): void
+    {
+        $laporan = ['2026-11' => ['AAAA' => ['ubo' => [self::ubo('Budi Karangan', 'Karangan Jaya Sdn Bhd', '28,85')]]]];
+        $this->assertNull(self::hitung($laporan, ['AAAA' => [['n' => 'KARANGAN JAYA PRIVATE LIMITED', 'p' => 40.0]]])['porsi']);
+        // Tanpa bentuk badan, namanya masih boleh dianggap sama.
+        $this->assertEqualsWithDelta(28.85, self::hitung($laporan, ['AAAA' => [['n' => 'KARANGAN JAYA', 'p' => 28.85]]])['porsi'], 0.001);
+    }
+
     public function test_ejaan_beda_dengan_porsi_kecil_yang_sama(): void
     {
         $ksei = ['AAAA' => [['n' => 'ADI KARYONO', 'p' => 1.35], ['n' => 'CITRA LAIN', 'p' => 2.4]]];
