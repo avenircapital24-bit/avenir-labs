@@ -12,8 +12,11 @@ class CatatanTarik
 {
     private const BERKAS = 'makro/tarik.json';
 
-    /** @param array<string, int|string> $hasil sumber => jumlah baris baru, atau pesan 'gagal: ...' dan 'dilewati, ...' */
-    public static function simpan(array $hasil): void
+    /**
+     * @param  array<string, int|string>  $hasil  sumber => jumlah baris baru, atau pesan 'gagal: ...' dan 'dilewati, ...'
+     * @param  array<string, array<string, mixed>>  $rinci  sumber => seri yang di luar paket langganan, yang gagal, dan jumlah yang tetap masuk
+     */
+    public static function simpan(array $hasil, array $rinci = []): void
     {
         $lama = self::baca();
         $kini = now()->timestamp;
@@ -23,6 +26,7 @@ class CatatanTarik
                 'hasil' => is_int($h) ? 'berhasil' : (str_starts_with($h, 'dilewati') ? 'dilewati' : 'gagal'),
                 'baris' => is_int($h) ? $h : 0,
                 'pesan' => is_int($h) ? '' : mb_substr($h, 0, 200),
+                'rinci' => $rinci[$nama] ?? null,
                 'sukses' => is_int($h) ? $kini : ($lama[$nama]['sukses'] ?? null),
             ];
         }

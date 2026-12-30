@@ -28,7 +28,7 @@ function kirim(name, payload, sukses, ulang) {
   antri = p.catch(e => { console.error(e); }); return p;
 }
 /* Sinkron, import, menyetujui honor, dan mengirim email massal memproses banyak data, jadi ditunggu lebih lama. Setelahnya semua angka dibaca ulang. */
-const BACA_BANYAK = /^(source\.sync|makro\.(sync|banyak)|master\.(import|logo)|emiten\.(import|ai)|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$|^(nilai|honor|dana)\./;
+const BACA_BANYAK = /^(source\.sync|makro\.banyak|master\.(import|logo)|emiten\.(import|ai)|email\.send|notifikasi\.(create|blast)|brief\.(ringkasan|flow|master|ihsg|pdf|makro)|ownership\.upload|rekap\.buat|eod\.(upload|reprocess|ksei|terminal|watchlist)|(broker|rasio|sectors)\.\w+)$|^(nilai|honor|dana)\./;
 function change(name, payload, msg, jenis, fn, kunci = kunciBaru()) {
   const asal = puncak(); tahan(); const draf = DRAF[asal];
   return kirim(name, { ...payload, kunci, catatan_log: msg }, ref => {

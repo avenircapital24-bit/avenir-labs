@@ -69,7 +69,7 @@ class SyncMacroDailyCommand extends Command
         $fred = SumberFred::tarik(! is_int($resmi['US Treasury']), $historyLimit);
         $this->line('  FRED: '.(is_int($fred) ? "{$fred} baris baru" : $fred));
 
-        // 4. Sumber yang pemiliknya minta izin tayang. Tanpa izin di MAKRO_IZIN semuanya dilewati dan angka lamanya tidak disentuh. KOSPI sesudah FMP, dan hanya bila kuncinya terisi.
+        // 4. Sumber yang pemiliknya minta izin tayang. Yang belum dinyalakan di Admin atau MAKRO_IZIN dilewati dan angka lamanya tidak disentuh. KOSPI sesudah FMP, dan hanya bila kuncinya terisi.
         $berizin = [];
         foreach ([SumberIndeks::NAMA => SumberIndeks::tarik(...), SumberKorea::NAMA => SumberKorea::tarik(...), SumberCsi::NAMA => SumberCsi::tarik(...), 'DJPPR' => SumberDjppr::tarik(...), SumberPhei::NAMA => SumberPhei::tarik(...)] as $nama => $f) {
             try {
@@ -81,7 +81,7 @@ class SyncMacroDailyCommand extends Command
             $this->line("  {$nama}: ".(is_int($berizin[$nama]) ? "{$berizin[$nama]} baris baru" : $berizin[$nama]));
         }
 
-        CatatanTarik::simpan($resmi + ($tv === null ? [] : ['TradingView' => $tv]) + ['FRED' => $fred] + $berizin);
+        CatatanTarik::simpan($resmi + ($tv === null ? [] : ['TradingView' => $tv]) + ['FRED' => $fred] + $berizin, array_filter([SumberIndeks::NAMA => SumberIndeks::$rinci]));
         $this->info('Sinkronisasi makro harian selesai.');
         return self::SUCCESS;
     }

@@ -224,22 +224,52 @@ class MenuMakroTest extends CmsTestCase
         $this->assertSame(0, MacroCalendar::count());
     }
 
-    public function test_tarik_harian_menghitung_yang_benar_benar_masuk(): void
+    public function test_tarik_sekarang_jalan_di_belakang_dan_hasilnya_per_sumber(): void
     {
-        config(['services.fred.key' => '', 'services.bps.key' => '']);
+        config(['services.fred.key' => '', 'services.bps.key' => '', 'services.fmp.key' => 'kunci-uji-12345', 'services.data_go_kr.key' => '', 'services.makro.izin' => 'fmp']);
         Storage::fake('local');
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-22 18:00', 'Asia/Jakarta'));
         Http::swap(new Factory);
         $kurs = '<Table><jual_subkursasing>18442.0000</jual_subkursasing><tgl_subkursasing>2026-12-22T00:00:00+07:00</tgl_subkursasing></Table>';
-        Http::fake(['*getSubKursJisdor3*' => Http::sequence()->push('rusak', 500)->push($kurs)->push($kurs), '*' => Http::response([], 500)]);
-        $this->lakukan('makro.sync')->assertStatus(409);
-        $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['masuk' => 1, 'urung' => false])
-            ->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'INDONIA', 'hasil' => 'gagal']);
-        // Ditarik ulang di hari yang sama: tidak ada angka baru, tapi tidak dianggap gagal
-        $this->lakukan('makro.sync')->assertOk()->assertJson(['masuk' => 0]);
+        Http::fake(['*getSubKursJisdor3*' => Http::response($kurs), 'financialmodelingprep.com/*' => function ($r) {
+            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+
+            return $q['symbol'] === '^N225' ? Http::response([['symbol' => '^N225', 'date' => '2026-12-21', 'price' => 60000]]) : Http::response([], $q['symbol'] === '^KS11' ? 402 : 500);
+        }, '*' => Http::response([], 500)]);
+
+        $r = $this->lakukan('makro.sync', [], $this->tim)->assertOk()->assertJson(['urung' => false]);
+        $this->assertIsInt($r->json('mulai'));
+        $h = $this->getJson('/admin/cms/menu/makro?tarik=1')->assertOk()->assertJsonPath('jalan', false)->assertJsonFragment(['nama' => 'JISDOR', 'hasil' => 'berhasil'])->assertJsonFragment(['nama' => 'INDONIA', 'hasil' => 'gagal']);
+        $fmp = collect($h->json('tarik'))->firstWhere('nama', 'Financial Modeling Prep');
+        $this->assertSame([['idx_ks11'], 1], [$fmp['rinci']['luar'], $fmp['rinci']['masuk']]);
+        $this->assertContains('idx_dax', $fmp['rinci']['gagal']);
+        $this->assertStringNotContainsString('kunci-uji', $h->getContent());
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 18442, 'status' => 'live']);
         // Di luar Demo, TradingView mati kecuali dinyalakan
         Http::assertNotSent(fn ($r) => str_contains($r->url(), 'tradingview'));
-        $this->assertSame(0, MacroSeries::whereIn('series_key', ['sbn_5y', 'sbn_10y'])->count());
-        $this->assertDatabaseHas('macro_series', ['series_key' => 'usdidr', 'value' => 18442, 'status' => 'live']);
+
+        // Ditekan lagi, juga oleh orang lain: ditolak sampai jedanya lewat
+        $this->lakukan('makro.sync')->assertStatus(409);
+        $this->travel(6)->minutes();
+        $this->lakukan('makro.sync')->assertOk();
+    }
+
+    public function test_pilihan_sumber_cuma_buat_admin_dan_menggantikan_env(): void
+    {
+        config(['services.makro.izin' => 'fmp,djppr']);
+        $izin = fn () => \App\Services\Makro\Kesegaran::izin();
+        $this->assertSame(['fmp', 'djppr'], $izin());
+        $this->actingAs($this->tim)->getJson('/admin/cms/menu/makro')->assertOk()->assertJsonPath('sumber', null);
+        $this->lakukan('makro.sumber', ['nyala' => ['phei']], $this->tim)->assertForbidden();
+        $this->lakukan('makro.sumber', ['nyala' => ['ngawur']])->assertStatus(422);
+        $this->lakukan('makro.sumber', [])->assertStatus(422);
+        $this->assertSame(['fmp', 'djppr'], $izin());
+
+        $r = $this->lakukan('makro.sumber', ['nyala' => ['csi', 'phei']])->assertOk()->assertJson(['urung' => true]);
+        $this->assertSame(['phei', 'csi'], $izin());
+        $this->assertSame(['phei', 'csi'], collect($r->json('sumber'))->where('nyala', true)->pluck('id')->values()->all());
+        // Semua dimatikan tetap berarti mati, bukan kembali ke .env
+        $this->lakukan('makro.sumber', ['nyala' => []])->assertOk();
+        $this->assertSame([], $izin());
     }
 }

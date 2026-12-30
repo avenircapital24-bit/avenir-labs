@@ -3,13 +3,15 @@
 namespace App\Services\Makro;
 
 use App\Models\MacroSeries;
+use App\Services\KunciApi;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Penutupan KOSPI dari portal data pemerintah Korea (data.go.kr nomor 15094807), milik Financial Services Commission.
  * Lisensinya KOGL Tipe 1: boleh dipakai komersial asal sumbernya disebut, jadi tidak perlu MAKRO_IZIN. Angkanya terbit hari bursa berikutnya sesudah 13.00 waktu Korea.
- * Baru jalan bila DATA_GO_KR_KEY terisi.
+ * Baru jalan bila kunci data.go.kr terisi.
  */
 class SumberKorea
 {
@@ -19,13 +21,36 @@ class SumberKorea
 
     private const BATAS = 400;
 
+    /** Portalnya memberi dua bentuk kunci. Bentuk yang sudah disandikan dikembalikan dulu, supaya tidak tersandi dua kali. */
+    private static function ambil(string $dari, string $kunci): Response
+    {
+        return Http::connectTimeout(5)->timeout(20)->get('https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V3/getStockMarketIndex_V3', ['serviceKey' => str_contains($kunci, '%') ? rawurldecode($kunci) : $kunci, 'resultType' => 'json', 'numOfRows' => self::BATAS, 'pageNo' => 1, 'idxNm' => '코스피', 'beginBasDt' => $dari]);
+    }
+
+    /** Satu panggilan untuk tombol tes. Kunci yang ditolak kadang dijawab HTTP 200 berisi XML. @return array{0: bool, 1: string} */
+    public static function coba(string $kunci): array
+    {
+        $r = self::ambil(gmdate('Ymd', now()->timestamp - 20 * 86400), $kunci);
+        if ($r->status() === 429) {
+            return [false, 'Kuncinya dikenal, tapi batas pemakaian hariannya sedang habis.'];
+        }
+        if ($r->serverError()) {
+            return [false, 'data.go.kr sedang bermasalah. Coba lagi sebentar lagi.'];
+        }
+        try {
+            self::baca($r->json());
+        } catch (\RuntimeException) {
+            return [false, 'Kuncinya ditolak data.go.kr. Cek lagi salinannya, dan pastikan layanan nomor 15094807 sudah disetujui di akunnya. Kunci baru kadang butuh waktu sampai aktif.'];
+        }
+
+        return [true, 'Tersambung.'];
+    }
+
     public static function tarik(): int|string
     {
-        // Portalnya memberi dua bentuk kunci. Bentuk yang sudah disandikan dikembalikan dulu, supaya tidak tersandi dua kali.
-        $kunci = trim((string) config('services.data_go_kr.key'));
-        $kunci = str_contains($kunci, '%') ? rawurldecode($kunci) : $kunci;
+        $kunci = KunciApi::nilai('data_go_kr');
         if ($kunci === '') {
-            return 'dilewati, menunggu DATA_GO_KR_KEY';
+            return 'dilewati, kunci data.go.kr belum diisi';
         }
         $akhir = MacroSeries::where('series_key', self::SERI)->whereNotNull('value')->orderByDesc('as_of_date')->first(['as_of_date', 'source']);
         $per = $akhir ? $akhir->as_of_date->format('Y-m-d') : null;
@@ -35,13 +60,13 @@ class SumberKorea
         $kini = now()->timestamp;
         $dari = gmdate('Ymd', max($kini - 400 * 86400, min($per ? strtotime($per.' UTC') : 0, $kini) - 12 * 86400));
         try {
-            $r = Http::connectTimeout(5)->timeout(20)->get('https://apis.data.go.kr/1160100/GetMarketIndexInfoService_V3/getStockMarketIndex_V3', ['serviceKey' => $kunci, 'resultType' => 'json', 'numOfRows' => self::BATAS, 'pageNo' => 1, 'idxNm' => '코스피', 'beginBasDt' => $dari]);
+            $r = self::ambil($dari, $kunci);
             if (! $r->successful()) {
                 throw new \RuntimeException('HTTP '.$r->status());
             }
             $isi = self::baca($r->json());
         } catch (\Throwable $e) {
-            $pesan = mb_substr(str_replace([$kunci, rawurlencode($kunci), urlencode($kunci)], '***', $e->getMessage()), 0, 160);
+            $pesan = mb_substr(KunciApi::samarkan($e->getMessage(), $kunci), 0, 160);
             Log::warning("Sumber makro KOSPI gagal: {$pesan}");
 
             return "gagal: {$pesan}";

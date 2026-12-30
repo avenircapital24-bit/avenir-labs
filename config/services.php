@@ -136,6 +136,7 @@ return [
         'key' => env('DATA_GO_KR_KEY'),
     ],
 
+    // Cadangan kalau pilihan sumber di Admin, Data Makro belum pernah disimpan.
     // Sumber makro yang pemiliknya sudah memberi izin tayang, dipisah koma: fmp, djppr, phei, csi, spdji, nasdaq, nikkei, cboe.
     'makro' => [
         'izin' => env('MAKRO_IZIN', ''),

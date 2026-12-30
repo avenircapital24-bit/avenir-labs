@@ -6,15 +6,21 @@ use App\Console\Commands\SyncMacroDailyCommand;
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\MacroController;
 use App\Models\MacroCalendar;
+use App\Models\Setting;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
+use App\Services\KunciApi;
 use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\IsianMassal;
+use App\Services\Makro\Kesegaran;
 use App\Services\Makro\Simpanan;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Data Makro: angka bulanan dan kuartalan yang diisi tangan, kalender rilis, dan seri harian dari API.
@@ -27,11 +33,17 @@ class Makro extends Modul
     public const AKSI = [
         'makro.save' => ['angka', true, true],
         'makro.banyak' => ['banyak', true, true],
-        'makro.sync' => ['tarik', true, false, true],
+        'makro.sync' => ['tarik', true, false],
+        'makro.sumber' => ['sumber', false, true],
         'makrojadwal.create' => ['jadwal', true, true],
         'makrojadwal.update' => ['jadwal', true, true],
         'makrojadwal.delete' => ['jadwalHapus', true, false],
     ];
+
+    private const TARIK = 'cms:makro:tarik';
+
+    /** Detik. Jeda antar penarikan dari Admin, sekaligus batas lama satu penarikan. */
+    private const JEDA_TARIK = 300;
 
     /** Sama dengan halaman lama: 100 jadwal terbaru */
     private const JADWAL = 100;
@@ -47,6 +59,9 @@ class Makro extends Modul
         if ($request->filled('periksa')) {
             return ['periksa' => $this->periksa((string) $request->query('periksa'))];
         }
+        if ($request->has('tarik')) {
+            return ['jalan' => Cache::has(self::TARIK.':jalan'), 'tarik' => CatatanTarik::semua()];
+        }
         $isi = $this->terbaru();
         $jadwal = DB::table('macro_calendar')->orderByDesc('event_date')->orderByDesc('id')->limit(self::JADWAL + 1)->get();
 
@@ -60,6 +75,8 @@ class Makro extends Modul
             'fred' => filled(config('services.fred.key')),
             'tradingview' => SyncMacroDailyCommand::tradingViewNyala(),
             'tarik' => CatatanTarik::semua(),
+            'jalan' => Cache::has(self::TARIK.':jalan'),
+            'sumber' => $request->user()->hasRole('admin') ? $this->daftarSumber() : null,
         ];
     }
 
@@ -223,19 +240,48 @@ class Makro extends Modul
         }
     }
 
-    /** Perintahnya selalu dianggap selesai walaupun sumbernya nggak menjawab, jadi hasilnya dibaca dari catatan tiap sumber */
-    public function tarik(Request $r): void
+    /**
+     * Berjalan sesudah jawabannya terkirim, jadi layarnya nggak menunggu dan bisa menanyakan hasilnya lewat ?tarik=1.
+     * Sekali jalan memanggil belasan alamat luar, jadi tombolnya dikunci lima menit, juga buat admin lain.
+     */
+    public function tarik(): void
     {
-        $mulai = now()->timestamp;
-        $this->lama(MacroController::class, 'syncDaily');
-        $sumber = collect(CatatanTarik::semua())->where('waktu', '>=', $mulai);
-        if (! $sumber->contains('hasil', 'berhasil')) {
-            throw new Tolak('Nggak ada angka yang masuk, semua sumbernya belum menjawab. Angka di situs nggak berubah.');
+        if (! Cache::add(self::TARIK, now()->timestamp, self::JEDA_TARIK)) {
+            $sisa = max(1, (int) ceil((Cache::get(self::TARIK) + self::JEDA_TARIK - now()->timestamp) / 60));
+            throw new Tolak("Baru saja ditarik. Bisa ditarik lagi sekitar {$sisa} menit lagi.");
         }
-        $n = (int) $sumber->where('hasil', 'berhasil')->sum('baris');
-        $this->balasan['masuk'] = $n;
-        $this->balasan['tarik'] = $sumber->values()->all();
-        $this->sasaran[] = $n.' angka';
+        $mulai = now()->timestamp;
+        Cache::put(self::TARIK.':jalan', $mulai, self::JEDA_TARIK);
+        dispatch(static function () {
+            @set_time_limit(self::JEDA_TARIK);
+            ignore_user_abort(true);
+            try {
+                Artisan::call('macro:sync-daily', ['--history' => 30]);
+            } catch (\Throwable $e) {
+                Log::warning('Data makro gagal ditarik dari Admin: '.mb_substr(KunciApi::samarkan($e->getMessage()), 0, 200));
+            } finally {
+                Cache::forget(self::TARIK.':jalan');
+            }
+        })->afterResponse();
+        $this->balasan['mulai'] = $mulai;
+        $this->sasaran[] = 'semua sumber';
+    }
+
+    /** Sumber yang butuh izin pemiliknya. Pilihannya menggantikan MAKRO_IZIN begitu pernah disimpan. */
+    public function sumber(Request $r): void
+    {
+        $v = $this->cek($r, ['nyala' => 'present|array|max:20', 'nyala.*' => 'string|in:'.implode(',', array_keys(Kesegaran::PILIHAN))], ['nyala.*' => 'Sumber']);
+        $isi = implode(',', array_values(array_intersect(array_keys(Kesegaran::PILIHAN), $v['nyala'])));
+        $this->rekam->baris('settings', ['key' => Kesegaran::SETELAN], fn () => Setting::setValue(Kesegaran::SETELAN, $isi));
+        $this->sasaran[] = 'nyala: '.($isi ?: 'tidak ada');
+        $this->balasan['sumber'] = $this->daftarSumber();
+    }
+
+    private function daftarSumber(): array
+    {
+        $nyala = Kesegaran::izin();
+
+        return collect(Kesegaran::PILIHAN)->map(fn ($x, $id) => ['id' => $id, 'nama' => $x[0], 'isi' => $x[1], 'nyala' => in_array($id, $nyala, true), 'kunci' => $x[2] ? KunciApi::nilai($x[2]) !== '' : null])->values()->all();
     }
 
     /* ---------- Kalender ---------- */

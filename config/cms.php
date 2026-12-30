@@ -34,6 +34,7 @@ return [
     'modul' => [
         App\Services\Cms\Menu\Ai::class,
         App\Services\Cms\Menu\ModelAi::class,
+        App\Services\Cms\Menu\KunciLayanan::class,
         App\Services\Cms\Menu\Mcp::class,
         App\Services\Cms\Menu\Log::class,
         App\Services\Cms\Menu\Halaman::class,
