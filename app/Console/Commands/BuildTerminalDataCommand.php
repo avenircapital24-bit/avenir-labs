@@ -307,10 +307,8 @@ class BuildTerminalDataCommand extends Command
 
                 // Fallback 2: Fallback terakhir ke market_snapshots agar build tidak gagal saat offline
                 if (empty($ihsgRiskData['dates'])) {
-                    $ihsgRows = DB::table('market_snapshots')
-                        ->where('symbol_or_metric', 'IHSG')
+                    $ihsgRows = \App\Models\MarketSnapshot::ihsgResmi()->toBase()
                         ->where('date', '>=', '2021-01-01')
-                        ->where('value', '>', 0)
                         ->orderBy('date', 'asc')
                         ->get(['date', 'value']);
 

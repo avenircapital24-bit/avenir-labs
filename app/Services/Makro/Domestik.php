@@ -3,6 +3,7 @@
 namespace App\Services\Makro;
 
 use App\Models\MacroSeries;
+use App\Models\MarketSnapshot;
 use App\Services\Makro\Statistik as St;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -126,7 +127,7 @@ class Domestik
     /** Penutupan IHSG dan beli bersih asing (Rp miliar) sesudah riwayat di berkas. */
     private static function bursa(string $sejak = '2026-12-03'): array
     {
-        $ambil = fn (string $k, ?string $sumber = null) => DB::table('market_snapshots')->where('symbol_or_metric', $k)->where('date', '>=', $sejak)->when($sumber, fn ($q) => $q->where('source', $sumber))
+        $ambil = fn (string $k, ?string $sumber = null) => ($k === 'IHSG' ? MarketSnapshot::ihsgResmi()->toBase() : DB::table('market_snapshots')->where('symbol_or_metric', $k))->where('date', '>=', $sejak)->when($sumber, fn ($q) => $q->where('source', $sumber))
             ->orderBy('date')->get(['date', 'value'])->mapWithKeys(fn ($x) => [substr((string) $x->date, 0, 10) => (float) $x->value])->all();
         // Hari yang belum punya angka resmi arus asing diisi dari jumlah per saham.
         $saham = DB::table('stock_prices')->where('date', '>=', $sejak)->where('close', '>', 0)->whereNotNull('foreign_net')->groupBy('date')->orderBy('date')

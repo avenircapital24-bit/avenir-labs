@@ -46,11 +46,13 @@ export function breakout(s, j) {
   return s.c[j] > rata(s.c.slice(j - 49, j + 1)) ? s.val[j] / lalu : null;
 }
 
-/** Filter IHSG: MA20 di atas MA50. null berarti salah satu dari 50 nilai terakhir tidak tersedia. */
+/** Filter IHSG: MA20 di atas MA50. null berarti salah satu dari 50 nilai terakhir tidak tersedia.
+    Sesi paling akhir yang penutupan IHSG-nya belum masuk memakai filter sesi terakhir yang sudah punya penutupan. */
 export function filterIhsg(days, nilai) {
   const x = days.map(d => nilai.get(d) ?? null);
   const ma = (i, n) => { if (i < n - 1) return null; let s = 0; for (let k = i - n + 1; k <= i; k++) { if (x[k] == null) return null; s += x[k]; } return s / n; };
-  return days.map((_, i) => { const a = ma(i, 20), b = ma(i, 50); return a == null || b == null ? null : a > b; });
+  const akhir = x.findLastIndex(v => v != null);
+  return days.map((_, i) => { const k = akhir < 0 ? i : Math.min(i, akhir), a = ma(k, 20), b = ma(k, 50); return a == null || b == null ? null : a > b; });
 }
 
 /** Banyaknya sesi terakhir yang keadaannya disimpan, supaya hari yang datanya disusul masih bisa dihitung ulang. */

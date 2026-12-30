@@ -12,9 +12,7 @@ class ScoringEngine
 {
     public function gatherMarketData(string $date, array $driversData = []): array
     {
-        $latestDate = \App\Models\MarketSnapshot::whereDate('date', '<=', $date)
-            ->where('symbol_or_metric', 'IHSG')
-            ->max('date');
+        $latestDate = \App\Models\MarketSnapshot::ihsgResmi()->whereDate('date', '<=', $date)->max('date');
         $snapshots = $latestDate ? \App\Models\MarketSnapshot::whereDate('date', $latestDate)->get()->keyBy('symbol_or_metric') : collect();
 
         $ihsg = $snapshots->get('IHSG');
@@ -57,7 +55,7 @@ class ScoringEngine
             $prices = $ihsg->sparkline_json;
         } else {
             // Fallback: get previous day's sparkline and append today's close
-            $prevIhsg = \App\Models\MarketSnapshot::where('symbol_or_metric', 'IHSG')
+            $prevIhsg = \App\Models\MarketSnapshot::ihsgResmi()
                 ->whereNotNull('sparkline_json')
                 ->whereDate('date', '<', $latestDate ?: $date)
                 ->orderBy('date', 'desc')

@@ -33,7 +33,7 @@ class PythonBridge
                 'IHSG', 'OPEN', 'HIGH', 'LOW', 'FOREIGN_NET_TODAY', 'VALUE_TRADED_BN_IDR'
             ])
             ->whereDate('date', '<=', $date)
-            ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'calculated_auto'))
+            ->where(fn ($q) => $q->where('symbol_or_metric', '!=', 'IHSG')->orWhere(fn ($i) => $i->ihsgResmi()))
             ->orderBy('date', 'desc')
             ->limit($days * 6)
             ->get()

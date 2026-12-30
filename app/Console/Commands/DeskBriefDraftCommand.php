@@ -48,9 +48,7 @@ class DeskBriefDraftCommand extends Command
         }
 
         // Validate if data from Sectors is actually available for this date
-        $latestDate = \App\Models\MarketSnapshot::whereDate('date', '<=', $date)
-            ->where('symbol_or_metric', 'IHSG')
-            ->max('date');
+        $latestDate = \App\Models\MarketSnapshot::ihsgResmi()->whereDate('date', '<=', $date)->max('date');
             
         if ($latestDate !== $date && !$this->option('force')) {
             $this->warn("  ✗ Data from Sectors for {$date} is not yet available (Latest is {$latestDate}). Aborting draft creation.");

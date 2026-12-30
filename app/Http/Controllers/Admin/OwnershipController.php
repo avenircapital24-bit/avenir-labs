@@ -629,10 +629,7 @@ class OwnershipController extends Controller
             $latestDbDate = substr((string) $latestDbDate, 0, 10);
             $ytdFloor = substr($latestDbDate, 0, 4) . '-01-06';
 
-            $latestIhsgDate = DB::table('market_snapshots')
-                ->where('symbol_or_metric', 'IHSG')
-                ->where('value', '>', 0)
-                ->max('date');
+            $latestIhsgDate = \App\Models\MarketSnapshot::ihsgResmi()->toBase()->max('date');
             $latestIhsgDate = $latestIhsgDate ? substr((string) $latestIhsgDate, 0, 10) : null;
             $expectedMeta = $latestDbDate . '|' . ($latestIhsgDate ?? '');
 
@@ -774,10 +771,8 @@ class OwnershipController extends Controller
             $ihsgPayload = $existingIhsg;
             if (!empty($days) && ($needsIhsgSync || !empty($byDay))) {
                 $ihsgStart = (string) $days[0];
-                $ihsgRows = DB::table('market_snapshots')
+                $ihsgRows = \App\Models\MarketSnapshot::ihsgResmi()->toBase()
                     ->select('date', 'value')
-                    ->where('symbol_or_metric', 'IHSG')
-                    ->where('value', '>', 0)
                     ->where('date', '>=', $ihsgStart)
                     ->orderBy('date', 'asc')
                     ->get();

@@ -190,9 +190,11 @@ class DatasetExporter
     private function indeks(): array
     {
         $out = [];
+        // Sesi yang penutupan resmi IHSG-nya belum masuk tidak ikut. Riwayat sebelumnya apa adanya, karena filter MA20/MA50 butuh sesi yang berurutan.
+        $akhir = \App\Models\MarketSnapshot::ihsgResmi()->toBase()->max('date');
         foreach (['IHSG', 'LQ45'] as $nama) {
             $out[strtolower($nama)] = DB::table('market_snapshots')->where('symbol_or_metric', $nama)
-                ->where('date', '>=', config('services.watchlist.picks.riwayat_sejak'))->orderBy('date')->get(['date', 'value'])
+                ->where('date', '>=', config('services.watchlist.picks.riwayat_sejak'))->when($nama === 'IHSG' && $akhir, fn ($q) => $q->where('date', '<=', $akhir))->orderBy('date')->get(['date', 'value'])
                 ->map(fn ($r) => [substr((string) $r->date, 0, 10), (float) $r->value])->all();
         }
 

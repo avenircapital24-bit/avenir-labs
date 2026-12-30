@@ -3,6 +3,7 @@
 namespace App\Services\Makro;
 
 use App\Models\MacroSeries;
+use App\Models\MarketSnapshot;
 use App\Services\Makro\Statistik as St;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,7 @@ class Internasional
     /** Dua penutupan IHSG terakhir. @return array<string, float> */
     private static function ihsg(): array
     {
-        return DB::table('market_snapshots')->where('symbol_or_metric', 'IHSG')->where('value', '>', 0)->orderByDesc('date')->limit(2)->get(['date', 'value'])
+        return MarketSnapshot::ihsgResmi()->toBase()->orderByDesc('date')->limit(2)->get(['date', 'value'])
             ->mapWithKeys(fn ($x) => [substr((string) $x->date, 0, 10) => (float) $x->value])->sortKeys()->all();
     }
 

@@ -34,7 +34,7 @@ class PembandingReturnController extends Controller
             }
         }
 
-        $ihsg = DB::table('market_snapshots')->where('symbol_or_metric', 'IHSG')->where('value', '>', 0)->orderBy('date')->get(['date', 'value']);
+        $ihsg = \App\Models\MarketSnapshot::ihsgResmi()->toBase()->orderBy('date')->get(['date', 'value']);
 
         return response()->json([
             'harga' => (object) array_filter($harga, fn (array $h) => $h['t'] !== []),

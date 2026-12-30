@@ -71,6 +71,53 @@ class IhsgTanpaPerkiraanSektorTest extends TestCase
         $this->assertSame('pdf_upload', $baris->source);
     }
 
+    /** Kejadian 30 Des 2026: return sektor hari itu baru dihitung sesudah langkah ini, jadi rata-ratanya 0 dan penutupan kemarin tersalin. */
+    public function test_unggahan_pertama_sebelum_return_sektor_dihitung_tidak_menyalin_penutupan_kemarin(): void
+    {
+        $this->ihsg(self::LAMA, 5120.603, 'pdf_upload');
+
+        $this->breadth()->calculateAndStore(self::BARU, '/tidak/ada.xlsx');
+
+        $this->assertNull($this->barisIhsg(self::BARU));
+    }
+
+    public function test_pdf_menggantikan_salinan_yang_terlanjur_tertulis(): void
+    {
+        $this->ihsg(self::LAMA, 5120.603, 'pdf_upload');
+        $this->salinan();
+
+        $this->unggahPdf(['date' => self::BARU, 'ihsg_close' => 5151.49, 'ihsg_change_abs' => 30.89, 'ihsg_change_pct' => 0.60]);
+
+        $baris = $this->barisIhsg(self::BARU);
+        $this->assertSame([5151.49, 'pdf_upload'], [(float) $baris->value, $baris->source]);
+        $this->assertSame([5120.603, 5151.49], array_map('floatval', $baris->sparkline_json));
+        $this->assertSame(1, MarketSnapshot::where('symbol_or_metric', 'IHSG')->whereDate('date', self::BARU)->count());
+    }
+
+    public function test_salinan_yang_terlanjur_tertulis_tidak_dibaca_halaman_mana_pun(): void
+    {
+        $this->ihsg('2026-12-22', 5100.00, 'pdf_upload');
+        $this->ihsg(self::LAMA, 5120.603, 'pdf_upload');
+        $this->salinan();
+        $this->briefTerbit();
+
+        $props = $this->props();
+        $kartu = $this->kartuIhsg($props);
+        $this->assertSame(['5,120.60', self::LAMA, 'stale'], [$kartu['value'], $kartu['date'], $kartu['status']]);
+        $this->assertSame(['2026-12-22', self::LAMA], array_column($props['ihsgHistory'], 'date'));
+
+        $panggil = fn (string $kelas, string $metode, ...$isi) => (new \ReflectionMethod($kelas, $metode))->invoke((new \ReflectionClass($kelas))->newInstanceWithoutConstructor(), ...$isi);
+        $this->assertSame(['2026-12-22', self::LAMA], array_keys($panggil(\App\Services\Makro\Internasional::class, 'ihsg')), 'Makro global');
+        $this->assertSame(['2026-12-22', self::LAMA], array_keys($panggil(\App\Services\Makro\Domestik::class, 'bursa')['ihsg']), 'Makro domestik');
+        $this->assertSame(['2026-12-22', self::LAMA], array_column($panggil(\App\Services\WatchlistV3\DatasetExporter::class, 'indeks')['ihsg'], 0), 'Avenir Picks');
+        $pembanding = app(\App\Http\Controllers\Api\PembandingReturnController::class)(Request::create('/', 'GET', ['kode' => '']))->getData(true);
+        $this->assertSame(['2026-12-22', self::LAMA], $pembanding['ihsg']['t'], 'Return kumulatif Terminal');
+        $file = (new PythonBridge)->exportOhlcCsv(self::BARU);
+        $csv = file_get_contents($file);
+        @unlink($file);
+        $this->assertStringNotContainsString(self::BARU, $csv, 'Skor Desk Brief');
+    }
+
     public function test_file_indeks_resmi_tetap_menulis_penutupan_ihsg(): void
     {
         $this->ihsg(self::LAMA, 5189.21, 'pdf_upload');
@@ -197,10 +244,10 @@ class IhsgTanpaPerkiraanSektorTest extends TestCase
         return json_decode($proses->getOutput(), true);
     }
 
-    private function snapshot(string $tanggal, string $metrik, float $nilai, string $sumber): void
+    private function snapshot(string $tanggal, string $metrik, float $nilai, string $sumber, float $ubah = 0): void
     {
         DB::table('market_snapshots')->insert([
-            'date' => $tanggal, 'symbol_or_metric' => $metrik, 'value' => $nilai, 'change_abs' => 0,
+            'date' => $tanggal, 'symbol_or_metric' => $metrik, 'value' => $nilai, 'change_abs' => $ubah,
             'change_pct' => 0, 'sparkline_json' => json_encode([$nilai]), 'source' => $sumber,
             'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -208,7 +255,13 @@ class IhsgTanpaPerkiraanSektorTest extends TestCase
 
     private function ihsg(string $tanggal, float $nilai, string $sumber): void
     {
-        $this->snapshot($tanggal, 'IHSG', $nilai, $sumber);
+        $this->snapshot($tanggal, 'IHSG', $nilai, $sumber, 11.5);
+    }
+
+    /** Baris seperti id 27490 di Live: penutupan sesi sebelumnya, perubahan 0, bersumber ringkasan saham. */
+    private function salinan(): void
+    {
+        $this->snapshot(self::BARU, 'IHSG', 5120.60, 'ringkasan_saham');
     }
 
     private function barisIhsg(string $tanggal): ?MarketSnapshot

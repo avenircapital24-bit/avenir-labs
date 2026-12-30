@@ -302,9 +302,8 @@ class DeskBriefController extends Controller
                 }
 
                 if (in_array($metric, ['IHSG', 'LQ45', 'IDX30', 'USD/IDR']) && isset($data['value']) && $data['value'] > 0) {
-                    $prevSnap = \App\Models\MarketSnapshot::where('symbol_or_metric', $metric)
-                        ->where('value', '>', 0)
-                        ->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'calculated_auto'))
+                    $prevSnap = ($metric === 'IHSG' ? \App\Models\MarketSnapshot::ihsgResmi()
+                            : \App\Models\MarketSnapshot::where('symbol_or_metric', $metric)->where('value', '>', 0))
                         ->whereDate('date', '<', $date)
                         ->orderBy('date', 'desc')
                         ->first();

@@ -103,8 +103,7 @@ class WatchlistBacktestService
         // 3. Ambil benchmark IHSG dari market_snapshots
         $ihsgSnaps = [];
         try {
-            $ihsgSnaps = DB::table('market_snapshots')
-                ->where('symbol_or_metric', 'IHSG')
+            $ihsgSnaps = \App\Models\MarketSnapshot::ihsgResmi()->toBase()
                 ->whereIn('date', $simDays)
                 ->pluck('value', 'date')
                 ->toArray();
