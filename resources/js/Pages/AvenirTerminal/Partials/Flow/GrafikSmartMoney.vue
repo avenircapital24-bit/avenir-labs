@@ -77,6 +77,9 @@ const seri = computed(() => {
     inv: { zero: true, ruang: 0.42, fmt: seribu, lines: [{ data: isi(r => r.inv), color: LPM, w: 1.4, langkah: true, isi: 'rgba(47,181,165,.16)', titik }, { data: modal, color: MODAL, w: 1.3, dash: [3, 2], langkah: true, skala: 'kiri', nama: 'Avg', fmt: seribu, titik }] },
   };
 });
+/** Baris keterangan di atas kanvas: garis yang sedang menyala di panel harga, warnanya dan putus-putusnya sama dengan garisnya. */
+const NAMA = [['kohort', 'Asing', 0], ['kohort', 'Ritel', 1], ['lpm', 'LPM', 0], ['avg', 'Avg cost', 0], ['ma20', 'MA20', 0], ['ma60', 'MA60', 0]];
+const keterangan = computed(() => NAMA.filter(([k]) => props.lapisan[k]).map(([k, nama, n]) => { const g = seri.value[k].lines[n]; return { nama, warna: g.color, putus: !!g.dash }; }));
 const datar = computed(() => arsirSideways(baris.value.map(b => b.r)));
 /** Skala log: 1×, 2×, 4×, dan seterusnya, sebanyak yang muat tanpa berdempetan. */
 function skalaIntensitas(q) {
@@ -192,6 +195,9 @@ watch(() => props.lapisan, () => { if (bagan) { pasangLapisan(); bagan.draw(); }
       <button type="button" class="gt-t gt-lebar" title="Pengaturan grafik" aria-label="Pengaturan grafik" aria-haspopup="dialog" @click="setelan.mulai()"><Ikon n="setelan" /></button>
       <button type="button" class="gt-t" :title="penuh ? 'Keluar layar penuh' : 'Layar penuh'" :aria-label="penuh ? 'Keluar layar penuh' : 'Layar penuh'" @click="layarPenuh()"><Ikon :n="penuh ? 'kecil' : 'penuh'" /></button>
       <slot name="legenda" />
+    </div>
+    <div v-if="keterangan.length" class="gt-ket" aria-label="Keterangan garis">
+      <span v-for="g in keterangan" :key="g.nama"><i :class="{ putus: g.putus }" :style="{ '--w': g.warna }"></i>{{ g.nama }}</span>
     </div>
     <div class="gt-badan">
       <AlatLukis v-if="melukis" :l="l" :hp="hp" />

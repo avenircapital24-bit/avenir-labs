@@ -6,7 +6,6 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef } from 'vue';
 import KartuSmartMoney from './Flow/KartuSmartMoney.vue';
 import KartuBrokerSummary from './Flow/KartuBrokerSummary.vue';
-import KartuSebaran from './Flow/KartuSebaran.vue';
 import KartuIntensitas from './Flow/KartuIntensitas.vue';
 import KartuBrokerFlow from './Flow/KartuBrokerFlow.vue';
 import KartuKalender from './Flow/KartuKalender.vue';
@@ -129,10 +128,9 @@ function bukaBroker(k) { broker.value = null; nextTick(() => { broker.value = k;
           <KartuSmartMoney :key="'s' + kode" :data="data" :akhir="akhir" :terbaru="!pilihan" />
           <KartuIntensitas :key="'i' + kode" :data="data" :akhir="akhir" />
           <KartuBrokerSummary :key="'b' + kode" :data="data" :akhir="akhir" @broker="bukaBroker" />
-          <KartuSebaran :key="'d' + kode" :data="data" :akhir="akhir" />
           <KartuKalender :key="'k' + kode" v-model:broker="broker" :data="data" :akhir="akhir" />
           <KartuBrokerFlow :key="'f' + kode" :data="data" :akhir="akhir" />
-          <KartuPosisi :key="'p' + kode" :data="data" :akhir="akhir" :terbaru="!pilihan" />
+          <KartuPosisi :key="'p' + kode" class="flw-lebar" :data="data" :akhir="akhir" :terbaru="!pilihan" />
           <KartuLanjutan :key="'l' + kode" :data="data" :akhir="akhir" />
         </template>
         <div v-else class="card flw-pesan flw-lebar"><b>Data broker {{ kode }} belum ada</b><p>Smart Money, Broker Summary, dan posisi broker baru bisa tampil setelah broker summary emiten ini masuk ke basis data.</p></div>

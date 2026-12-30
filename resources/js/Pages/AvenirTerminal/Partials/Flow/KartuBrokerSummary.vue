@@ -51,7 +51,7 @@ const info = computed(() => { const r = props.data.reg[pilih.value]; return pili
         <p><b>Broker Action</b>: net beli dibanding net jual satu, tiga, dan lima broker teratas. Selisih di atas 3% akumulasi atau distribusi, di atas 12% big accumulation atau big distribution. Persennya menunjukkan seberapa condong.</p>
         <p><b>Top 3 net beli</b>: porsi tiga pembeli terbesar dari total net beli.</p>
         <p><b>Net broker asing</b>: dari broker milik asing. <b>Net asing resmi</b>: transaksi investor asing yang diumumkan bursa, jadi bisa berbeda.</p>
-        <p>Tekan kode broker untuk melihat namanya. Saringan di sini juga berlaku di Broker Distribution, rentangnya dipakai Net per Golongan, Analisis, dan HHI.</p>
+        <p>Tekan kode broker untuk melihat namanya. Rentang di sini juga dipakai Net per Golongan, Analisis, dan HHI.</p>
       </Keterangan></div>
       <FlowRentang v-model="atur.rentang.ringkas" nama="Broker Summary" :sesi="data.sesi" :akhir="akhir" />
     </div>
