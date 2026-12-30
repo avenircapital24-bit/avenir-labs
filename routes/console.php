@@ -186,3 +186,10 @@ Schedule::command('watchlist:build-v3 --otomatis')
     ->when(fn () => app(\App\Services\WatchlistV3\WatchlistStore::class)->perlu())
     ->withoutOverlapping(30)
     ->runInBackground();
+
+// 14. Backtest strategi MACD + RSI dip, sekali jalan sesudah Technical Labs siap. Hasilnya di api_sync_logs (provider uji-dip), halaman tidak berubah.
+Schedule::command('watchlist:uji-dip --otomatis')
+    ->everyMinute()
+    ->when(fn () => app(\App\Services\WatchlistV3\UjiDip::class)->perlu())
+    ->withoutOverlapping(30)
+    ->runInBackground();

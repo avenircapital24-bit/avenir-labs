@@ -30,7 +30,7 @@ class WatchlistStore
     /** Kode galat susun() yang ditolak karena hitungan lain masih memegang kunci. Bukan kegagalan. */
     public const SEDANG_BERJALAN = 409;
 
-    private const PROVIDER = 'technical-labs';
+    public const PROVIDER = 'technical-labs';
     private const PERCOBAAN = 5;
     private const JEDA_MENIT = 10;
     /** Memori yang harus tersisa di server untuk mulai, dan jatah paling besar untuk prosesnya. */
@@ -139,7 +139,7 @@ class WatchlistStore
     }
 
     /** terminal:build-data mulai 19.00 dan memakai banyak memori. */
-    private static function sekitarJadwal(): bool
+    public static function sekitarJadwal(): bool
     {
         return now()->timezone('Asia/Jakarta')->between(Carbon::parse('18:45', 'Asia/Jakarta'), Carbon::parse('19:05', 'Asia/Jakarta'));
     }
@@ -184,26 +184,45 @@ class WatchlistStore
      */
     public function susun(DatasetExporter $exporter, bool $ulangPicks = false): string
     {
+        return $this->bergantian(function () use ($exporter, $ulangPicks) {
+            $mulai = now();
+            try {
+                [$hasil, $periksa] = $this->hitung($exporter, $ulangPicks);
+                $this->catat($mulai, 'success', $periksa);
+
+                return $hasil;
+            } catch (Throwable $e) {
+                $this->catat($mulai, 'error', ['gagal' => $e->getMessage()]);
+                throw $e;
+            }
+        });
+    }
+
+    /** Hitungan berat tidak pernah jalan berdua. */
+    public function bergantian(callable $kerja): mixed
+    {
         $this->siapkanFolder();
         $kunci = fopen($this->dir('kunci'), 'c');
         if (! flock($kunci, LOCK_EX | LOCK_NB)) {
             fclose($kunci);
             throw new RuntimeException('Hitungan Technical Labs lain masih berjalan.', self::SEDANG_BERJALAN);
         }
-
-        $mulai = now();
         try {
-            [$hasil, $periksa] = $this->hitung($exporter, $ulangPicks);
-            $this->catat($mulai, 'success', $periksa);
-
-            return $hasil;
-        } catch (Throwable $e) {
-            $this->catat($mulai, 'error', ['gagal' => $e->getMessage()]);
-            throw $e;
+            return $kerja();
         } finally {
             flock($kunci, LOCK_UN);
             fclose($kunci);
         }
+    }
+
+    /** Menjalankan skrip hitung dengan jatah memori yang dibatasi. */
+    public static function node(string $skrip, array $argumen): Process
+    {
+        $proses = new Process([(new ExecutableFinder)->find('node', 'node', ['/usr/local/bin', '/usr/bin']), '--max-old-space-size='.self::JATAH_NODE_MB, base_path($skrip), ...$argumen]);
+        $proses->setTimeout(900);
+        $proses->run();
+
+        return $proses;
     }
 
     /** @return array{0: string, 1: array<string, mixed>} */
@@ -219,9 +238,7 @@ class WatchlistStore
         try {
             $exporter->export($bahan);
             $ekspor = microtime(true) - $jam;
-            $proses = new Process([(new ExecutableFinder)->find('node', 'node', ['/usr/local/bin', '/usr/bin']), '--max-old-space-size='.self::JATAH_NODE_MB, base_path('scripts/build_watchlist_v3.mjs'), $bahan, $this->dir($versi), ...($lama ? [$this->dir("$lama/buku-picks.json.gz")] : []), ...($ulangPicks ? ['--ulang-picks'] : [])]);
-            $proses->setTimeout(900);
-            $proses->run();
+            $proses = self::node('scripts/build_watchlist_v3.mjs', [$bahan, $this->dir($versi), ...($lama ? [$this->dir("$lama/buku-picks.json.gz")] : []), ...($ulangPicks ? ['--ulang-picks'] : [])]);
 
             if (! $proses->isSuccessful() || ! File::exists($this->dir("$versi/meta.json"))) {
                 File::deleteDirectory($this->dir($versi));
@@ -246,20 +263,20 @@ class WatchlistStore
      * Hasil pemeriksaan semua emiten, satu baris per jenis, menggantikan catatan sebelumnya:
      * SELECT endpoint, status, error_message FROM api_sync_logs WHERE provider = 'technical-labs'
      */
-    private function catat(Carbon $mulai, string $status, array $isi): void
+    public function catat(Carbon $mulai, string $status, array $isi, string $provider = self::PROVIDER): void
     {
         try {
             if (! Schema::hasTable('api_sync_logs')) {
                 return;
             }
-            $dasar = ['provider' => self::PROVIDER, 'status' => $status, 'credits_used' => 0, 'started_at' => $mulai, 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now()];
+            $dasar = ['provider' => $provider, 'status' => $status, 'credits_used' => 0, 'started_at' => $mulai, 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now()];
             $baris = [];
             foreach ($isi as $jenis => $nilai) {
                 $baris[] = $dasar + ['endpoint' => (string) $jenis, 'error_message' => Str::limit(is_string($nilai) ? $nilai : json_encode($nilai, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 60000)];
             }
-            DB::transaction(function () use ($baris, $status) {
+            DB::transaction(function () use ($baris, $status, $provider) {
                 // Saat gagal, catatan hitungan terakhir yang berhasil tetap ada
-                DB::table('api_sync_logs')->where('provider', self::PROVIDER)->when($status === 'error', fn ($q) => $q->where('status', 'error'))->delete();
+                DB::table('api_sync_logs')->where('provider', $provider)->when($status === 'error', fn ($q) => $q->where('status', 'error'))->delete();
                 DB::table('api_sync_logs')->insert($baris);
             });
         } catch (Throwable $e) {

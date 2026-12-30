@@ -112,11 +112,11 @@ class WatchlistV3Test extends TestCase
     }
 
     /** Harga karangan 320 saham. Tanggal libur berisi salinan hari sebelumnya dengan volume nol. */
-    private function isiPasar(int $sesi = 90, ?string $libur = null): array
+    private function isiPasar(int $sesi = 90, ?string $libur = null, string $mulai = '2026-08-03'): array
     {
         mt_srand(11);
         $hari = [];
-        for ($d = CarbonImmutable::parse('2026-08-03'); count($hari) < $sesi; $d = $d->addDay()) {
+        for ($d = CarbonImmutable::parse($mulai); count($hari) < $sesi; $d = $d->addDay()) {
             if (! $d->isWeekend()) {
                 $hari[] = $d->toDateString();
             }
@@ -503,6 +503,39 @@ class WatchlistV3Test extends TestCase
         $this->assertSame(1, $ringkas['jumlahPerSebab']['laporanSatuanRagu']);
         $this->assertSame(317, $ringkas['jumlahPerSebab']['tanpaLaporan']);
         $this->assertSame($b, $catatan['tanpaHargaPembukaan']);
+    }
+
+    public function test_uji_dip_jalan_sekali_tanpa_mengubah_avenir_picks(): void
+    {
+        $this->siapkanTabel();
+        $hari = $this->isiPasar(200, mulai: '2024-07-01');
+        $this->server();
+        $this->travelTo(CarbonImmutable::parse('2026-12-29 20:00', 'Asia/Jakarta'));
+        $uji = app(\App\Services\WatchlistV3\UjiDip::class);
+        $this->assertFalse($uji->perlu(), 'menunggu Technical Labs selesai dihitung');
+
+        $store = app(WatchlistStore::class);
+        $store->otomatis(new DatasetExporter);
+        $versi = $store->meta()['versi'];
+        $buku = md5_file(storage_path("app/watchlist-v3/$versi/buku-picks.json.gz"));
+        $this->assertTrue($uji->perlu());
+        $this->assertStringContainsString('Uji dip', $uji->otomatis(new DatasetExporter));
+        $this->assertFalse($uji->perlu(), 'sekali jalan');
+
+        $catatan = DB::table('api_sync_logs')->where(['provider' => 'uji-dip', 'status' => 'success'])->pluck('error_message', 'endpoint');
+        foreach (['utama', 'besok', 'hariSama', 'tanpaMacd', 'semuaLikuid', 'acak', 'ihsg', 'picks', 'keterangan'] as $k) {
+            $this->assertNotNull($catatan[$k] ?? null, $k);
+        }
+        $ket = json_decode($catatan['keterangan'], true);
+        $this->assertSame(['2024-07-01', '2025-01-01', end($hari)], [$ket['riwayatSejak'], $ket['dari'], $ket['sampai']]);
+        $picks = json_decode(gzdecode($store->baca('picks')[0]), true);
+        $this->assertEqualsWithDelta(end($picks['titik'])['nav'] / 1e6 - 100, json_decode($catatan['picks'], true)['returnPersen'], 0.02);
+
+        $this->assertSame('2025-01-02', config('services.watchlist.picks.riwayat_sejak'));
+        $this->assertSame($versi, $store->meta()['versi']);
+        $this->assertSame($buku, md5_file(storage_path("app/watchlist-v3/$versi/buku-picks.json.gz")));
+        $this->assertCount(1, File::directories(storage_path('app/watchlist-v3')), 'bahan uji dibuang');
+        $this->assertSame(1, DB::table('api_sync_logs')->where(['provider' => 'technical-labs', 'endpoint' => 'ringkasan'])->count());
     }
 
     public function test_gagal_menyusun_tidak_mengganti_versi_yang_dipakai(): void
