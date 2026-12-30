@@ -73,15 +73,16 @@ export function useMyAvenir(awal, dataAwal) {
     sibuk.value = 'pesan';
     galat.value = '';
     const henti = new AbortController(), jam = setTimeout(() => henti.abort(), 75000);
-    let selesai = null, sisa = '';
+    let selesai = null, sisa = '', dibaca = false;
     const terima = (b) => {
       const x = JSON.parse(b);
       if (x.t === 'teks') {
         jawaban.value += x.x;
         tahap.value = '';
         const t = jawaban.value.trimStart(), i = t.indexOf('\n\n');
-        if (inti && i > 0) { inti(t.slice(0, i)); inti = null; }
-      } else if (x.t === 'tahap') tahap.value = x.x;
+        // Kalimat pembuka seperti "Aku cek dulu ya" bukan jawaban. Yang dibacakan lebih dulu cuma inti yang ditulis sesudah datanya dibaca.
+        if (inti && dibaca && i > 0 && (i > 80 || !/\b(cek|lihat|baca|cari|buka|hitung|tunggu|sebentar)/i.test(t.slice(0, i)))) { inti(t.slice(0, i)); inti = null; }
+      } else if (x.t === 'tahap') { tahap.value = x.x; dibaca = true; }
       else if (x.t === 'ulang') jawaban.value = '';
       else if (x.t === 'selesai') selesai = x;
     };

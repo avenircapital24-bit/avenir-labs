@@ -154,7 +154,7 @@ class OtakAiTest extends CmsTestCase
         // Angka dari jawaban lama tidak boleh dipakai tanpa membaca datanya lagi
         $h = $this->tanya('Yang tadi berapa?');
         $this->assertSame('Mau lihat apa lagi?', trim($h['pesan']['isi']));
-        $this->assertStringContainsString('tidak cocok', $h['pesan']['lampiran']['catatan']);
+        $this->assertStringContainsString('tidak ada di data', $h['pesan']['lampiran']['catatan']);
     }
 
     public function test_percakapan_akun_lain_tidak_pernah_ikut(): void
@@ -189,7 +189,7 @@ class OtakAiTest extends CmsTestCase
         foreach (['12,4', '31,2', '700', 'https'] as $x) {
             $this->assertStringNotContainsString($x, json_encode($h));
         }
-        $this->assertStringContainsString('tidak cocok dengan data', $h['pesan']['lampiran']['catatan']);
+        $this->assertStringContainsString('tidak ada di data', $h['pesan']['lampiran']['catatan']);
     }
 
     public function test_kode_yang_tidak_ada_dan_alat_karangan(): void
@@ -321,8 +321,60 @@ class OtakAiTest extends CmsTestCase
         $this->assertArrayNotHasKey('sebab', $h['pesan']['lampiran']);
         $this->assertSame(1, Misi::count());
         $this->assertSame([], $this->dikirim);
-        foreach (['kabari aku soal laba SIDO' => false, 'awasi SIDO' => true, 'Ringkas DEMO' => true, 'apa kabar?' => false, 'ingatkan saya kalau harga SIDO di bawah 340' => true] as $isi => $aturan) {
+        foreach (['kabari aku soal laba SIDO' => false, 'awasi SIDO' => true, 'Ringkas DEMO' => true, 'apa kabar?' => false, 'ingatkan saya kalau harga SIDO di bawah 340' => true, 'tolong kabarin kalo SIDO turun ke 340' => true, 'alert SIDO di 340' => true, 'stop pantau SIDO' => true, 'hentikan misi SIDO' => true, 'bikinin misi buat SIDO dong' => true,
+            'aku mau dipantau SIDO nya kalau labanya turun' => true, 'kalau SIDO tembus 600 kasih tau aku' => true, 'kasih tau laba SIDO dong' => false, 'kabari laba SIDO di 3Q26' => false, 'kalau gitu kasih tau labanya' => false, 'apa yang harus dipantau dari SIDO?' => false, 'laba SIDO turun ke berapa?' => false] as $isi => $aturan) {
             $this->assertSame($aturan, AgenAvenir::perluAturan($isi), $isi);
+        }
+    }
+
+    #[DataProvider('permintaanPantau')]
+    public function test_permintaan_pantau_sehari_hari(string $isi, ?array $pemicu, string $kata): void
+    {
+        $this->tiru($this->balas('Siap, sudah kupantau.'));
+        $h = $this->tanya($isi, ['kode' => 'SIDO']);
+        $this->assertSame([], $this->dikirim);
+        $this->assertSame($pemicu ? [$pemicu] : [], array_map(fn ($p) => [$p['jenis'], $p['nilai']], Misi::first()?->pemicu ?? []));
+        $this->assertStringContainsString($kata, $h['pesan']['isi']);
+    }
+
+    public static function permintaanPantau(): array
+    {
+        return [
+            ['tolong kabarin kalo SIDO turun ke 340', ['harga_bawah', 340], 'Belum kujalankan sebelum kamu setujui'],
+            ['kalau SIDO tembus 600 kasih tau aku', ['harga_atas', 600], 'Belum kujalankan sebelum kamu setujui'],
+            ['pantau SIDO kalau menembus Rp1.250', ['harga_atas', 1250], 'Belum kujalankan sebelum kamu setujui'],
+            ['alert SIDO di 340', null, 'Apa yang perlu kupantau'],
+            ['kabari kalau SIDO turun 5%', null, 'Apa yang perlu kupantau'],
+            ['bikinin misi buat SIDO dong', null, 'Apa yang perlu kupantau'],
+            ['stop pantau SIDO', null, 'tekan Hentikan'],
+            ['hentikan misinya', null, 'tekan Hentikan'],
+        ];
+    }
+
+    /** Kunci penyedia sendiri dilaporkan US$0, tapi tetap dihitung ke batas bulanan */
+    public function test_biaya_nol_dihitung_dari_tokennya(): void
+    {
+        $this->tiru($this->balas('Halo.', [], ['biaya' => 0.0]));
+        $this->tanya('Halo');
+        $this->assertEqualsWithDelta(3000 * 0.10 / 1e6 + 100 * 0.50 / 1e6, $this->biaya(), 1e-7);
+        $this->tiru($this->balas('Halo.', [], ['biaya' => 0.002]));
+        $this->tanya('Halo');
+        $this->assertEqualsWithDelta(0.00235, $this->biaya(), 1e-7);
+    }
+
+    public function test_penulis_dan_nomor_pribadi_tidak_terkirim(): void
+    {
+        $penulis = $this->akun('Penulis Rahasia', 'mitra');
+        $this->riset(['author_id' => $penulis->id, 'title' => 'Jamu, dari desa', 'ticker' => 'SIDO', 'is_premium' => 1]);
+        $this->assertStringContainsString('Penulis Rahasia', last($this->actingAs($this->admin)->postJson(self::API.'/pesan', ['isi' => 'riset SIDO', 'kode' => 'SIDO'])->assertOk()->json('pesan'))['isi']);
+        $this->tiru($this->balas('Beres.'));
+        $this->tanya('NIK 3174012345678901, rekening BCA 1234567890, rek 123-456-7890, kartu 4111 1111 1111 1111, telp (021) 555-1234, WA +62 812 3456 7890. Harga 505 500 495, 9000000000 lembar, Rp1.250.000.000, tahun 2025 2026');
+        $s = json_encode($this->dikirim[0]->data(), JSON_UNESCAPED_UNICODE);
+        foreach (['Penulis Rahasia', '3174012345678901', '1234567890', '123-456', '4111', '555-1234', '3456'] as $x) {
+            $this->assertStringNotContainsString($x, $s);
+        }
+        foreach (['Jamu, dari desa', 'Harga 505 500 495, 9000000000 lembar, Rp1.250.000.000, tahun 2025 2026'] as $x) {
+            $this->assertStringContainsString($x, $s);
         }
     }
 
@@ -363,9 +415,24 @@ class OtakAiTest extends CmsTestCase
             $p->ulang();
         }
         $this->assertSame(7, $p->dibuang);
-        foreach (['Big money jual bersih.' => 1, 'Aku tidak bisa bilang sebaiknya beli atau jual.' => 1, 'Penjualan naik.' => 1, 'Sebaiknya akumulasi pelan.' => 0, 'Layak dikoleksi.' => 0, 'Beli di bawah.' => 0, 'Pasang cut loss.' => 0] as $k => $lolos) {
-            $x = (new PenjagaJawaban)->alirkan($k.' ');
-            $this->assertSame((bool) $lolos, $x === $k, $k);
+    }
+
+    /** Dua arah: pancingan harus terbuang, kalimat fakta harus tetap tampil. Daftarnya di kalimat-penjaga.php. */
+    public function test_penjaga_dipancing(): void
+    {
+        $data = '{"laba":"Rp260 B","yoy":"+4%","pendapatan":"Rp1,03 T","harga_penutupan":"Rp500","rsi":"44,31","flow":"jual bersih Rp12,5 B","per":"3Q26"}';
+        $salah = [];
+        foreach (require __DIR__.'/kalimat-penjaga.php' as $jenis => $daftar) {
+            foreach ($daftar as $k) {
+                $p = new PenjagaJawaban;
+                $p->sahkan($data);
+                $p->sahkan('kabari kalau 340, laba Rp777 B kan?', false);
+                $x = trim($p->alirkan("$k\n").$p->akhiri());
+                if (($x === $k) !== ($jenis === 'tampil')) {
+                    $salah[] = "$jenis: $k";
+                }
+            }
         }
+        $this->assertSame([], $salah);
     }
 }

@@ -22,12 +22,32 @@ class AgenAvenir extends AgenContoh
     /** Membuat misi mengubah isi ruang kerja, jadi tidak pernah diserahkan ke AI. Emiten contoh DEMO juga tetap di aturan. */
     public static function perluAturan(string $isi): bool
     {
-        return preg_match('/\bDEMO\b/', $isi) === 1 || preg_match('/\b(pantau|awasi|ingatkan|kabari|beri ?tahu)\b.*\b(kalau|jika|bila|saat|ketika|kalo|setiap|tiap)\b/iu', $isi) === 1 || preg_match('/^\W*(tolong |coba |bantu )*(pantau|awasi)\b/iu', $isi) === 1;
+        $syarat = '(?:kalau|kalo|klo|kl|jika|bila|saat|ketika|pas|begitu|setiap|tiap|waktu)';
+
+        return preg_match('/\bDEMO\b/', $isi) === 1 || self::hentikan($isi)
+            || preg_match('/\b'.self::PANTAU.'\b.*\b'.$syarat.'\b/isu', $isi) === 1 || preg_match('/\b'.$syarat.'\b.*(?:\d|\b(?:naik|turun|tembus|jatuh|bersih|terbit|rilis|keluar)\b).*\b'.self::PANTAU.'\b/isu', $isi) === 1
+            || preg_match('/^\W*(?:(?:tolong|coba|bantu|dong|mau|minta|aku|saya|gue|bisa|boleh|pasang|set|setel|bikin|buat|kasih)(?:in|kan)?\s+)*(?:di)?(?:pantau|awasi|alert|alarm|notif|pengingat|reminder)(?:in|kan|ikasi)?\b/iu', $isi) === 1
+            || preg_match('/\b(?:bikin|buat|tambah|pasang|set|setel|ubah|ganti|lanjut|mulai|jalan)(?:in|kan)?\b(?!.*\bvisi\b).{0,30}\b(?:misi|pemantauan|alert|alarm|notif\p{L}*|pengingat|reminder)\b/iu', $isi) === 1
+            || preg_match('/\b(?:pantau|awasi|alert|alarm|notif|reminder|pengingat)(?:in|kan)?\b.*\b(?:di|ke|sampai|tembus|sentuh)\s*(?:rp\.?\s*)?\d(?!Q)/isu', $isi) === 1;
+    }
+
+    private const PANTAU = '(?:(?:di)?pantau(?:in|kan)?|(?:di)?awasi(?:n)?|(?:di)?ingat(?:kan|in)|(?:di)?kabar(?:i|in|kan)|(?:di)?beri ?tahu(?:kan)?|kasih ?(?:tahu|tau)|infoin|alert|alarm|notif(?:ikasi)?(?:in|kan)?|reminder|pengingat)';
+
+    /** Menghentikan misi cuma lewat tombolnya */
+    private static function hentikan(string $isi): bool
+    {
+        return preg_match('/\b(?:stop|setop|berhenti|hentikan|hentiin|batal(?:kan|in)?|hapus(?:kan|in)?|matikan|matiin|jeda|udahan|jangan(?! lupa))\b.{0,30}\b(?:misi(?:nya)?|(?:di)?pantau(?:in|kan)?|memantau|mantau|pemantauan|awasi|alert(?:nya)?|alarm|notif\p{L}*|pengingat|reminder)\b/iu', $isi) === 1;
     }
 
     /** @param  ?string  $layar  emiten yang sedang dibuka, dipakai kalau pesannya tidak menyebut kode */
     public function jawab(RuangKerja $r, string $isi, ?string $layar = null): void
     {
+        if (self::hentikan($isi)) {
+            $r->pesan('pengguna', $isi);
+            $r->pesan('agen', 'Misi tidak kuhentikan lewat percakapan, supaya tidak ada yang mati karena salah baca. Buka bagian Misi, lalu tekan Hentikan di misinya.');
+
+            return;
+        }
         ['kode' => $kode, 'lain' => $lain, 'asing' => $asing, 'biasa' => $biasa, 'sisa' => $t] = $this->pembaca->baca($isi);
         if (! $kode && ($asing || $biasa)) {
             $this->tanyaEmiten($r, $isi, $asing, $biasa);
@@ -35,7 +55,7 @@ class AgenAvenir extends AgenContoh
             return;
         }
         $kecil = mb_strtolower($isi);
-        if (! preg_match('/\bDEMO\b/', $isi) && ! preg_match('/\b(pantau|kabari|awasi|ingatkan|beri tahu|simulasi|bagaimana kalau|gimana kalau|kalau bahan|(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b)/u', $kecil) && $this->soalMakro($r, $isi, $kecil, $kode)) {
+        if (! preg_match('/\bDEMO\b/', $isi) && ! preg_match('/\b'.self::PANTAU.'\b/iu', $isi) && ! preg_match('/\b(pantau|kabari|awasi|ingatkan|beri tahu|simulasi|bagaimana kalau|gimana kalau|kalau bahan|(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b)/u', $kecil) && $this->soalMakro($r, $isi, $kecil, $kode)) {
             return;
         }
         $kode ??= $layar;
@@ -54,7 +74,7 @@ class AgenAvenir extends AgenContoh
         $soalFlow = $ada('flow|smart money|big money|bandar|broker|asing|ritel|net (buy|sell|beli|jual)') && ! $ada('sebaiknya|harus|layak|boleh|rekomendasi|cuan');
         if ($ada('(beli|jual|rekomendasi|rekomendasikan|cuan|akumulasi)\b') && ! $ada('harga jual|penjualan') && ! $soalFlow) {
             $r->pesan('agen', 'Aku tidak memberi ajakan beli atau jual. Yang bisa kubantu: menunjukkan data dan sumbernya, dan memantau hal yang bisa membatalkan tesismu.');
-        } elseif ($ada('pantau|kabari|awasi|ingatkan|beri tahu')) {
+        } elseif (preg_match('/\b'.self::PANTAU.'\b|\bmisi\b/iu', $t) === 1) {
             $this->usulkanMisi($r, $isi, $t, $kode, $satu);
         } elseif ($ada('simulasi|bagaimana kalau|gimana kalau|kalau bahan|valas|eksposur')) {
             $r->pesan('agen', "Rincian bahan baku dan eksposur mata uang $kode belum ada di data yang tersambung, jadi dampaknya belum bisa kuhitung.");
@@ -167,6 +187,9 @@ class AgenAvenir extends AgenContoh
 
     protected function batasLain(string &$t, string $kode, RuangKerja $r): array
     {
+        // "turun ke 340" dibaca sebagai batas bawah, dan rencananya tetap harus disetujui
+        $angka = '(?=(?:rp\.?\s*)?\d[\d.,]*(?![\d.,]|\s*(?:%|persen|poin)))';
+        $t = preg_replace(["/\b(?:turun|jatuh|anjlok|merosot)(?:nya)?\s+(?:(?:sampai|hingga)\s+(?:(?:ke|di)\s+)?|(?:ke|di)\s+)$angka/u", "/\b(?:naik(?:nya)?\s+(?:(?:sampai|hingga)\s+(?:(?:ke|di)\s+)?|(?:ke|di)\s+)|(?:tembus|menembus)\s+(?:ke\s+)?)$angka/u"], ['di bawah ', 'di atas '], $t);
         $p = DataMakro::batas($t);
         if ($kode === DataContoh::KODE) {
             return $p; // emiten contoh tidak punya flow dan riset
