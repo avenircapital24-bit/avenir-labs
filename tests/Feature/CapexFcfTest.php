@@ -79,6 +79,43 @@ class CapexFcfTest extends TestCase
         $this->assertNull(ArusKasBebas::untuk('LAIN')->kuartal(2026, 3));
     }
 
+    public function test_sejak_awal_tahun_langsung_dari_satu_berkas_beserta_pembandingnya(): void
+    {
+        $dana = 'Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan';
+        $this->laporan('UJIX', 2026, 'Q3', [self::OPERASI => 330e9, self::ASET => 90e9, self::INVESTASI => -120e9, $dana => -50e9], banding: [self::OPERASI => 300e9, self::ASET => 70e9, self::INVESTASI => -80e9]);
+        $a = ArusKasBebas::untuk('UJIX');
+
+        $this->assertNull($a->kuartal(2026, 3), '6M26 tidak ada, jadi satu kuartal tidak bisa dihitung');
+        $this->assertSame(['cfo' => 330e9, 'cfi' => -120e9, 'cff' => -50e9, 'capex' => 90e9, 'fcf' => 240e9], $a->sejakAwalTahun(2026, 3));
+        $this->assertSame(['cfo' => 300e9, 'cfi' => -80e9, 'cff' => null, 'capex' => 70e9, 'fcf' => 230e9], $a->sejakAwalTahun(2025, 3));
+        $this->assertNull($a->sejakAwalTahun(2025, 4), 'tidak ada laporannya');
+
+        // Tanpa akun pembelian aset: arus kasnya tetap ada, capexnya tidak dikira nol.
+        $this->laporan('KSNG', 2026, 'Q3', [self::OPERASI => 10e9, self::INVESTASI => -4e9]);
+        $this->assertSame(['cfo' => 10e9, 'cfi' => -4e9, 'cff' => null, 'capex' => null, 'fcf' => null], ArusKasBebas::untuk('KSNG')->sejakAwalTahun(2026, 3));
+
+        foreach ([1 => 16000, 2 => 16500, 3 => 17000] as $q => $kurs) {
+            DB::table('exchange_rates')->insert(['currency' => 'USD', 'target_currency' => 'IDR', 'year' => 2026, 'quarter' => $q, 'rate' => $kurs, 'rate_closing' => $kurs, 'rate_avg' => $kurs, 'source' => 'uji']);
+        }
+        Cache::flush();
+        $this->laporan('DOLR', 2026, 'Q3', [self::OPERASI => 10e6, self::ASET => 4e6], 'USD');
+        $this->assertEqualsWithDelta(4e6 * 16500, ArusKasBebas::untuk('DOLR')->sejakAwalTahun(2026, 3)['capex'], 1);
+    }
+
+    /** BUMI 9M25: di berkas 3Q25 cuma angka bulat, di kolom pembanding berkas 3Q26 rinci. */
+    public function test_pembanding_di_berkas_terbaru_dipakai_kalau_keduanya_ada(): void
+    {
+        $this->laporan('BUMX', 2025, 'Q3', [self::OPERASI => 100000000, self::INVESTASI => -110000000, self::ASET => 110000000]);
+        $this->laporan('BUMX', 2026, 'Q3', [self::OPERASI => 86762588, self::INVESTASI => -233209401, self::ASET => 206490240], banding: [self::OPERASI => 34244806, self::INVESTASI => -80389965, self::ASET => 60749410]);
+        $a = ArusKasBebas::untuk('BUMX');
+        $this->assertSame([34244806.0, -80389965.0, 60749410.0], array_values(array_intersect_key($a->sejakAwalTahun(2025, 3), ['cfo' => 1, 'cfi' => 1, 'capex' => 1])));
+
+        // Pembandingnya tidak memuat akun capex: capexnya tetap dari berkas aslinya.
+        $this->laporan('BUMY', 2025, 'Q3', [self::OPERASI => 50e9, self::INVESTASI => -20e9, self::ASET => 15e9]);
+        $this->laporan('BUMY', 2026, 'Q3', [self::OPERASI => 60e9, self::INVESTASI => -30e9], banding: [self::OPERASI => 50e9, self::INVESTASI => -20e9]);
+        $this->assertSame(15e9, ArusKasBebas::untuk('BUMY')->sejakAwalTahun(2025, 3)['capex']);
+    }
+
     public function test_dolar_dirupiahkan_dengan_rata_rata_kuartalnya(): void
     {
         foreach ([1 => 16354.6563, 2 => 16515.6452] as $q => $kurs) {

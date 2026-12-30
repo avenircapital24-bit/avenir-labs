@@ -1342,110 +1342,27 @@ function seedRand(str){let h=2166136261;for(let k=0;k<str.length;k++){h^=str.cha
 
 /* Bangun N kuartal ke belakang dari snapshot emiten. Semua nilai fundamental dalam miliar IDR.
    Jika emiten punya data kuartalan ASLI di QREAL (dari Sectors API), pakai itu. */
+/* Data laporan keuangan satu emiten. Sumbernya hanya data utama Terminal (muatEmiten), yang mata uang, EPS, dan TTM-nya sudah dihitung satu aturan.
+   Kalau emitennya memang tidak punya laporan, ditandai kosong; kalau data utamanya gagal dimuat, tidak ditandai apa pun supaya tidak terbaca "belum ada laporan". */
 function fetchRealFinancialsFor(code, callback) {
-  if (!code) return;
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('emiten-financials-loading', { detail: { code } }));
+  if (!code || typeof window === 'undefined') return;
+  const kabari = nama => window.dispatchEvent(new CustomEvent(nama, { detail: { code } }));
+  kabari('emiten-financials-loading');
+  if (!window.QREAL) window.QREAL = {};
+  if (!window.QREAL[code]?.labels?.length && window.__LOADED_TICKERS?.[code]) {
+    const kosong = {
+      c: code, empty: true, no_data: true, labels: [],
+      rev_q: [], ebt_q: [], ni_q: [], po_q: [],
+      as: [], lb: [], eq: [], cfo: [], cfi: [], cff: [],
+      eps: [], roe: [], roa: [], npm: [], per: [], pbv: [], der: [],
+      qreal: true, real: false, note: 'Belum ada data laporan keuangan dari Excel'
+    };
+    window.QREAL[code] = kosong;
+    if (window.__TERMINAL_DB) (window.__TERMINAL_DB.QREAL ||= {})[code] = kosong;
+    if (typeof _finCache !== 'undefined') delete _finCache[code];
   }
-  if (typeof window !== 'undefined' && window.QREAL && window.QREAL[code] && window.QREAL[code].labels && window.QREAL[code].labels.length > 0) {
-    if (callback) callback(window.QREAL[code]);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
-    }
-    return;
-  }
-  fetch('/api/emiten/' + encodeURIComponent(code) + '/financials')
-    .then(r => r.json())
-    .then(data => {
-      let qListRaw = null;
-      if (data && data.quarterly) {
-        if (Array.isArray(data.quarterly)) {
-          qListRaw = data.quarterly;
-        } else if (typeof data.quarterly === 'object' && !data.quarterly.__PHP_Incomplete_Class_Name) {
-          qListRaw = Object.values(data.quarterly);
-        }
-      }
-      if (qListRaw && qListRaw.length > 0) {
-        // Reverse array so time series is chronological (oldest to newest: 2021 -> 2026)
-        const qList = qListRaw.slice().reverse();
-        const labels = qList.map(q => (q.year || '2026') + ' ' + (q.quarter || 'Q1'));
-        const rev = qList.map(q => q.revenue != null ? Number(q.revenue) : null);
-        const op = qList.map(q => q.operating_profit != null ? Number(q.operating_profit) : null);
-        const ni = qList.map(q => q.net_profit != null ? Number(q.net_profit) : null);
-        const eps = qList.map(q => q.eps != null ? Number(q.eps) : null);
-        const npm = qList.map(q => (q.revenue && q.net_profit) ? Math.round((Number(q.net_profit) / Number(q.revenue))*100 * 10)/10 : null);
-        const as = qList.map(q => q.total_assets != null ? Number(q.total_assets) : null);
-        const lb = qList.map(q => q.total_liabilities != null ? Number(q.total_liabilities) : null);
-        const eq = qList.map(q => q.total_equity != null ? Number(q.total_equity) : null);
-        const cfo = qList.map(q => q.operating_cash_flow != null ? Number(q.operating_cash_flow) : null);
-        const cfi = qList.map(q => q.investing_cash_flow != null ? Number(q.investing_cash_flow) : null);
-        const cff = qList.map(q => q.financing_cash_flow != null ? Number(q.financing_cash_flow) : null);
-        const px = qList.map(() => null);
-        const per = qList.map(() => null);
-        const pbv = qList.map(() => null);
-        const der = qList.map((q, idx) => (lb[idx] != null && eq[idx] && eq[idx] !== 0) ? Math.round((lb[idx] / eq[idx])*100)/100 : null);
-        const ebitda = qList.map(q => q.ebitda != null ? Number(q.ebitda) : null);
-        const ebt = qList.map(q => q.profit_before_tax != null ? Number(q.profit_before_tax) : null);
-
-        const realObj = {
-          labels, rev, op, ni, eps, npm, as, lb, eq, cfo, cfi, cff, px, per, pbv, der, ebitda, ebt,
-          rev_q: rev, ebt_q: ebt.some(x => x !== null) ? ebt : op, ni_q: ni, po_q: ni, ebitda_q: ebitda,
-          roe: [], roa: [],
-          qreal: true, real: true, note: 'Laporan Keuangan Real dari Database IDX/Sectors'
-        };
-        if (typeof window !== 'undefined') {
-          if (!window.QREAL) window.QREAL = {};
-          window.QREAL[code] = realObj;
-          if (window.__TERMINAL_DB) {
-            if (!window.__TERMINAL_DB.QREAL) window.__TERMINAL_DB.QREAL = {};
-            window.__TERMINAL_DB.QREAL[code] = realObj;
-          }
-        }
-      } else {
-        const emptyObj = {
-          c: code, empty: true, no_data: true, labels: [],
-          rev_q: [], ebt_q: [], ni_q: [], po_q: [],
-          as: [], lb: [], eq: [], cfo: [], cfi: [], cff: [],
-          eps: [], roe: [], roa: [], npm: [], per: [], pbv: [], der: [],
-          qreal: true, real: false, note: 'Belum ada data laporan keuangan dari Excel'
-        };
-        if (typeof window !== 'undefined') {
-          if (!window.QREAL) window.QREAL = {};
-          window.QREAL[code] = emptyObj;
-          if (window.__TERMINAL_DB) {
-            if (!window.__TERMINAL_DB.QREAL) window.__TERMINAL_DB.QREAL = {};
-            window.__TERMINAL_DB.QREAL[code] = emptyObj;
-          }
-        }
-      }
-      if (typeof _finCache !== 'undefined' && _finCache[code]) delete _finCache[code];
-      if (typeof window !== 'undefined' && window.FINDATA && window.FINDATA.fin && window.FINDATA.fin[code]) {
-        delete window.FINDATA.fin[code];
-      }
-      if (typeof _finDestroyCharts === 'function') _finDestroyCharts();
-      if (typeof drawIncome === 'function') { keteranganUang(getOrBuildFinData(code)); drawIncome(code); }
-      if (typeof drawBalance === 'function') drawBalance(code);
-      if (typeof drawCashflow === 'function') drawCashflow(code);
-      if (typeof drawIndustry === 'function') drawIndustry(code);
-      if (typeof drawFinTTM === 'function') drawFinTTM(code);
-      if (typeof drawSankey === 'function') drawSankey(code);
-      if (typeof drawIntrinsic === 'function') drawIntrinsic(code);
-      if (typeof drawValuation === 'function') drawValuation(code);
-      if (typeof drawFundAnalysis === 'function') drawFundAnalysis(code);
-      if (typeof renderFinancial === 'function') renderFinancial();
-      if (typeof window.renderFs === 'function') window.renderFs();
-      if (typeof renderProfile === 'function') renderProfile();
-      if (callback) callback(window.QREAL[code]);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
-      }
-    })
-    .catch(err => {
-      console.warn('Financials API fetch notice:', err);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('emiten-financials-loaded', { detail: { code } }));
-      }
-    });
+  if (callback) callback(window.QREAL[code]);
+  kabari('emiten-financials-loaded');
 }
 
 function buildQuarters(i, N){
@@ -1510,17 +1427,7 @@ function calcYoYSeries(a) {
     if (!isFinite(g)) return null;
     return Math.round(Math.min(2000, Math.max(-2000, g)) * 10) / 10;
   });
-
-  for (let i = 0; i < res.length; i++) {
-    if (res[i] === null) {
-      let prevVal = null; for (let p = i - 1; p >= 0; p--) if (res[p] !== null) { prevVal = res[p]; break; }
-      let nextVal = null; for (let n = i + 1; n < res.length; n++) if (res[n] !== null) { nextVal = res[n]; break; }
-      if (prevVal !== null && nextVal !== null) res[i] = Math.round(((prevVal + nextVal) / 2) * 10) / 10;
-      else if (prevVal !== null) res[i] = prevVal;
-      else if (nextVal !== null) res[i] = nextVal;
-      else res[i] = 0.0;
-    }
-  }
+  // YoY yang tidak bisa dihitung dibiarkan kosong, tidak diisi dari kuartal di sebelahnya atau nol
   return res;
 }
 
@@ -3866,38 +3773,52 @@ function setEmiten(code){
     }, 100);
   };
 
-  if (window.__LOADED_TICKERS[code]) {
-      runAfterLoad();
-  } else {
-      fetch(`/api/terminal/assets/ticker/${code}.json?v=` + Math.floor(Date.now() / 60000))
-          .then(res => {
-             if (!res.ok) throw new Error('Network response was not ok');
-             return res.json();
-          })
-          .then(data => {
-              if (typeof window.__TERMINAL_DB === 'undefined') window.__TERMINAL_DB = {};
-              ['QREAL', 'RISKDATA', 'FLOWDATA'].forEach(key => {
-                  if (!window.__TERMINAL_DB[key]) window.__TERMINAL_DB[key] = {};
-                  if (data[key]) window.__TERMINAL_DB[key][code] = data[key];
-                  
-                  // Also inject directly into global variables if they exist
-                  if (typeof window[key] !== 'undefined') {
-                      if (!window[key]) window[key] = {};
-                      if (data[key]) window[key][code] = data[key];
-                  }
-              });
-              
-              if(window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync();
-              
-              window.__LOADED_TICKERS[code] = true;
-              runAfterLoad();
-          })
-          .catch(e => {
-              console.error('Failed to load ticker data for ' + code + ':', e);
-              runAfterLoad(); // Run anyway to show empty states or use cached data
-          });
-  }
+  if (window.__LOADED_TICKERS[code]) return runAfterLoad();
+  muatEmiten(code).then(data => {
+    if (!data) return;                                   // sudah pindah emiten
+    if (typeof window.__TERMINAL_DB === 'undefined') window.__TERMINAL_DB = {};
+    ['QREAL', 'RISKDATA', 'FLOWDATA'].forEach(key => {
+      if (!window.__TERMINAL_DB[key]) window.__TERMINAL_DB[key] = {};
+      if (data[key]) window.__TERMINAL_DB[key][code] = data[key];
+      // mesin lama membaca juga dari variabel globalnya
+      if (typeof window[key] !== 'undefined') {
+        if (!window[key]) window[key] = {};
+        if (data[key]) window[key][code] = data[key];
+      }
+    });
+    if (window.FINDATA && typeof window.FINDATA.sync === 'function') window.FINDATA.sync();
+    window.__LOADED_TICKERS[code] = true;
+    runAfterLoad();
+  }).catch(e => {
+    console.error('Data ' + code + ' gagal dimuat:', e);
+    if (active !== code) return;
+    ['emiten-financials-loaded', 'emiten-switched'].forEach(n => window.dispatchEvent(new CustomEvent(n, { detail: { code } })));
+    window.dispatchEvent(new CustomEvent('terminal-data-gagal', { detail: { code, teks: e.message } }));
+  });
 }
+
+/* Data utama satu emiten. Dicoba beberapa kali dengan jeda, karena server bisa sibuk sebentar (misalnya saat pemasangan versi baru) atau jaringan HP putus.
+   Hasilnya null kalau pemakai sudah pindah emiten, dan galat kalau tetap gagal. Tidak ada sumber pengganti: angka mentah tanpa aturan mata uang pernah
+   menampilkan EPS BUMI Rp6.970. */
+const MUAT_JEDA = [0, 1500, 4000, 9000];
+async function muatEmiten(code) {
+  let galat;
+  for (const jeda of MUAT_JEDA) {
+    if (jeda) await new Promise(r => setTimeout(r, jeda));
+    if (active !== code) return null;
+    try {
+      const data = JSON.parse(await window.avenirAmbilTeks(`/api/terminal/assets/ticker/${code}.json?v=${Date.now()}`));
+      if (!data || typeof data !== 'object') throw new SyntaxError('isi kosong');
+      return data;
+    } catch (e) {
+      if (e.kode === 404) return {};                     // belum ada berkas untuk emiten ini
+      galat = e instanceof SyntaxError ? new Error('Data yang diterima tidak lengkap. Coba lagi sebentar lagi.') : e;
+      if ([401, 403, 419].includes(e.kode)) break;       // sesi habis atau tidak berhak: mengulang tidak menolong
+    }
+  }
+  throw galat;
+}
+window.muatUlangEmiten = () => { if (active) setEmiten(active); };
 
 function updateByCode() {
   const iss = (typeof window !== 'undefined' && window.__TERMINAL_DB && Array.isArray(window.__TERMINAL_DB.iss))
@@ -11636,12 +11557,18 @@ function drawBalance(code) {
 }
 
 
-/** Kenapa FCF-nya belum ada, supaya kartunya tidak kosong tanpa keterangan. */
-function alasanFcfKosong(code, capex, ttm) {
+/** Kenapa FCF-nya belum ada, supaya kartunya tidak kosong tanpa keterangan. `ytd` angka sejak awal tahun dari laporannya. */
+function alasanFcfKosong(code, capex, ttm, ytd) {
+  if ((ytd?.capex || []).some(v => v != null)) {
+    return `Capex dan FCF ${code} ${ttm ? 'setahun' : 'per kuartal'} belum bisa dihitung karena laporan periode pengurangnya belum ada. Angka sejak awal tahun ada di pilihan YTD.`;
+  }
+  if ((ytd?.cfo || []).some(v => v != null)) {
+    return `Laporan arus kas ${code} tidak memuat akun pembelian aset (capex), jadi capex dan FCF dibiarkan kosong. Arus kas operasinya ada di pilihan Operasi.`;
+  }
   if ((capex || []).some(v => v != null)) {
     return `Capex ${code} belum lengkap ${ttm ? 'empat kuartal berurutan, jadi FCF setahun' : 'di kuartal yang ada arus kas operasinya, jadi FCF'} belum bisa dihitung.`;
   }
-  return `Laporan arus kas ${code} dari xlsx IDX belum masuk atau tidak memuat belanja aset (capex), jadi FCF belum bisa dihitung. Arus kas operasinya ada di pilihan Operasi.`;
+  return `Laporan arus kas ${code} dari xlsx IDX belum masuk atau tidak memuat belanja aset (capex), jadi capex dan FCF belum bisa dihitung. Arus kas operasinya ada di pilihan Operasi.`;
 }
 
 
@@ -11663,20 +11590,29 @@ function drawCashflow(code) {
     return;
   }
   if (!FCH.cf) FCH.cf = AvMini(cv, { minBar: 54, fmt: _fmtM, onInfo: i => { if (FCH._cf) FCH._cf(i); } });
-  const L = Q.labels;
-  const cfTTM = FCH.cfB !== 'q';
+  let L = Q.labels;
   const rawCfo = Q.cfo_q || Q.cfo;
   const rawCfi = Q.cfi_q || Q.cfi;
   const rawCff = Q.cff_q || Q.cff;
   const rawFcf = Q.fcf_q || Q.fcf;
   const rawCapex = Q.capex_q || Q.capex;
 
-  const cfo = cfTTM ? ttmSum(rawCfo, { labels: L, periods: Q.periods }, Q.cfo_ttm?.length === L.length ? Q.cfo_ttm : null) : rawCfo;
-  const cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
-  const cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
-
   const isBankEmiten = (typeof getSecCode === 'function' && getSecCode(F?.sec || (typeof byCode !== 'undefined' && byCode.get(code)?.sec)) === 'G')
     || (typeof BANK_DATA !== 'undefined' && BANK_DATA && !!BANK_DATA[code]);
+  /* Sejak awal tahun (3M, 6M, 9M, setahun), langsung dari laporannya. Selama pemakai belum memilih, kartunya terbuka di sini kalau capex kuartal
+     terakhirnya tidak bisa dihitung tetapi laporannya memuat capex sejak awal tahun. */
+  const ytd = !isBankEmiten && Q.kas_ytd?.capex?.length === L.length && Q.kas_ytd.cfo.some(v => v != null) ? Q.kas_ytd : null, akhir = L.length - 1;
+  if (!FCH.cfPilih) FCH.cfB = ytd && rawCapex?.[akhir] == null && ytd.capex[akhir] != null ? 'ytd' : 'q';
+  const dasar = FCH.cfB === 'ytd' && !ytd ? 'q' : FCH.cfB, cfYTD = dasar === 'ytd', cfTTM = dasar === 'ttm';
+  document.querySelectorAll('#cfBasis button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.b === dasar);
+    if (b.dataset.b === 'ytd') b.style.display = ytd ? '' : 'none';
+  });
+
+  let cfo = cfTTM ? ttmSum(rawCfo, { labels: L, periods: Q.periods }, Q.cfo_ttm?.length === L.length ? Q.cfo_ttm : null) : rawCfo;
+  let cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
+  let cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
+
   document.querySelectorAll('#cfTabs button').forEach((b) => {
     const k = (b.dataset.v || b.dataset.m || b.dataset.k || b.textContent || '').trim().toLowerCase();
     if (k === 'fcf' || k === 'capex') b.style.display = isBankEmiten ? 'none' : '';
@@ -11684,21 +11620,28 @@ function drawCashflow(code) {
   if (isBankEmiten && (FCH.cfM === 'fcf' || FCH.cfM === 'capex')) FCH.cfM = 'all';
   // FCF dihitung server dari arus kas xlsx, operasi dan capex dari laporan yang sama. Tidak dihitung ulang di sini, karena CFO di ringkasan bisa beda satuan.
   const kosong = L.map(() => null), pas = d => (d?.length === L.length ? d : kosong);
-  const fcf = isBankEmiten ? kosong : pas(cfTTM ? Q.fcf_ttm : rawFcf);
+  let fcf = isBankEmiten ? kosong : pas(cfTTM ? Q.fcf_ttm : rawFcf);
   // Capex yang sama dengan pengurang FCF. Sebelum data dihitung ulang, TTM-nya jumlah empat kuartal berurutan.
-  const capex = isBankEmiten ? kosong : pas(cfTTM ? (Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods })) : rawCapex);
+  let capex = isBankEmiten ? kosong : pas(cfTTM ? (Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods })) : rawCapex);
+  if (cfYTD) {
+    const isi = L.map((_, i) => i).filter(i => ytd.cfo[i] != null || ytd.capex[i] != null), ambil = d => isi.map(i => d[i]);   // periode tanpa laporan tidak diberi tempat
+    L = isi.map(i => String(L[i]).replace(/^(\d{2}) Q([1-4])$/, (_, th, q) => (q === '4' ? `FY${th}` : `${q * 3}M${th}`)));
+    [cfo, cfi, cff, capex, fcf] = [ytd.cfo, ytd.cfi, ytd.cff, ytd.capex, ytd.fcf].map(ambil);
+  }
 
+  const CAPEX = 'rgba(56,189,248,.85)';
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
   else if (FCH.cfM === 'fcf') {
     series = [{ type: 'bar', data: fcf, color: 'rgba(77,159,255,.8)' }]; main = fcf; nama = 'Free Cash Flow (FCF)';
   } else if (FCH.cfM === 'capex') {
-    series = [{ type: 'bar', data: capex, color: 'rgba(224,169,64,.8)' }]; main = capex; nama = 'Capex';
+    series = [{ type: 'bar', data: capex, color: CAPEX }]; main = capex; nama = 'Capex';
   } else {
     series = [
       { type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' },
       { type: 'bar', data: cfi, color: 'rgba(224,169,64,.8)' },
       { type: 'bar', data: cff, color: 'rgba(183,148,246,.8)' },
+      ...(capex.some(v => v != null) ? [{ type: 'bar', data: capex, color: CAPEX }] : []),
     ]; main = cfo; nama = 'Arus kas operasi';
   }
   // Grafiknya ditampilkan lagi sebelum digambar, karena kanvas yang tersembunyi lebarnya 0
@@ -11709,7 +11652,7 @@ function drawCashflow(code) {
   let li = -1; for (let i = main.length - 1; i >= 0; i--) if (main[i] != null) { li = i; break; }
   FCH._cf = (idx) => {
     if (!hd) return;
-    if (fcfKosong) { hd.innerHTML = `<p class="ft-kosong">${alasanFcfKosong(code, rawCapex, cfTTM)}</p>`; return; }
+    if (fcfKosong) { hd.innerHTML = `<p class="ft-kosong">${alasanFcfKosong(code, rawCapex, cfTTM, cfYTD ? null : ytd)}</p>`; return; }
     const k = (idx != null && main[idx] != null) ? idx : li;
     if (k < 0) { hd.innerHTML = '<span class="ft-val">\u2014</span>'; return; }
     const v = main[k];
@@ -11718,10 +11661,11 @@ function drawCashflow(code) {
       hd.innerHTML = _leg('#22c98d', 'Operasi', _fmtM(v)) +
         (cfi[k] != null ? _leg('#e0a940', 'Investasi', _fmtM(cfi[k])) : '') +
         (cff[k] != null ? _leg('#b794f6', 'Pendanaan', _fmtM(cff[k])) : '') +
+        (isBankEmiten ? '' : _leg('#38bdf8', 'Capex', capex[k] != null ? _fmtM(capex[k]) : '\u2014')) +
         (fcfVal != null ? `<span class="ft-leg">FCF <b>${_fmtM(fcfVal)}</b></span>` : '') +
         `<span class="ft-lbl">${trQ(L[k])}</span>`;
     } else if (FCH.cfM === 'capex') {
-      hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span><span class="ft-yoy" style="color:#e0a940">Capex</span>` +
+      hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span><span class="ft-yoy" style="color:#38bdf8">Capex</span>` +
         (fcfVal != null ? `<span class="ft-leg">FCF <b>${_fmtM(fcfVal)}</b></span>` : '') + `<span class="ft-lbl">${trQ(L[k])}</span>`;
     } else {
       hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
@@ -11730,7 +11674,11 @@ function drawCashflow(code) {
     }
   };
   FCH._cf(null);
-  if (nt) nt.innerHTML = (cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
+  // capex yang kosong di periode terakhir dijelaskan juga di Semua Arus, bukan hanya di pilihan Capex
+  const kurang = isBankEmiten || fcfKosong || capex[capex.length - 1] != null || !ytd ? ''
+    : !cfYTD && ytd.capex[akhir] != null ? `Capex ${trQ(L[L.length - 1])} ${cfTTM ? 'setahun' : 'per kuartal'} belum bisa dihitung, angka sejak awal tahun ada di <b>YTD</b> &middot; `
+      : ytd.cfo[akhir] != null && ytd.capex[akhir] == null ? `Laporan terakhir ${code} tidak memuat akun pembelian aset, jadi capexnya kosong &middot; ` : '';
+  if (nt) nt.innerHTML = kurang + (cfYTD ? 'Basis <b>YTD</b> (sejak awal tahun, langsung dari laporan) &middot; ' : cfTTM ? 'Basis <b>TTM</b> (jumlah 4 kuartal) &middot; ' : 'Basis <b>per kuartal</b> &middot; ') +
     `sumber <b>Laporan Keuangan IDX XBRL & Sectors</b> &middot; CFO (Operasi), CFI (Investasi), CFF (Pendanaan), FCF = CFO dikurangi capex (pembelian aset tetap dan aset produktif lainnya) &middot; ${trQ(L[0])} \u2013 ${trQ(L[L.length - 1])}`;
 }
 
@@ -13164,7 +13112,7 @@ function wireFinCards() {
     });
   };
   bindB('isBasis', 'isB', () => drawIncome(active));
-  bindB('cfBasis', 'cfB', () => drawCashflow(active));
+  bindB('cfBasis', 'cfB', () => { FCH.cfPilih = true; drawCashflow(active); });
   bindB('snkBasis', 'snkB', () => { _skBasisDipilih = true; drawSankey(active); });
   bind('ixTabs', 'ixM', () => drawIndustry(active));
   bind('ftTabs', 'ftM', () => {

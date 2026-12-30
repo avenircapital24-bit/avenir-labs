@@ -301,7 +301,7 @@ function showFullSummaryModal() {
               <div class="t">
                 Cash Flow<Keterangan nama="Cash Flow"><p>Rincian Arus Kas Operasi (CFO), Investasi (CFI), Pendanaan (CFF), serta Free Cash Flow (FCF). FCF adalah arus kas operasi dikurangi capex, yaitu pembelian aset tetap dan aset produktif lain seperti tambang, kebun, ternak, migas, jalan tol, dan aset takberwujud.</p></Keterangan>
               </div>
-              <div class="h">kuartalan &middot; <span class="fa-uang">IDR</span> &middot; sumber IDX</div>
+              <div class="h">arus kas dan capex &middot; <span class="fa-uang">IDR</span> &middot; sumber IDX</div>
             </div>
             <div class="chd-scroll-arrows">
               <button type="button" @click="shiftFinChart('cfChart', 'left')" class="card-arrow-btn" title="Geser Kuartal Sebelumnya" aria-label="Geser Kiri">‹</button>
@@ -312,7 +312,7 @@ function showFullSummaryModal() {
             <div class="ft-control-tabs">
             <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Semua Arus</button><button
                 data-m="cfo">Operasi</button><button data-m="fcf">FCF</button><button data-m="capex">Capex</button></span>
-            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Kuartal</button></span>
+            <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ytd">YTD</button><button data-b="ttm">TTM</button><button data-b="q" class="on">Kuartal</button></span>
           </div>
             <div class="ft-head" id="cfHead"></div>
           </div>

@@ -36,6 +36,7 @@ class ArusKasBebas
         'pembayaran untuk perolehan hak penguasaan jalan tol',
     ];
     private const OPERASI = ['jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi', 'jumlah arus kas bersih dari (untuk) aktivitas operasi'];
+    private const PENDANAAN = ['jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', 'jumlah arus kas bersih dari (untuk) aktivitas pendanaan'];
     private const INVESTASI = ['jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas investasi', 'jumlah arus kas bersih dari (untuk) aktivitas investasi'];
 
     private const ASET_TETAP = 'pembayaran untuk perolehan aset tetap';
@@ -45,8 +46,9 @@ class ArusKasBebas
     /**
      * @param array<int, array{operasi: float, capex: float, aset_tetap: ?float, dolar: bool}> $kumulatif kunci tahun x 4 + kuartal
      * @param array<int, array{operasi: float, aset_tetap: float, dolar: bool}> $ringkasan hanya periode yang tidak ada di $kumulatif
+     * @param array<int, array{operasi: ?float, investasi: ?float, pendanaan: ?float, capex: ?float, dolar: bool}> $laporan semua periode di xlsx, juga yang tidak memuat akun capex
      */
-    private function __construct(private array $kumulatif, private array $ringkasan = []) {}
+    private function __construct(private array $kumulatif, private array $ringkasan = [], private array $laporan = []) {}
 
     /** @param iterable<object>|null $ringkasan baris kuartalan emiten_financials yang sudah lewat MataUangLaporan::luruskan */
     public static function untuk(string $kode, ?iterable $ringkasan = null): self
@@ -60,7 +62,7 @@ class ArusKasBebas
             ->join('fs_fact_values as v', 'v.source_line_id', '=', 'l.id')
             // Yang disimpan pembaca lama belum memeriksa pembulatan dan pembandingnya, dan sedang dibaca ulang.
             ->where('f.kode', $kode)->where('f.is_current_published', true)->where('s.parse_status', DynamicFinancialStatementService::PARSER)
-            ->where(fn ($q) => $q->where('l.original_label_id', 'like', 'Pembayaran%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%operasi%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%investasi%'))
+            ->where(fn ($q) => $q->where('l.original_label_id', 'like', 'Pembayaran%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%operasi%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%investasi%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%pendanaan%'))
             ->whereNotNull('v.normalized_numeric')->orderByDesc('f.fiscal_year')->orderBy('f.id')
             ->get(['f.id', 'f.currency', 's.sheet_name', 'l.original_label_id as label', 'v.period_key', 'v.is_comparative', 'v.normalized_numeric as nilai']);
 
@@ -73,11 +75,13 @@ class ArusKasBebas
             }
             $label = mb_strtolower(trim((string) $b->label));
             $isi = &$peta[(int) (bool) $b->is_comparative . "|{$b->id}|{$b->period_key}"];
-            $isi ??= ['operasi' => null, 'investasi' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($mataUang[$b->id] ?? $b->currency) === 'USD', 'periode' => $b->period_key];
+            $isi ??= ['operasi' => null, 'investasi' => null, 'pendanaan' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($mataUang[$b->id] ?? $b->currency) === 'USD', 'periode' => $b->period_key];
             if (in_array($label, self::OPERASI, true)) {
                 $isi['operasi'] ??= (float) $b->nilai;
             } elseif (in_array($label, self::INVESTASI, true)) {
                 $isi['investasi'] ??= (float) $b->nilai;
+            } elseif (in_array($label, self::PENDANAAN, true)) {
+                $isi['pendanaan'] ??= (float) $b->nilai;
             } elseif (in_array($label, self::AKUN, true)) {
                 // Akun pembayaran ada yang ditulis minus, padahal artinya sama-sama uang keluar.
                 $isi['capex'] += abs((float) $b->nilai);
@@ -85,20 +89,36 @@ class ArusKasBebas
             }
             unset($isi);
         }
-        // Laporan aslinya dulu, baru kolom pembanding di laporan setahun sesudahnya.
+        // Laporan aslinya dulu, baru kolom pembanding di laporan setahun sesudahnya. Urutan ini untuk memeriksa ringkasan, yang dibaca dari laporan asli.
         ksort($peta);
-        $kumulatif = [];
+        [$asli] = self::perPeriode($peta);
+        // Yang dipakai kebalikannya: pembanding di berkas terbaru sudah disajikan kembali, sedangkan aslinya ada yang cuma angka bulat (BUMI 9M25).
+        krsort($peta);
+        [$kumulatif, $laporan] = self::perPeriode($peta);
+
+        return new self($kumulatif, $ringkasan ? array_diff_key(self::cadangan($asli, $ringkasan), $kumulatif) : [], $laporan);
+    }
+
+    /** @return array{0: array, 1: array} yang punya capex, dan semuanya. Yang lebih dulu di $peta menang. */
+    private static function perPeriode(array $peta): array
+    {
+        $kumulatif = $laporan = [];
         foreach ($peta as $isi) {
             // Akun pembeliannya kosong: capex nol hanya kalau arus investasinya memang nol. Selain itu bisa jadi selnya terlewat diisi, jadi dianggap tidak diketahui.
             if ($isi['capex'] === null && $isi['investasi'] === 0.0) {
                 $isi['capex'] = $isi['aset_tetap'] = 0.0;
             }
-            if ($isi['operasi'] !== null && $isi['capex'] !== null && preg_match('/^(\d{4})-(Q1|Q2|Q3|FY)$/', $isi['periode'], $m)) {
-                $kumulatif[$m[1] * 4 + ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4][$m[2]]] ??= array_diff_key($isi, ['periode' => 1, 'investasi' => 1]);
+            if ($isi['operasi'] === null || !preg_match('/^(\d{4})-(Q1|Q2|Q3|FY)$/', $isi['periode'], $m)) {
+                continue;
+            }
+            $k = $m[1] * 4 + ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4][$m[2]];
+            $laporan[$k] ??= $isi;
+            if ($isi['capex'] !== null) {
+                $kumulatif[$k] ??= array_diff_key($isi, ['periode' => 1, 'investasi' => 1, 'pendanaan' => 1]);
             }
         }
 
-        return new self($kumulatif, $ringkasan ? self::cadangan($kumulatif, $ringkasan) : []);
+        return [$kumulatif, $laporan];
     }
 
     /**
@@ -148,6 +168,27 @@ class ArusKasBebas
     public function kuartal(int $tahun, int $q): ?array
     {
         return $this->jumlahkan(array_merge([[1, $tahun, $q]], $q > 1 ? [[-1, $tahun, $q - 1]] : []), fn () => CurrencyExchangeService::getQuarterRates($tahun, "Q{$q}")['avg']);
+    }
+
+    /**
+     * Angka sejak awal tahun persis seperti di laporannya (3M, 6M, 9M, setahun), rupiah penuh. Tidak ada yang dibagi atau diselisihkan, jadi satu berkas 3Q sudah cukup
+     * untuk 9M tahun ini dan pembandingnya. Akun yang tidak ada di laporan null. Periode tanpa xlsx memakai ringkasan yang terbukti, yaitu operasi dan aset tetap saja.
+     *
+     * @return array{cfo: ?float, cfi: ?float, cff: ?float, capex: ?float, fcf: ?float}|null
+     */
+    public function sejakAwalTahun(int $tahun, int $q): ?array
+    {
+        $k = $this->laporan[$tahun * 4 + $q] ?? null;
+        if (!$k && !($k = $this->ringkasan[$tahun * 4 + $q] ?? null)) {
+            return null;
+        }
+        $kurs = $k['dolar'] ? CurrencyExchangeService::rataSejakAwalTahun($tahun, $q) : 1;
+        $kali = fn (?float $v) => $v === null ? null : $v * $kurs;
+        // Akun capex yang kosong di satu berkas bisa saja terisi di berkas lain untuk periode yang sama.
+        $lain = $this->kumulatif[$tahun * 4 + $q] ?? null;
+        $capex = $k['capex'] ?? ($lain && $lain['dolar'] === $k['dolar'] ? $lain['capex'] : null) ?? $k['aset_tetap'] ?? null;
+
+        return ['cfo' => $kali($k['operasi']), 'cfi' => $kali($k['investasi'] ?? null), 'cff' => $kali($k['pendanaan'] ?? null), 'capex' => $kali($capex), 'fcf' => $kali($capex === null ? null : $k['operasi'] - $capex)];
     }
 
     /** @return array{capex: float, fcf: float}|null setahun penuh */

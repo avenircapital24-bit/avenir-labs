@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Schema;
 class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
 {
     /** Ganti isinya kalau hitungan Fundamental berubah dan hasilnya perlu tampil hari itu juga. */
-    public const VERSI = '2026-12-30-capex';
+    public const VERSI = '2026-12-30-bumi';
     private const SEDANG = 'terminal_fundamental_sekali';
     /** Memori yang harus tersisa di server: untuk mulai, dan selama jalan (saat itu yang dipakai perintah ini sudah ikut terpotong). */
     private const SISA_RAM_MB = [600, 400];
@@ -107,7 +107,7 @@ class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
                 gc_collect_cycles();
             }
         }
-        $c = $this->simpanInti($c);
+        $c = $this->simpanInti($c, !$berhenti);
         $c['coba']--;
         if (!$berhenti) {
             $c = ['selesai' => now()->toDateTimeString(), 'sudah' => count($c['sudah']), 'eod' => $eod] + $c;
@@ -150,10 +150,10 @@ class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
     }
 
     /** Ringkasan per emiten di data inti (kartu atas, daftar, DCF). Yang harganya sudah berganti berarti baru dibangun proses lain, jadi dibiarkan. */
-    private function simpanInti(array $c): array
+    private function simpanInti(array $c, bool $selesai = false): array
     {
         $baru = array_filter($c['sudah'], 'is_array');
-        if (!$baru) {
+        if (!$baru && !$selesai) {
             return $c;
         }
         $inti = $this->bacaInti();
@@ -164,12 +164,29 @@ class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
                 }
             }
             unset($x);
+            if ($selesai) {
+                $inti['INDDATA'] = $this->rasioIndustri($inti['iss'], $this->rasioTampil(array_column($inti['iss'], 'c')), $this->bacaPeHarian(storage_path('app/pe_sektor_harian.csv')));
+            }
             $inti['updated_at'] = date('Y-m-d H:i:s');
             self::ganti(self::berkasInti(), 'window.__TERMINAL_DB = ' . json_encode($inti, JSON_UNESCAPED_SLASHES) . ";\n");
         }
         $c['sudah'] = array_map(fn ($x) => (bool) $x, $c['sudah']);
 
         return $c;
+    }
+
+    /** Deret rasio semua emiten dari berkasnya yang sekarang, untuk menghitung ulang rasio sektor dan sub-sektor. Dibaca satu per satu supaya memorinya kecil. */
+    private function rasioTampil(array $kode): array
+    {
+        $hasil = [];
+        foreach ($kode as $k) {
+            $q = json_decode((string) @file_get_contents(storage_path("app/terminal/terminal-data/{$k}.json")), true)['QREAL'] ?? null;
+            if (!empty($q['periods'])) {
+                $hasil[$k] = array_intersect_key($q, array_flip(['periods', 'per', 'pbv', 'ni_ttm', 'ni', 'eq', 'der', 'bvps', 'eps', 'rev_ttm', 'px', 'sh']));
+            }
+        }
+
+        return $hasil;
     }
 
     private function bacaInti(): array

@@ -350,7 +350,7 @@ class DeskBriefController extends Controller
         $symbol = strtoupper(trim($symbol));
         // Semua angka laporan yang tampil ke pengunjung dalam rupiah, laporan dolar dikonversi dengan kurs CMS.
         $targetCurrency = 'IDR';
-        $cacheKey = "emiten_financials_v2_{$symbol}";
+        $cacheKey = "emiten_financials_v3_{$symbol}";
 
         $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $targetCurrency) {
             $annualRaw = DB::table('emiten_financials')
@@ -369,6 +369,9 @@ class DeskBriefController extends Controller
             $stock = DB::table('master_stocks')
                 ->where('code', $symbol)
                 ->first();
+
+            // Jumlah saham dari ringkasan saham bursa, sama dengan Fundamental di Terminal. Isian di master emiten sering kosong.
+            $lembarSaham = (float) (DB::table('stock_prices')->where('kode', $symbol)->where('listed_shares', '>', 0)->orderByDesc('date')->value('listed_shares') ?: ($stock->listed_shares ?? 0));
 
             $dolar = \App\Services\LaporanKeuangan\MataUangLaporan::dalamDolar($symbol, $quarterlyRaw, $annualRaw);
             [$quarterlyRaw, $annualRaw] = $dolar ?? [$quarterlyRaw, $annualRaw];
@@ -395,7 +398,7 @@ class DeskBriefController extends Controller
                 'capex', 'free_cash_flow'
             ];
 
-            $convertRecord = function ($r) use ($stock, $isOriginallyUsd, $targetCurrency, $balanceSheetFields, $incomeStatementFields, $cashFlowFields) {
+            $convertRecord = function ($r) use ($stock, $lembarSaham, $isOriginallyUsd, $targetCurrency, $balanceSheetFields, $incomeStatementFields, $cashFlowFields) {
                 $curr = strtoupper((string)($r->currency ?? 'IDR'));
                 $isRecordStoredUsd = str_contains($curr, 'USD') || str_contains($curr, 'DOLLAR');
 
@@ -558,11 +561,14 @@ class DeskBriefController extends Controller
                     }
                 }
 
-                // Angka per saham dalam dolar tersimpan dua desimal saja, jadi dihitung ulang dari labanya.
-                if ($isOriginallyUsd && $targetCurrency === 'IDR' && ($lembar = (float)($stock->listed_shares ?? 0)) > 0) {
-                    $laba = $copy->net_profit_parent ?? $copy->net_profit ?? null;
-                    $copy->eps = $laba !== null ? round($laba * 1e9 / $lembar, 2) : $copy->eps;
-                    $copy->bvps = ($copy->total_equity ?? null) !== null ? round($copy->total_equity * 1e9 / $lembar, 2) : $copy->bvps;
+                // Angka per saham dalam dolar tersimpan dua desimal saja, dan ada yang ditulis per 1.000 saham (BUMI 0,40), jadi hanya dihitung dari labanya.
+                // Tanpa laba atau jumlah saham dibiarkan kosong: angka mentahnya dikali kurs pernah tampil sebagai EPS Rp6.970.
+                $laba = $copy->net_profit_parent ?? $copy->net_profit ?? null;
+                if ($isOriginallyUsd) {
+                    $copy->eps = $laba !== null && $lembarSaham > 0 ? round($laba * 1e9 / $lembarSaham, 2) : null;
+                    $copy->bvps = ($copy->total_equity ?? null) !== null && $lembarSaham > 0 ? round($copy->total_equity * 1e9 / $lembarSaham, 2) : null;
+                } elseif (($copy->eps ?? null) !== null) {
+                    $copy->eps = round($copy->eps * \App\Services\LaporanKeuangan\LabaPerSaham::pengali((float) $copy->eps, $laba !== null ? $laba * 1e9 : null, $lembarSaham), 2);
                 }
 
                 // Banking & breakdown adjustments

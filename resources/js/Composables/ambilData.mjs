@@ -10,8 +10,11 @@ export async function ambilTeks(url, { diam = 30000 } = {}) {
     const kabar = () => { clearTimeout(jam); jam = setTimeout(() => batal.abort(), diam); };
     kabar();
     try {
-        const res = await fetch(url, { signal: batal.signal });
-        if (!res.ok) throw new Error(`Data gagal dimuat (kode ${res.status}). Coba lagi sebentar lagi.`);
+        const res = await fetch(url, { signal: batal.signal, headers: { Accept: 'application/json, text/plain, */*' } });
+        // Sesi yang habis dijawab dengan pengalihan ke halaman masuk, bukan datanya
+        const kode = res.redirected && /\/login/.test(res.url) ? 401 : res.status;
+        if (kode === 401 || kode === 419) throw Object.assign(new Error('Sesi masukmu sudah habis. Muat ulang halaman, lalu masuk lagi.'), { kode });
+        if (!res.ok) throw Object.assign(new Error(`Data gagal dimuat (kode ${kode}). Coba lagi sebentar lagi.`), { kode });
         kabar();
         if (!res.body?.getReader) return await res.text();
         const baca = res.body.getReader(), urai = new TextDecoder();

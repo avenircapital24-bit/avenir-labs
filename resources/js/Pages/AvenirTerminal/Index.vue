@@ -14,6 +14,7 @@ import TabQuant from './Partials/TabQuant.vue';
 import TabFlow from './Partials/TabFlow.vue';
 import TabRisetArtikel from './Partials/TabRisetArtikel.vue';
 import TabProfile from './Partials/TabProfile.vue';
+import { ambilTeks } from '@/Composables/ambilData.mjs';
 import { satuan, satuanMiliar, TINGKAT_KMBT } from '@/terminal/satuan.mjs';
 import { susunArus, jenisRingkasan } from '@/terminal/arus-laba-rugi.mjs';
 
@@ -26,6 +27,7 @@ if (typeof window !== 'undefined') {
   // mesin Terminal dimuat sebagai skrip biasa, jadi tidak bisa mengimpor sendiri
   window['avenirSatuan'] = { satuan, satuanMiliar, TINGKAT_KMBT };
   window['avenirArus'] = { susunArus, jenisRingkasan };
+  window['avenirAmbilTeks'] = ambilTeks;
   if (props.symbol) {
     window['__INITIAL_SYMBOL__'] = props.symbol.toUpperCase().trim();
   } else {
@@ -39,6 +41,10 @@ const activeTabName = ref('');
 const loadProgress = ref(15);
 const loadError = ref(null);
 const dataWarning = ref(null);
+/** { code, teks } kalau data utama emiten yang dipilih tetap gagal dimuat sesudah beberapa kali dicoba. */
+const gagalMuat = ref(null);
+const saatGagal = e => { gagalMuat.value = e.detail; };
+const cobaLagi = () => { gagalMuat.value = null; window['muatUlangEmiten']?.(); };
 const loaderSubtitle = ref('Menyiapkan 9 Modul Analisis, Engine Grafik, & Master Dataset Emiten');
 
 const tabNameMap = {
@@ -113,7 +119,9 @@ onMounted(() => {
     window.addEventListener('terminal-tab-switching', tabSwitchingListener);
     window.addEventListener('terminal-tab-switched', tabSwitchedListener);
 
+    window.addEventListener('terminal-data-gagal', saatGagal);
     const emitenSwitchingListener = (e) => {
+        gagalMuat.value = null;
         const code = e.detail?.code || '';
         activeTabName.value = `Emiten ${code}`;
         isTabLoading.value = true;
@@ -139,6 +147,7 @@ onMounted(() => {
     // Force purge stale in-memory datasets on every mount
     try {
         if (window.__TERMINAL_DB) delete window.__TERMINAL_DB;
+        window.__LOADED_TICKERS = {};   // datanya baru saja dibuang, jadi tiap emiten diambil lagi
         const oldDataScript = document.getElementById('avenir-terminal-data-script');
         if (oldDataScript) oldDataScript.remove();
     } catch (e) {}
@@ -243,6 +252,7 @@ onUnmounted(() => {
     if (typeof window !== 'undefined') {
         window.__TERMINAL_BOOTED__ = false;
     }
+    window.removeEventListener('terminal-data-gagal', saatGagal);
     if (progressInterval) clearInterval(progressInterval);
     if (maxTimeoutTimer) clearTimeout(maxTimeoutTimer);
     if (bootedListener) window.removeEventListener('terminal-booted', bootedListener);
@@ -271,9 +281,20 @@ function initTerminalApp(loadScriptFn) {
             document.head.appendChild(s);
         }));
 
+        // Data dan mesinnya hanya ada di server sendiri, jadi yang gagal dicoba lagi dengan jeda sebelum halamannya menyerah.
+        const muatSkrip = async (src, id) => {
+            for (const jeda of [1500, 4000, 9000, null]) {
+                try {
+                    return await fetchScript(`${src}?v=${Date.now()}`, id);
+                } catch (e) {
+                    if (jeda === null) throw e;
+                    await new Promise((r) => setTimeout(r, jeda));
+                }
+            }
+        };
         const vCache = Date.now();
-        fetchScript(`/api/terminal/assets/data.js?v=${vCache}`, 'avenir-terminal-data-script')
-            .then(() => fetchScript(`/api/terminal/assets/engine.js?v=${vCache}`, 'avenir-terminal-engine-script'))
+        muatSkrip('/api/terminal/assets/data.js', 'avenir-terminal-data-script')
+            .then(() => muatSkrip('/api/terminal/assets/engine.js', 'avenir-terminal-engine-script'))
             .then(() => fetchScript(`/js/avenir-indicators.js?v=${vCache}`, 'avenir-indicators-script').catch(() => null))
             .then(() => {
                 setTimeout(() => {
@@ -284,7 +305,7 @@ function initTerminalApp(loadScriptFn) {
                 }, 50);
             })
             .catch(() => {
-                loadError.value = 'Gagal mengunduh script Avenir Terminal Engine atau Dataset.';
+                loadError.value = 'Data Terminal gagal dimuat setelah beberapa kali dicoba. Cek koneksi internet, lalu coba lagi.';
             });
     });
 }
@@ -337,6 +358,13 @@ function initTerminalApp(loadScriptFn) {
               </div>
             </div>
           </Transition>
+
+          <div v-if="gagalMuat" class="tr-muat tr-gagal" role="alert">
+            <div>
+              <p><b>Data {{ gagalMuat.code }} belum bisa dimuat</b>{{ gagalMuat.teks }}</p>
+              <button type="button" @click="cobaLagi">Coba Lagi</button>
+            </div>
+          </div>
 
           <TabFundamental />
           <TabFs />

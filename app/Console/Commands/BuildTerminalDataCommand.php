@@ -393,62 +393,7 @@ class BuildTerminalDataCommand extends Command
             $pythonEpsMap = json_decode(file_get_contents($cacheEpsPath), true) ?: [];
         }
 
-        // [SINKRONISASI PYTHON] Prioritaskan output audit terbaru dari generate_pe_series.py (storage/app/pe_output/)
-        $pythonSektorMap = [];
-        $peIhsgOutCsv = storage_path('app/pe_output/pe_ihsg_harian.csv');
-        $peSektorOutCsv = storage_path('app/pe_output/pe_sektor_harian.csv');
-        if (file_exists($peIhsgOutCsv) && file_exists($peSektorOutCsv)) {
-            $this->info("Ditemukan pe_output/pe_ihsg_harian.csv & pe_sektor_harian.csv. Membaca agregat P/E harian...");
-            if (($h = fopen($peIhsgOutCsv, "r")) !== FALSE) {
-                $hdr = fgetcsv($h, 2000, ",") ?: [];
-                $idxTgl = array_search('tanggal', $hdr);
-                $idxPe = array_search('pe_ihsg', $hdr);
-                if ($idxTgl !== false && $idxPe !== false) {
-                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
-                        $tgl = $row[$idxTgl] ?? null;
-                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
-                        if ($tgl && $pe !== null) {
-                            $pythonSektorMap['pasar']['PASAR'][$tgl] = round($pe, 2);
-                        }
-                    }
-                }
-                fclose($h);
-            }
-            if (($h = fopen($peSektorOutCsv, "r")) !== FALSE) {
-                $hdr = fgetcsv($h, 2000, ",") ?: [];
-                $idxTgl = array_search('tanggal', $hdr);
-                $idxSek = array_search('sektor', $hdr);
-                $idxPe = array_search('pe_sektor', $hdr);
-                if ($idxTgl !== false && $idxSek !== false && $idxPe !== false) {
-                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
-                        $tgl = $row[$idxTgl] ?? null;
-                        $sek = $row[$idxSek] ?? null;
-                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
-                        if ($tgl && $sek && $pe !== null) {
-                            $pythonSektorMap['sektor'][$sek][$tgl] = round($pe, 2);
-                        }
-                    }
-                }
-                fclose($h);
-            }
-        } elseif (file_exists($csvPath)) {
-            $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
-            if (($handle = fopen($csvPath, "r")) !== FALSE) {
-                fgetcsv($handle, 1000, ","); // skip header
-                while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
-                    if (count($data) >= 4) {
-                        $tgl = $data[0];
-                        $kelompok = $data[1];
-                        $jenis = $data[2]; // 'pasar', 'sektor', 'subindustri'
-                        $pe = is_numeric($data[3]) ? (float)$data[3] : null;
-                        if ($pe !== null) {
-                            $pythonSektorMap[$jenis][$kelompok][$tgl] = round($pe, 2);
-                        }
-                    }
-                }
-                fclose($handle);
-            }
-        }
+        $pythonSektorMap = $this->bacaPeHarian($csvPath);
 
         foreach ($masterStocks as $stock) {
             $code = strtoupper(trim(str_replace('.JK', '', $stock->code)));
@@ -792,6 +737,69 @@ class BuildTerminalDataCommand extends Command
         ksort($hasil);
 
         return $hasil;
+    }
+
+    /** P/E harian pasar, sektor, dan sub-industri dari CSV hitungan terakhir: jenis => kelompok => tanggal => P/E. */
+    protected function bacaPeHarian(string $csvPath): array
+    {
+        // [SINKRONISASI PYTHON] Prioritaskan output audit terbaru dari generate_pe_series.py (storage/app/pe_output/)
+        $pythonSektorMap = [];
+        $peIhsgOutCsv = storage_path('app/pe_output/pe_ihsg_harian.csv');
+        $peSektorOutCsv = storage_path('app/pe_output/pe_sektor_harian.csv');
+        if (file_exists($peIhsgOutCsv) && file_exists($peSektorOutCsv)) {
+            $this->info("Ditemukan pe_output/pe_ihsg_harian.csv & pe_sektor_harian.csv. Membaca agregat P/E harian...");
+            if (($h = fopen($peIhsgOutCsv, "r")) !== FALSE) {
+                $hdr = fgetcsv($h, 2000, ",") ?: [];
+                $idxTgl = array_search('tanggal', $hdr);
+                $idxPe = array_search('pe_ihsg', $hdr);
+                if ($idxTgl !== false && $idxPe !== false) {
+                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
+                        $tgl = $row[$idxTgl] ?? null;
+                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
+                        if ($tgl && $pe !== null) {
+                            $pythonSektorMap['pasar']['PASAR'][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($h);
+            }
+            if (($h = fopen($peSektorOutCsv, "r")) !== FALSE) {
+                $hdr = fgetcsv($h, 2000, ",") ?: [];
+                $idxTgl = array_search('tanggal', $hdr);
+                $idxSek = array_search('sektor', $hdr);
+                $idxPe = array_search('pe_sektor', $hdr);
+                if ($idxTgl !== false && $idxSek !== false && $idxPe !== false) {
+                    while (($row = fgetcsv($h, 2000, ",")) !== FALSE) {
+                        $tgl = $row[$idxTgl] ?? null;
+                        $sek = $row[$idxSek] ?? null;
+                        $pe = isset($row[$idxPe]) && is_numeric($row[$idxPe]) ? (float)$row[$idxPe] : null;
+                        if ($tgl && $sek && $pe !== null) {
+                            $pythonSektorMap['sektor'][$sek][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($h);
+            }
+        } elseif (file_exists($csvPath)) {
+            $this->info("Ditemukan pe_sektor_harian.csv dari skrip Python. Membaca agregat sektor...");
+            if (($handle = fopen($csvPath, "r")) !== FALSE) {
+                fgetcsv($handle, 1000, ","); // skip header
+                while (($data = fgetcsv($handle, 1000, ",")) !== FALSE) {
+                    if (count($data) >= 4) {
+                        $tgl = $data[0];
+                        $kelompok = $data[1];
+                        $jenis = $data[2]; // 'pasar', 'sektor', 'subindustri'
+                        $pe = is_numeric($data[3]) ? (float)$data[3] : null;
+                        if ($pe !== null) {
+                            $pythonSektorMap[$jenis][$kelompok][$tgl] = round($pe, 2);
+                        }
+                    }
+                }
+                fclose($handle);
+            }
+        }
+
+        return $pythonSektorMap;
     }
 
     /** Hitung ulang P/E harian pasar, sektor, dan sub-industri, hanya kalau laporan keuangan atau cara hitungnya berubah sejak hitungan terakhir. */
@@ -1292,6 +1300,7 @@ class BuildTerminalDataCommand extends Command
 
         $isBank = strtolower(trim((string)($stock->sub_industry ?? ''))) === 'banks';
         $arusKasBebas = \App\Services\LaporanKeuangan\ArusKasBebas::untuk($code, $items);
+        $kasYtd = array_fill_keys(['cfo', 'cfi', 'cff', 'capex', 'fcf'], []);
 
         foreach ($allFinConverted as $f) {
             $yShort = substr((string)$f->year, -2);
@@ -1440,6 +1449,10 @@ class BuildTerminalDataCommand extends Command
             $bebas = $arusKasBebas->kuartal((int) $f->year, $getQuarterNum($f));
             $capexVal = $bebas ? round($bebas['capex'] / 1e9, 2) : null;
             $fcfVal = $bebas ? round($bebas['fcf'] / 1e9, 2) : null;
+            $sejakAwal = $arusKasBebas->sejakAwalTahun((int) $f->year, $getQuarterNum($f));
+            foreach ($kasYtd as $nama => $_) {
+                $kasYtd[$nama][] = isset($sejakAwal[$nama]) ? round($sejakAwal[$nama] / 1e9, 2) : null;
+            }
 
             $rev[] = $revVal;
             $gp[] = $gpVal;
@@ -1848,6 +1861,7 @@ class BuildTerminalDataCommand extends Command
             'cff_ttm' => array_values($cffTTM),
             'fcf_ttm' => array_values($fcfTTM),
             'capex_ttm' => array_values($capexTTM),
+            'kas_ytd' => $kasYtd, // sejak awal tahun, langsung dari laporan arus kasnya
             'eps' => array_values($epsArr),
             'eps_ttm' => array_values($epsArr),
             'eps_q' => array_values($epsQArr),
@@ -1963,35 +1977,22 @@ class BuildTerminalDataCommand extends Command
             'SMIDATA' => array_key_exists('SMIDATA', $tabPayload) ? $tabPayload['SMIDATA'] : ($existing['SMIDATA'] ?? null),
         ];
 
-        @file_put_contents($filePath, json_encode($merged, JSON_UNESCAPED_SLASHES));
+        // Diganti utuh lewat rename, supaya pemakai yang sedang memuat tidak menerima berkas setengah jadi.
+        $isi = json_encode($merged, JSON_UNESCAPED_SLASHES);
+        $sementara = "{$filePath}.tmp." . getmypid();
+        if ($isi === false || @file_put_contents($sementara, $isi) !== strlen($isi) || !@rename($sementara, $filePath)) {
+            @unlink($sementara);
+            $this->warn("Data {$code} tidak bisa ditulis, yang lama dibiarkan.");
+        }
     }
 
     /**
-     * Build Core Dataset (ISS, INDDATA, IDXDATA) and write avenir-terminal-data.js.
+     * Rasio kuartalan pasar, sektor, dan sub-sektor (INDDATA) dari rasio tiap emitennya.
+     *
+     * @param array<string, array> $indStockMetrics kode => deret periods, per, pbv, eps, dst.
      */
-    protected function buildCoreDataset(
-        array $issList,
-        array $indStockMetrics,
-        array $datePriceMap,
-        array $dates,
-        ?string $targetTicker,
-        string $dataPath,
-        string $extStorageDir,
-        array $pythonEpsMap = [],
-        array $pythonSektorMap = [],
-        ?array $ihsgRiskData = null
-    ): void {
-        $rankList = $issList;
-        usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));
-        $rankMap = [];
-        foreach ($rankList as $idx => $item) {
-            $rankMap[$item['c']] = $idx + 1;
-        }
-        foreach ($issList as &$item) {
-            $item['rk'] = $rankMap[$item['c']] ?? 1;
-        }
-        unset($item);
-
+    protected function rasioIndustri(array $issList, array $indStockMetrics, array $pythonSektorMap = []): array
+    {
         $allPeriodsSet = [];
         foreach ($indStockMetrics as $code => $q) {
             if (!empty($q['periods'])) {
@@ -2013,8 +2014,8 @@ class BuildTerminalDataCommand extends Command
 
         foreach ($issList as $iss) {
             $code = $iss['c'];
-            $sec = $iss['s'] ?: 'General';
-            $sub = $iss['si'] ?: $sec;
+            $sec = ($iss['s'] ?? null) ?: 'General';
+            $sub = ($iss['si'] ?? null) ?: $sec;
             $subCode = $iss['sic'] ?? null;
             $mc = isset($iss['mc']) && (float)$iss['mc'] > 0 ? (float)$iss['mc'] : null;
             $q = $indStockMetrics[$code] ?? null;
@@ -2099,7 +2100,8 @@ class BuildTerminalDataCommand extends Command
                 $mc = $stk['mc'] ?? null;
                 $eps = $stk['eps'] ?? null;
                 $pe = $stk['pe'] ?? null;
-                if ($mc && $mc > 0 && $pe && $pe > 0 && $pe <= 300) {
+                // P/E di bawah 0,5 berarti satuan labanya salah. Satu emiten besar seperti itu cukup untuk menyeret seluruh sub-sektornya (Coal Production 1,41).
+                if ($mc && $mc > 0 && $pe && $pe > 0.5 && $pe <= 300) {
                     $profit = $mc / $pe;
                     $totalMc += $mc;
                     $totalProfit += $profit;
@@ -2160,11 +2162,6 @@ class BuildTerminalDataCommand extends Command
             '2026-03-31' => 12.55, '2026-06-30' => 12.85, '2026-09-30' => 12.99, '2026-12-31' => 12.99,
         ];
 
-        if (!empty($maxDate) && !in_array($maxDate, $indPeriods)) {
-            $indPeriods[] = $maxDate;
-            sort($indPeriods);
-        }
-
         $indDataObj = [
             'periods' => $indPeriods,
             'ind' => [],
@@ -2224,6 +2221,37 @@ class BuildTerminalDataCommand extends Command
             $indDataObj['ind'][$key] = $processed;
             $indDataObj['ind'][strtoupper($key)] = $processed;
         }
+
+        return $indDataObj;
+    }
+
+    /**
+     * Build Core Dataset (ISS, INDDATA, IDXDATA) and write avenir-terminal-data.js.
+     */
+    protected function buildCoreDataset(
+        array $issList,
+        array $indStockMetrics,
+        array $datePriceMap,
+        array $dates,
+        ?string $targetTicker,
+        string $dataPath,
+        string $extStorageDir,
+        array $pythonEpsMap = [],
+        array $pythonSektorMap = [],
+        ?array $ihsgRiskData = null
+    ): void {
+        $rankList = $issList;
+        usort($rankList, fn($a, $b) => ($b['mc'] ?? 0) <=> ($a['mc'] ?? 0));
+        $rankMap = [];
+        foreach ($rankList as $idx => $item) {
+            $rankMap[$item['c']] = $idx + 1;
+        }
+        foreach ($issList as &$item) {
+            $item['rk'] = $rankMap[$item['c']] ?? 1;
+        }
+        unset($item);
+
+        $indDataObj = $this->rasioIndustri($issList, $indStockMetrics, $pythonSektorMap);
 
         // Sector Indexing
         $sectorMap = [

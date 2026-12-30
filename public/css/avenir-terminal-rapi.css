@@ -331,6 +331,11 @@ html[data-theme="light"] .terminal-page-wrapper :is(#isBasis, #cfBasis, #chRange
 .tr-muat { position: absolute; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding-top: 80px; background: color-mix(in srgb, var(--bg) 78%, transparent); }
 .tr-muat > div { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--tr-r); background: var(--panel); color: var(--text); font-size: 13px; }
 .tr-muat svg { color: var(--green); }
+.tr-gagal { background: var(--bg); }
+.tr-gagal > div { flex-direction: column; align-items: flex-start; gap: 12px; max-width: 340px; margin: 0 14px; padding: 16px; line-height: 1.5; }
+.tr-gagal p { margin: 0; color: var(--text-dim); }
+.tr-gagal b { display: block; color: var(--text); font-weight: 600; }
+.tr-gagal button { min-height: 40px; padding: 0 16px; border: 1px solid var(--green); border-radius: var(--tr-r); background: transparent; color: var(--green); font-weight: 600; cursor: pointer; }
 .terminal-page-wrapper .trx-hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 2px; font-size: 13px; color: var(--text-dim); }
 .terminal-page-wrapper #trxVsVwap { padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
 .terminal-page-wrapper .rsk-rf { order: 2; font-size: 12px; }

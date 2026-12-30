@@ -467,6 +467,8 @@ class LaporanKeuanganTest extends TestCase
     {
         $p = fn (...$x) => \App\Services\LaporanKeuangan\LabaPerSaham::pengali(...$x);
         $this->assertSame(0.001, $p(3625.0, 1.33e12, 371e9), 'BUMI menulisnya per 1.000 saham');
+        $this->assertSame(0.001, $p(32684.03, 2.405e12, 371335392068.0), 'BUMI 2021: sahamnya waktu itu seperlima sekarang');
+        $this->assertSame(1.0, $p(30.0, 1.0e12, 1.0e12), 'saham bertambah 30 kali masih mungkin');
         $this->assertSame(1.0, $p(0.81, 1.12e9, 1.375e9));
         $this->assertSame(1.0, $p(100.0, 1.0e12, 1.0e9), 'beda 10 kali bisa karena pemecahan saham');
         $this->assertSame(1.0, $p(-5.0, 1.0e12, 1.0e9));

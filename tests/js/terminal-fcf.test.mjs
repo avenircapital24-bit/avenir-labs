@@ -11,18 +11,18 @@ const potong = (awal, akhir) => {
   return src.slice(i, j);
 };
 
-function gambar(Q, { m = 'fcf', b = 'q', sec = 'D' } = {}) {
+function gambar(Q, { m = 'fcf', b = 'q', sec = 'D', pilih = true } = {}) {
   const wadah = { style: {} };
   const el = { cfChart: { closest: () => wadah, getContext: () => null }, cfHead: { innerHTML: '' }, cfNote: { innerHTML: '' } };
-  let seri = null;
-  const tombol = { dataset: { m: 'fcf' }, style: {} };
+  let seri = null, label = null;
+  const tombol = { dataset: { m: 'fcf' }, style: {} }, basis = ['ytd', 'ttm', 'q'].map(x => ({ dataset: { b: x }, style: {}, nyala: false, classList: { toggle(_, v) { basis.find(y => y.dataset.b === x).nyala = v; } } }));
   const k = vm.createContext({
-    Math, Number, Array, isFinite, FCH: { cfM: m, cfB: b }, getOrBuildFinData: () => ({ ...Q, sec }), getSecCode: s => s,
-    AvMini: () => ({ set: (L, s) => { seri = s; } }), _fmtM: v => String(v), _leg: () => '', trQ: s => s,
-    document: { getElementById: id => el[id], querySelectorAll: () => [tombol] },
+    Math, Number, Array, isFinite, FCH: { cfM: m, cfB: b, cfPilih: pilih }, getOrBuildFinData: () => ({ ...Q, sec }), getSecCode: s => s,
+    AvMini: () => ({ set: (L, s) => { seri = s; label = L; } }), _fmtM: v => String(v), _leg: (w, n, v) => `[${n} ${v}]`, trQ: s => s,
+    document: { getElementById: id => el[id], querySelectorAll: s => (s.includes('cfBasis') ? basis : [tombol]) },
   });
   vm.runInContext([potong('function nomorKuartal(Q, k) {', 'function getOrBuildFinData'), potong('/** Kenapa FCF-nya belum ada', '/* ---------- rasio pasar')].join('\n') + '\ndrawCashflow("BEEF");', k);
-  return { data: Array.from(seri[0]?.data ?? []), kepala: el.cfHead.innerHTML, catatan: el.cfNote.innerHTML, grafik: wadah.style.display, tombol: tombol.style.display };
+  return { data: Array.from(seri[0]?.data ?? []), kepala: el.cfHead.innerHTML, catatan: el.cfNote.innerHTML, grafik: wadah.style.display, tombol: tombol.style.display, seri: Array.from(seri, s => Array.from(s.data)), label: Array.from(label), basis: basis.find(x => x.nyala)?.dataset.b, ytd: basis[0].style.display };
 }
 const L = ['25 Q1', '25 Q2', '25 Q3', '25 Q4'];
 
@@ -65,6 +65,39 @@ test('capex tampil sendiri dengan angka pengurang FCF, kuartal maupun TTM', () =
   assert.deepEqual(gambar({ ...Q, capex_ttm: undefined }, { m: 'capex', b: 'ttm' }).data, [null, null, null, null]);
   assert.deepEqual(gambar({ ...Q, capex_ttm: undefined, capex: [30, 0, 5, 40] }, { m: 'capex', b: 'ttm' }).data, [null, null, null, 75]);
   assert.equal(gambar({ ...Q, capex: [null, null, null, null], capex_ttm: undefined }, { m: 'capex' }).grafik, 'none');
+});
+
+test('emiten yang cuma punya berkas 3Q26 terbuka di YTD, dan capexnya langsung ada di Semua Arus', () => {
+  const n = [null, null, null], Lb = ['25 Q3', '25 Q4', '26 Q3'];
+  const Q = { labels: Lb, cfo: [100, 50, 80], cfi: [-30, -10, -5], cff: [1, 2, 3], capex: n, fcf: n, fcf_ttm: n,
+    kas_ytd: { cfo: [300, null, 330], cfi: [-90, null, -120], cff: [5, null, 6], capex: [70, null, 90], fcf: [230, null, 240] } };
+  const awal = gambar(Q, { m: 'all', pilih: false });
+  assert.equal(awal.basis, 'ytd');
+  assert.deepEqual(awal.label, ['9M25', '9M26'], 'periode tanpa laporan tidak diberi tempat');
+  assert.deepEqual(awal.seri, [[300, 330], [-90, -120], [5, 6], [70, 90]]);
+  assert.match(awal.kepala, /\[Capex 90\].*FCF <b>240.*9M26/);
+  assert.match(awal.catatan, /langsung dari laporan/);
+  // Pilihan pemakai didahulukan, dan kekosongannya diarahkan ke YTD
+  const kuartal = gambar(Q, { m: 'all' });
+  assert.equal(kuartal.basis, 'q');
+  assert.equal(kuartal.seri.length, 3);
+  assert.match(kuartal.catatan, /^Capex 26 Q3 per kuartal belum bisa dihitung.*YTD/);
+  assert.match(gambar(Q, { m: 'capex', b: 'ttm' }).kepala, /Capex dan FCF BEEF setahun belum bisa dihitung.*pilihan YTD/);
+  // Capex kuartal terakhir sudah ada: tetap terbuka per kuartal, dengan capex sebagai batang keempat
+  const lengkap = gambar({ ...Q, capex: [null, 10, 20], fcf: [null, 40, 60] }, { m: 'all', pilih: false });
+  assert.equal(lengkap.basis, 'q');
+  assert.deepEqual(lengkap.seri[3], [null, 10, 20]);
+});
+
+test('laporan tanpa akun pembelian aset dijelaskan, data lama dan emiten keuangan tidak punya YTD', () => {
+  const n = [null, null], Q = { labels: ['25 Q3', '26 Q3'], cfo: [1, 2], cfi: [], cff: [], capex: n, fcf: n, kas_ytd: { cfo: [3, 4], cfi: n, cff: n, capex: n, fcf: n } };
+  assert.match(gambar(Q, { m: 'capex' }).kepala, /tidak memuat akun pembelian aset/);
+  const semua = gambar(Q, { m: 'all', pilih: false });
+  assert.equal(semua.basis, 'q');
+  assert.match(semua.catatan, /tidak memuat akun pembelian aset/);
+  assert.equal(gambar({ ...Q, kas_ytd: undefined }, { m: 'all', b: 'ytd' }).ytd, 'none');
+  const bank = gambar({ ...Q, kas_ytd: { ...Q.kas_ytd, capex: [1, 2] } }, { m: 'all', b: 'ytd', sec: 'G' });
+  assert.deepEqual([bank.basis, bank.ytd, bank.kepala.includes('Capex')], ['q', 'none', false]);
 });
 
 test('kartu Fundamental menulis uang dengan K, M, B, T, dan Turnover di Risk tidak ikut berubah', async () => {

@@ -125,12 +125,26 @@ class FundamentalSekaliTest extends TestCase
         $this->assertEqualsWithDelta(4.45 * 17891, $bumi['as'], 1);
         $this->assertSame([220, 7, 'Bumi Resources'], [(int) $bumi['px'], $bumi['rk'], $bumi['n']]);
         $this->assertSame(['tetap' => 1], $inti['PE_DAILY']);
+        $this->assertArrayNotHasKey('tetap', $inti['INDDATA'], 'rasio sektor ikut dihitung ulang');
         $this->assertCount(122, $inti['iss']);
         $this->assertSame(1, $inti['iss'][0]['as']);
 
         $this->assertFalse(BangunFundamentalSekaliCommand::perlu());
         $this->assertFalse(BangunFundamentalSekaliCommand::sedangJalan());
         $this->assertSame([], glob("{$this->folder}/storage/app/terminal/{,terminal-data/}*.tmp.*", GLOB_BRACE));
+    }
+
+    /** BUMI dengan EPS seribu kali lipat (P/E 0,03) dulu menyeret P/E Coal Production ke 1,41. */
+    public function test_satu_emiten_dengan_satuan_salah_tidak_menyeret_sub_sektornya(): void
+    {
+        $iss = $rasio = [];
+        foreach (range(1, 12) as $i) {
+            $iss[] = ['c' => "C{$i}", 's' => 'Energy', 'si' => 'Coal Production', 'mc' => $i === 1 ? 9e13 : 1e13];
+            $rasio["C{$i}"] = ['periods' => ['2026-06-30', '2026-09-30'], 'per' => [11, $i === 1 ? 0.03 : 10], 'eps' => [20, $i === 1 ? 6970 : 20]];
+        }
+        $perintah = app(BangunFundamentalSekaliCommand::class);
+        $r = (new \ReflectionMethod($perintah, 'rasioIndustri'))->invoke($perintah, $iss, $rasio, []);
+        $this->assertEquals([11, 10], $r['ind']['Coal Production']['pe']);
     }
 
     public function test_mengalah_dan_tidak_mengubah_apa_pun_selama_server_sibuk(): void

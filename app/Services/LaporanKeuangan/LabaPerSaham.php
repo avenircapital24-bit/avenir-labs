@@ -15,7 +15,8 @@ class LabaPerSaham
         $pangkat = (int) round(log10($rasio) / 3);
         $sisa = $rasio / 1000 ** $pangkat;
 
-        // Jumlah saham periode lama bisa berbeda karena pemecahan dan penerbitan saham, jadi masih diberi ruang.
-        return $pangkat && $sisa >= 0.2 && $sisa <= 5 ? 1000.0 ** $pangkat : 1.0;
+        // Jumlah saham periode lama bisa berbeda karena pemecahan dan penerbitan saham, jadi masih diberi ruang. EPS yang tertulis per 1.000 saham diberi
+        // ruang lebih ke bawah: saham BUMI bertambah lima kali sejak 2021, dan perbandingan sejauh itu tidak punya arti lain.
+        return $pangkat && $sisa >= ($pangkat < 0 ? 0.04 : 0.2) && $sisa <= 5 ? 1000.0 ** $pangkat : 1.0;
     }
 }

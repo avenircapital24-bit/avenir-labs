@@ -221,10 +221,22 @@ class MataUangLaporanTest extends TestCase
                 $t->double('listed_shares')->nullable();
             });
         }
-        DB::table('master_stocks')->insert(['code' => 'BUMI', 'name' => 'BUMI', 'listed_shares' => 371e9] + array_intersect_key(['sector' => 'X', 'sub_industry' => 'X'], array_flip(Schema::getColumnListing('master_stocks'))));
-        foreach ($baris as $r) {
-            DB::table('emiten_financials')->insert(array_filter(array_diff_key((array) $r, ['id' => 1, 'price' => 1]), fn ($v) => $v !== null));
+        if (!Schema::hasTable('stock_prices')) {
+            Schema::create('stock_prices', function ($t) {
+                $t->id();
+                $t->string('kode');
+                $t->date('date');
+                $t->double('listed_shares')->nullable();
+            });
         }
+        DB::table('master_stocks')->insert(['code' => 'BUMI', 'name' => 'BUMI', 'listed_shares' => null] + array_intersect_key(['sector' => 'X', 'sub_industry' => 'X'], array_flip(Schema::getColumnListing('master_stocks'))));
+        foreach ($baris as $r) {
+            DB::table('emiten_financials')->insert(array_filter(array_diff_key((array) $r, ['id' => 1, 'price' => 1]), fn ($v) => $v !== null) + ['eps' => 0.4]);
+        }
+        // EPS BUMI tertulis 0,40 dolar per 1.000 saham. Tanpa jumlah saham dikosongkan, bukan 0,40 dikali kurs.
+        $this->assertNull($this->getJson('/api/emiten/BUMI/financials')->assertOk()->json('quarterly.0.eps'));
+        Cache::flush();
+        DB::table('stock_prices')->insert(array_intersect_key(['kode' => 'BUMI', 'date' => '2026-12-29', 'listed_shares' => 371e9, 'close' => 200, 'created_at' => now(), 'updated_at' => now()], array_flip(Schema::getColumnListing('stock_prices'))));
         $j = $this->getJson('/api/emiten/BUMI/financials?currency=USD')->assertOk()->json();
         $this->assertSame(['USD', 'IDR', 'Miliar IDR'], [$j['reporting_currency'], $j['currency'], $j['unit']]);
         $kini = $j['quarterly'][0];
@@ -232,6 +244,7 @@ class MataUangLaporanTest extends TestCase
         $this->assertEqualsWithDelta((1440299701 - 860e6) * 17791 / 1e9, $kini['revenue'], 0.5);
         // Baris yang dulu dirupiahkan dengan kurs tetap 16.000 dikembalikan ke dolar, lalu memakai kurs CMS.
         $this->assertEqualsWithDelta(4.4e9 * 1.07 * 17903 / 1e9, $j['quarterly'][1]['total_assets'], 1);
-        $this->assertGreaterThan(1, $kini['eps']);
+        // Seperti yang tertulis di laporannya: sejak awal tahun, dari laba 9M26 dan kurs rata-rata 1Q26 sampai 3Q26.
+        $this->assertEqualsWithDelta(60e6 * ((16965 + 17903 + 17891) / 3 - 100) / 371e9, $kini['eps'], 0.01);
     }
 }
