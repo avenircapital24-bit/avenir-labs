@@ -57,6 +57,8 @@ class AngkaLaporan
     private const JAUH_KEUANGAN = 5;
     /** Pendapatan di ringkasan yang kurang dari xlsx-nya sebesar ini hanya memuat sebagian posnya. */
     private const SEBAGIAN = 1.5;
+    /** Selisih total aset ringkasan dari xlsx periode yang sama, yang berarti barisnya bukan dari laporan itu. */
+    private const LAPORAN_LAIN = 0.2;
     /** Kumulatif yang turun lebih dari ini di tahun yang sama bukan koreksi. */
     private const TURUN = 0.9;
 
@@ -311,8 +313,8 @@ class AngkaLaporan
     }
 
     /**
-     * Baris ringkasan (sudah satuan penuh) dengan pos laba rugi yang benar:
-     * 1. yang punya xlsx-nya sendiri mengikuti xlsx itu;
+     * Baris ringkasan (sudah satuan penuh) dengan pos yang benar:
+     * 1. yang punya xlsx-nya sendiri mengikuti xlsx itu, termasuk neraca dan arus kasnya;
      * 2. baris yang isinya ternyata satu kuartal, bukan kumulatif (ANTM 4Q24), dikosongkan pos laba rugi dan arus kasnya;
      * 3. tahun yang pendapatan kumulatifnya turun dibaca ulang dari kolom pembanding, karena laporan akhir tahunnya disajikan dengan dasar baru (lihat disajikanUlang);
      * 4. pos yang kosong, atau jelas terambil dari baris lain, diisi kolom pembanding laporan setahun sesudahnya;
@@ -327,8 +329,24 @@ class AngkaLaporan
             $k = $ke($r);
             $xlsx = $this->kini[$k] ?? null;
             if ($xlsx && $xlsx['dolar'] === MataUangLaporan::dolar($r)) {
-                $r = self::isi($r, $xlsx, fn ($lama, $baru) => abs((float) $lama - $baru) > abs($baru) * 0.005 + 1);
+                $beda = fn ($lama, $baru) => abs((float) $lama - $baru) > abs($baru) * 0.005 + 1;
+                $r = self::isi($r, $xlsx, $beda);
                 $r->dari_xlsx = true;
+                // Neraca dan arus kasnya juga. Kalau total asetnya jauh dari xlsx, isi barisnya milik laporan lain (CDIA 2Q25: seperdelapannya), jadi sisa posnya dibuang.
+                $posisi = $this->posisi[$k] ?? [];
+                if (isset($r->total_assets, $posisi['total_assets']) && abs($r->total_assets - $posisi['total_assets']) > $posisi['total_assets'] * self::LAPORAN_LAIN) {
+                    foreach ([...array_diff(\App\Services\FinancialScalingService::posUang(), array_keys(array_filter($xlsx, fn ($x) => $x !== null))), 'eps', 'bvps'] as $pos) {
+                        if (property_exists($r, $pos)) {
+                            $r->$pos = null;
+                        }
+                    }
+                    $r->operating_profit = self::labaUsaha($xlsx);
+                }
+                foreach ($posisi as $pos => $nilai) {
+                    if (!isset($r->$pos) || $beda($r->$pos, $nilai)) {
+                        $r->$pos = $nilai;
+                    }
+                }
             }
 
             return $peta[$k] = $r;

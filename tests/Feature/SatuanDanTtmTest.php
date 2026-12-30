@@ -246,6 +246,22 @@ class SatuanDanTtmTest extends TestCase
         $this->assertSame([8.0, 12.0, 13.0, 17.0], array_column(array_slice($h, 0, 4), 'eps_q'));
     }
 
+    /** CDIA 2Q25: baris ringkasannya tertulis rupiah dan isinya bukan laporan itu, padahal xlsx-nya ada. */
+    public function test_neraca_mengikuti_xlsx_periode_yang_sama(): void
+    {
+        $this->laporan('CDIX', 2025, 'Q2', 1393833467, ['penjualan' => [66870123, 47115675], 'laba' => [74364233, 16618052]], 'USD');
+        $this->laporan('CDIX', 2025, 'FY', 1743832107, ['penjualan' => [148032595, 102254765], 'laba' => [127788841, 33479379]], 'USD');
+        $h = $this->bangun('CDIX', [
+            ['year' => 2025, 'quarter' => 'Q2', 'revenue' => 64514464, 'net_profit' => 9892510, 'total_assets' => 168252433, 'total_liabilities' => 76852978, 'total_equity' => 91399455, 'cash_and_equivalents' => 5e7, 'eps' => 2625],
+            ['year' => 2025, 'quarter' => 'Q4', 'revenue' => 2368521520000, 'net_profit' => 2044621456000, 'total_assets' => 27901313712000, 'total_liabilities' => 9726322096000, 'total_equity' => 18174991616000, 'cash_and_equivalents' => 2e12],
+            ['year' => 2026, 'quarter' => 'Q3', 'currency' => 'USD', 'revenue' => 122008946, 'net_profit' => 32154079, 'total_assets' => 2065960905, 'total_liabilities' => 954476272, 'total_equity' => 1111484633],
+        ], 1000, 124e9);
+        $this->assertEqualsWithDelta([1393.833467 * 16.230, 1743.832107 * 16.716], [$h['25 Q2']['as'], $h['25 Q4']['as']], 5);
+        $cash = array_combine($h['_']['labels'], $h['_']['cash']);
+        $this->assertNull($cash['25 Q2'], 'pos yang tidak ada di xlsx tidak dipakai dari baris laporan lain');
+        $this->assertNotNull($cash['25 Q4']);
+    }
+
     public function test_pendapatan_dari_baris_lain_dikosongkan_atau_diganti(): void
     {
         // TOSK: pendapatan bunga dan beban bunga terbaca sebagai pendapatan dan laba kotor.
