@@ -1,4 +1,5 @@
 import { ref, computed, reactive, shallowRef, watch, nextTick } from 'vue';
+import { ambilTeks, fetchBatas } from './ambilData.mjs';
 import { initVanillaLogic } from './vanillaPrdLogic';
 import { syncManagementFromLbre } from './useOwnershipV2Helpers';
 
@@ -230,10 +231,10 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null, kongloUrl = null) {
     // Fetch Master Konglomerasi JSON asynchronously
     const targetKongloUrl = kongloUrl || '/storage/ownership_data/avenir_konglo.json';
     _lastFetchedKongloUrl = targetKongloUrl;
-    fetch(targetKongloUrl)
+    fetchBatas(targetKongloUrl)
         .then(res => {
             if (res.ok) return res.json();
-            return fetch('/desk-brief/ownership-intelligence/konglo-data').then(r => r.ok ? r.json() : null);
+            return fetchBatas('/desk-brief/ownership-intelligence/konglo-data').then(r => r.ok ? r.json() : null);
         })
         .then(kg => {
             if (kg && Array.isArray(kg.groups)) {
@@ -247,10 +248,10 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null, kongloUrl = null) {
         .catch(err => console.warn('Failed to load Konglo data:', err));
     // Fetch LBRE data asynchronously (prefer direct static storage url with versioning, fallback to route)
     const targetLbreUrl = lbreUrl || '/storage/ownership_data/lbre_data.json';
-    fetch(targetLbreUrl)
+    fetchBatas(targetLbreUrl)
         .then(res => {
             if (res.ok) return res.json();
-            return fetch('/desk-brief/ownership-intelligence/lbre-data').then(r => r.ok ? r.json() : null);
+            return fetchBatas('/desk-brief/ownership-intelligence/lbre-data').then(r => r.ok ? r.json() : null);
         })
         .then(lb => {
             if (lb && typeof lb === 'object' && Object.keys(lb).length > 0) {
@@ -273,10 +274,10 @@ function fetchLbreAndEod(lbreUrl = null, eodUrl = null, kongloUrl = null) {
     // Fetch EOD daily price data asynchronously (prefer direct static storage url with versioning, fallback to route)
     const targetEodUrl = eodUrl || '/storage/ownership_data/avenir_eod.json';
     _lastFetchedEodUrl = targetEodUrl;
-    fetch(targetEodUrl)
+    fetchBatas(targetEodUrl)
         .then(res => {
             if (res.ok) return res.json();
-            return fetch('/desk-brief/ownership-intelligence/eod-data').then(r => r.ok ? r.json() : null);
+            return fetchBatas('/desk-brief/ownership-intelligence/eod-data').then(r => r.ok ? r.json() : null);
         })
         .then(eod => {
             if (eod && eod.days && eod.c) {
@@ -299,11 +300,11 @@ function fetchHistoryData(effectiveHistoryUrl) {
     _lastFetchedHistoryUrl = effectiveHistoryUrl;
 
     const fallbackRoute = '/desk-brief/ownership-intelligence/history';
-    fetch(effectiveHistoryUrl)
+    fetchBatas(effectiveHistoryUrl)
         .then(hRes => {
             if (hRes.ok) return hRes.json();
             if (effectiveHistoryUrl !== fallbackRoute) {
-                return fetch(fallbackRoute).then(r2 => {
+                return fetchBatas(fallbackRoute).then(r2 => {
                     if (r2.ok) return r2.json();
                     throw new Error(`History fallback HTTP ${r2.status}`);
                 });
@@ -312,7 +313,7 @@ function fetchHistoryData(effectiveHistoryUrl) {
         })
         .catch(firstErr => {
             if (effectiveHistoryUrl !== fallbackRoute) {
-                return fetch(fallbackRoute).then(r2 => {
+                return fetchBatas(fallbackRoute).then(r2 => {
                     if (r2.ok) return r2.json();
                     throw firstErr;
                 });
@@ -388,14 +389,12 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
     fetchHistoryData(effectiveHistoryUrl);
     fetchLbreAndEod(lbreUrl, eodUrl, kongloUrl);
 
+    // Logo dan sektor hanya pelengkap: diambil bersamaan, dan tidak boleh menahan halamannya.
+    const masterPromise = fetchBatas('/api/master-stocks', 8000).then(r => r.ok ? r.json() : null)
+        .catch(err => { console.warn('Failed to load master stock logos:', err); return null; });
+
     try {
-        const res = await fetch(url);
-        if (!res.ok) {
-            loadError.value = `Server error: ${res.status} ${res.statusText}`;
-            dataLoaded.value = true;
-            return;
-        }
-        const text = await res.text();
+        const text = await ambilTeks(url);
         let DATA;
         try {
             DATA = JSON.parse(text);
@@ -410,22 +409,16 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             }
         }
 
-        // Also fetch master stocks for sector icons & logos
-        try {
-            const masterRes = await fetch('/api/master-stocks');
-            if (masterRes.ok) {
-                const masterData = await masterRes.json();
-                masterStocks.value = masterData || {};
-                window.MASTER_STOCKS = masterData || {};
-                window.LOGOS = window.LOGOS || {};
-                for (const code in masterData) {
-                    if (masterData[code].logo_url) {
-                        window.LOGOS[code] = masterData[code].logo_url;
-                    }
+        const masterData = await masterPromise;
+        if (masterData) {
+            masterStocks.value = masterData;
+            window.MASTER_STOCKS = masterData;
+            window.LOGOS = window.LOGOS || {};
+            for (const code in masterData) {
+                if (masterData[code].logo_url) {
+                    window.LOGOS[code] = masterData[code].logo_url;
                 }
             }
-        } catch (mErr) {
-            console.warn('Failed to load master stock logos:', mErr);
         }
 
         setOwnershipData(DATA);
@@ -434,7 +427,7 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
         }
 
         // Fetch Jalur Via (Sheet 17) data asynchronously
-        fetch('/desk-brief/ownership-intelligence/via-data')
+        fetchBatas('/desk-brief/ownership-intelligence/via-data')
             .then(res => res.ok ? res.json() : null)
             .then(via => {
                 if (via && typeof via === 'object' && Object.keys(via).length > 0) {
@@ -447,8 +440,8 @@ export async function loadOwnershipData(url = '/desk-brief/ownership-intelligenc
             .catch(err => console.warn('Failed to load Via data:', err));
     } catch (err) {
         console.error('Failed to load ownership data:', err);
-        loadError.value = err.message || 'Gagal memuat data.';
-        dataLoaded.value = true;
+        // dataLoaded tetap false: layar pemuatnya yang menampilkan pesan ini dan tombol Coba Lagi.
+        loadError.value = err instanceof SyntaxError ? 'Data yang diterima tidak lengkap. Coba lagi.' : (err.message || 'Gagal memuat data.');
     }
 }
 

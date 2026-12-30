@@ -43,7 +43,7 @@
                         <template v-else>
                             masuk konsensus {{ stockData.entry.date }} · hari ke-{{ (stockData.entry.days || 0) + 1 }}
                             <template v-if="stockData.entry.ret != null">
-                                · <span :class="stockData.entry.ret >= 0 ? 'up' : 'dn'">{{ formatPct(stockData.entry.ret, 2) }}</span> sejak masuk
+                                · <span :class="stockData.entry.ret >= 0 ? 'up' : 'dn'">{{ formatPct(stockData.entry.ret, 2) }}</span> {{ stockData.entry.basis === 'close' ? 'sejak penutupan hari itu' : 'sejak masuk' }}
                             </template>
                         </template>
                     </span>
@@ -65,7 +65,7 @@
                     </div>
                     <div class="mmet">
                         <span class="k">Volume</span>
-                        <span class="v">{{ stockData.metrics?.vol_ratio_20 || 1.0 }}× rata-rata</span>
+                        <span class="v">{{ stockData.metrics?.vol_ratio_20 != null ? stockData.metrics.vol_ratio_20 + '× rata-rata' : '—' }}</span>
                     </div>
                     <div class="mmet">
                         <span class="k">Nilai</span>
@@ -79,7 +79,7 @@
                     </div>
                     <div class="mmet">
                         <span class="k">Volatilitas 20 hari</span>
-                        <span class="v">{{ stockData.metrics?.atr_pct || '3.5' }}%</span>
+                        <span class="v">{{ stockData.metrics?.atr_pct != null ? stockData.metrics.atr_pct + '%' : '—' }}</span>
                     </div>
                     <div class="mmet" v-if="stockData.metrics?.bid_offer != null">
                         <span class="k">Antrean beli vs jual</span>

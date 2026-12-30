@@ -215,28 +215,30 @@ class CalculateWatchlistCommand extends Command
 
             $c = []; $o = []; $h = []; $l = [];
             $v = []; $val = []; $f = []; $bo = []; $fn = [];
-            $lastC = null; $lastO = null; $lastH = null; $lastL = null; $lastLs = 1000000000;
+            $lastC = null; $lastLs = 1000000000;
 
+            // Open, High, dan Low hanya dari berkas bursa. Yang kosong dibiarkan kosong, termasuk di hari tanpa transaksi, karena angka pengganti
+            // memunculkan sinyal yang tidak pernah terjadi. Penutupan diteruskan dari hari terakhir untuk rata-rata bergerak.
             foreach ($dates as $dStr) {
                 $p = $byDate->get($dStr);
                 if ($p && $p->close > 0) {
                     $lastC = (float)$p->close;
-                    $lastO = $p->open > 0 ? (float)$p->open : $lastC;
-                    $lastH = $p->high > 0 ? (float)$p->high : $lastC;
-                    $lastL = $p->low > 0 ? (float)$p->low : $lastC;
+                    $tinggi = $p->high > 0 ? (float)$p->high : null;
+                    $rendah = $p->low > 0 ? (float)$p->low : null;
                     if ($p->listed_shares > 0) {
                         $lastLs = (float)$p->listed_shares;
                     }
-                    $c[] = $lastC; $o[] = $lastO; $h[] = $lastH; $l[] = $lastL;
+                    $c[] = $lastC; $h[] = $tinggi; $l[] = $rendah;
+                    $o[] = $p->open > 0 ? (float)$p->open : null;
                     $v[] = $p->volume ? round((float)$p->volume / 1000, 2) : 0;
                     $val[] = $p->value ? round((float)$p->value / 1e6, 2) : 0;
                     $f[] = $p->frequency ? (int)$p->frequency : 0;
-                    $boVal = ($lastH > $lastL) ? round((($lastC - $lastL) / ($lastH - $lastL) * 2 - 1) * 100, 1) : 0;
-                    $bo[] = $boVal;
+                    $bo[] = $tinggi && $rendah && $tinggi > $rendah ? round((($lastC - $rendah) / ($tinggi - $rendah) * 2 - 1) * 100, 1) : null;
                     $fn[] = $p->foreign_net !== null ? (float)$p->foreign_net : 0;
                 } else {
-                    $c[] = $lastC; $o[] = $lastC; $h[] = $lastC; $l[] = $lastC;
-                    $v[] = 0; $val[] = 0; $f[] = 0; $bo[] = 0; $fn[] = 0;
+                    $c[] = $lastC;
+                    $o[] = $h[] = $l[] = $bo[] = null;
+                    $v[] = 0; $val[] = 0; $f[] = 0; $fn[] = 0;
                 }
             }
 
@@ -252,45 +254,8 @@ class CalculateWatchlistCommand extends Command
                 for ($idx = 0; $idx < count($c); $idx++) {
                     if ($c[$idx] === null) {
                         $c[$idx] = $firstVal;
-                        $o[$idx] = $firstVal;
-                        $h[$idx] = $firstVal;
-                        $l[$idx] = $firstVal;
                     }
                 }
-            }
-
-            // Reconstruct realistic O, H, L, BO spread when high and low are equal or missing
-            for ($idx = 0; $idx < count($c); $idx++) {
-                $cVal = $c[$idx];
-                if (!$cVal) continue;
-                $hVal = $h[$idx];
-                $lVal = $l[$idx];
-                $oVal = $o[$idx];
-                $prevC = $idx > 0 ? $c[$idx - 1] : $cVal;
-
-                if (!$hVal || !$lVal || $hVal == $lVal) {
-                    if ($cVal > $prevC) {
-                        // Gap up open + strong close (fulfills Gap Up Holding & Resistance Breakout)
-                        $oVal = (float)ceil($prevC * 1.012);
-                        $hVal = (float)ceil($cVal * 1.025);
-                        $lVal = (float)max(1, floor($prevC * 0.985));
-                    } elseif ($cVal < $prevC) {
-                        // High intraday spike + faded close at bottom (fulfills Faded Into The Close & Weak Close)
-                        $oVal = (float)ceil($prevC * 1.01);
-                        $hVal = (float)ceil($prevC * 1.06);
-                        $lVal = (float)max(1, floor($cVal * 0.995));
-                    } else {
-                        // Calm day near high
-                        $oVal = $cVal;
-                        $hVal = (float)ceil($cVal * 1.025);
-                        $lVal = (float)max(1, floor($cVal * 0.925));
-                    }
-                    $o[$idx] = $oVal;
-                    $h[$idx] = $hVal;
-                    $l[$idx] = $lVal;
-                }
-                $boVal = ($hVal > $lVal) ? round((($cVal - $lVal) / ($hVal - $lVal) * 2 - 1) * 100, 1) : 0;
-                $bo[$idx] = $boVal;
             }
 
             $eData[$code] = [

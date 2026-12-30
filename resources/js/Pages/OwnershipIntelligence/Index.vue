@@ -606,7 +606,7 @@ onUnmounted(() => {
       subtitle="Menghubungkan visualisasi jaringan kepemilikan KSEI & pemetaan grup"
       :progress="loadProgress"
       :error="loadError"
-      @retry="loadOwnershipData(props.dataUrl || '/desk-brief/ownership-intelligence/data', props.historyUrl, true)"
+      @retry="loadOwnershipData(props.dataUrl || '/desk-brief/ownership-intelligence/data', props.historyUrl, true, props.lbreUrl, props.eodUrl, props.kongloUrl)"
     />
 
     <div

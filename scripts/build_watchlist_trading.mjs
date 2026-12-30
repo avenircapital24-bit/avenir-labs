@@ -96,7 +96,7 @@ function netAtIdx(i, hits) {
 }
 
 const closeOf = (t, i) => { const e = UNI.e[t]; return e && e.c[i] > 0 ? e.c[i] : null; };
-const openOf = (t, i) => { const e = UNI.e[t]; return e && e.o && e.o[i] > 0 ? e.o[i] : closeOf(t, i); };
+const openOf = (t, i) => { const e = UNI.e[t]; return e && e.o && e.o[i] > 0 ? e.o[i] : null; };
 const retPct = (a, b) => (a > 0 && b > 0 ? (b / a - 1) * 100 : null);
 
 function stockOut(r, i, extra = {}) {
@@ -180,11 +180,14 @@ function entryInfo(t, i) {
   const signalIdx = k;
   const entryIdx = signalIdx + 1;
   const pending = entryIdx > i;
-  const entryPx = pending ? null : openOf(t, entryIdx);
+  // Harga pembukaan yang kosong tidak ditebak: hasilnya dihitung dari penutupan hari itu, dan kartunya menyebutkannya.
+  const buka = pending ? null : openOf(t, entryIdx);
+  const entryPx = pending ? null : buka ?? closeOf(t, entryIdx);
   return {
     signalDate: DAYS[signalIdx],
     entryDate: pending ? null : DAYS[entryIdx],
     entryPx,
+    basis: pending ? null : buka ? 'open' : 'close',
     days: pending ? 0 : i - entryIdx,
     ret: entryPx ? retPct(entryPx, closeOf(t, i)) : null,
     pending,
@@ -215,6 +218,7 @@ function buildConsensus(i, NETI) {
       signal_date: en.signalDate,
       entry_date: en.entryDate,
       entry_price: en.entryPx ? r1(en.entryPx, 0) : null,
+      entry_basis: en.basis,
       entry_pending: en.pending,
       entry_days: en.days,
       entry_ret: en.ret != null ? r1(en.ret, 2) : null,

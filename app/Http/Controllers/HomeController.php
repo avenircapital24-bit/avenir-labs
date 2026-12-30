@@ -32,7 +32,7 @@ class HomeController extends Controller
                 'name' => $r->emiten ? $r->emiten->company_name : $r->title,
                 'headline' => $r->title,
                 'sector' => $r->sector ?? 'Financials',
-                'targetPrice' => $this->formatTargetPriceDisplay($r->target_price),
+                'targetPrice' => self::formatTargetPriceDisplay($r->target_price),
                 'upside' => $this->formatUpsideDisplay($r->upside),
                 'rating' => $rating,
                 'date' => $r->date ? \Carbon\Carbon::parse($r->date)->format('d M Y') : ($r->created_at ? $r->created_at->format('d M Y') : now()->format('d M Y')),
@@ -130,7 +130,7 @@ class HomeController extends Controller
     /**
      * Render research catalog.
      */
-    private function formatTargetPriceDisplay(?string $raw): string
+    public static function formatTargetPriceDisplay(?string $raw): string
     {
         $val = trim((string) $raw);
         if ($val === '' || $val === '-' || strcasecmp($val, 'n/a') === 0) {
@@ -138,7 +138,7 @@ class HomeController extends Controller
         }
 
         if (preg_match('/^(US\$|\$|USD)\s*(.+)$/i', $val, $m)) {
-            $num = $this->parseFormattedNumber($m[2]);
+            $num = self::parseFormattedNumber($m[2]);
             if ($num === null || $num <= 0) {
                 return 'Tidak ada target';
             }
@@ -147,7 +147,7 @@ class HomeController extends Controller
         }
 
         if (preg_match('/^(S\$|SGD|EUR|RM)\s*(.+)$/i', $val, $m)) {
-            $num = $this->parseFormattedNumber($m[2]);
+            $num = self::parseFormattedNumber($m[2]);
             if ($num === null || $num <= 0) {
                 return 'Tidak ada target';
             }
@@ -156,7 +156,7 @@ class HomeController extends Controller
         }
 
         $stripped = preg_replace('/^Rp\.?\s*/i', '', $val);
-        $num = $this->parseFormattedNumber($stripped);
+        $num = self::parseFormattedNumber($stripped);
         if ($num === null || $num <= 0) {
             return 'Tidak ada target';
         }
@@ -170,14 +170,14 @@ class HomeController extends Controller
         if ($val === '' || $val === '-' || strcasecmp($val, 'n/a') === 0) {
             return '—';
         }
-        $num = $this->parseFormattedNumber($val);
+        $num = self::parseFormattedNumber($val);
         if ($num === null) {
             return '—';
         }
         return ($num >= 0 ? '+' : '') . number_format($num, 1) . '%';
     }
 
-    private function parseFormattedNumber(string $raw): ?float
+    private static function parseFormattedNumber(string $raw): ?float
     {
         $clean = preg_replace('/[^\d.,-]/', '', trim($raw));
         if ($clean === '' || $clean === '-') {

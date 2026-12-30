@@ -119,7 +119,7 @@
             <div style="font-size: 13px; color: #94a3b8; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
                 <span>Rekomendasi: <strong style="color: #10b981;">{{ strtoupper($research['recommendation'] ?? 'BUY') }}</strong></span>
                 @if(!empty($research['target_price']))
-                    <span>Target Harga: <strong style="color: #f8fafc;">Rp {{ number_format((float)$research['target_price'], 0, ',', '.') }}</strong></span>
+                    <span>Target Harga: <strong style="color: #f8fafc;">{{ \App\Http\Controllers\HomeController::formatTargetPriceDisplay($research['target_price']) }}</strong></span>
                 @endif
                 <time itemprop="datePublished">{{ $research['date'] ?? date('d M Y') }}</time>
             </div>
@@ -234,7 +234,7 @@
                         <p style="font-size: 14px; color: #94a3b8; line-height: 1.6; margin-bottom: 8px;">{{ $res['subtitle'] }}</p>
                     @endif
                     <div style="font-size: 12px; color: #64748b;">
-                        <span>Target: Rp {{ number_format((float)($res['target_price'] ?? 0), 0, ',', '.') }}</span>
+                        <span>Target: {{ \App\Http\Controllers\HomeController::formatTargetPriceDisplay($res['target_price'] ?? null) }}</span>
                         <span> &bull; </span>
                         <span>Rekomendasi: {{ strtoupper($res['recommendation'] ?? 'BUY') }}</span>
                     </div>

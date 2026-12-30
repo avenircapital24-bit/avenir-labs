@@ -887,7 +887,7 @@ export function dayRows(uni, atIdx) {
       dHi60: (c[i] / Math.max(...c.slice(0, i + 1).filter((x) => x)) - 1) * 100,
       gc: ma5 > ma20 && pm5 <= pma20,
       down3: c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && c[i - 3] < c[i - 4],
-      gap: o[i] && c[i - 1] ? (o[i] / c[i - 1] - 1) * 100 : 0,
+      gap: o[i] && c[i - 1] ? (o[i] / c[i - 1] - 1) * 100 : null, // tanpa harga pembukaan asli tidak ada gap
       clsPos: h[i] && l[i] && h[i] > l[i] ? ((c[i] - l[i]) / (h[i] - l[i])) * 100 : null,
       ...csaStruct(c, h, l, 2),
       ma10,

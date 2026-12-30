@@ -103,7 +103,7 @@
                     <template v-else>
                         Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
                         <template v-if="st.entry_ret != null">
-                            · <span :class="st.entry_ret >= 0 ? 'up' : 'dn'">{{ formatPct(st.entry_ret, 2) }}</span> sejak masuk
+                            · <span :class="st.entry_ret >= 0 ? 'up' : 'dn'">{{ formatPct(st.entry_ret, 2) }}</span> {{ st.entry_basis === 'close' ? 'sejak penutupan hari itu' : 'sejak masuk' }}
                         </template>
                     </template>
                     <template v-if="st.warning_count">
@@ -196,7 +196,7 @@
                     <div class="kentry">
                         Masuk {{ st.entry_date }} · hari ke-{{ (st.entry_days || 0) + 1 }}
                         <template v-if="st.entry_ret != null">
-                            · <span class="dn">{{ formatPct(st.entry_ret, 2) }} sejak masuk</span>
+                            · <span class="dn">{{ formatPct(st.entry_ret, 2) }} {{ st.entry_basis === 'close' ? 'sejak penutupan hari masuk' : 'sejak masuk' }}</span>
                         </template>
                     </div>
                     <div class="ks" v-if="st.matched_screeners?.length">
