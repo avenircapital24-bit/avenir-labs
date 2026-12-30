@@ -310,7 +310,7 @@
   const TARGET_SET = new Set(TARGET_IDS);
   // satu garis satu warna; yang warnanya punya arti (naik, turun, awan) tidak bisa diubah
   const PEWARNA = new Set(['ma', 'ema', 'wma', 'vwap', 'keltner', 'donch', 'psar', 'zigzag', 'rsi', 'stochrsi', 'wr', 'cci', 'mom', 'roc', 'obv', 'ad', 'atr', 'sdev', ...Object.keys(LANJUT).filter(k => LANJUT[k].warna)]);
-  const CATEGORIES = ['Semua', 'Favorit', 'Moving Average', 'Pita dan Kanal', 'Tren', 'Osilator', 'Volume', 'Volatilitas'];
+  const CATEGORIES = ['Semua', 'Favorit', 'Moving Average', 'Pita dan Kanal', 'Tren', 'Osilator', 'Volume', 'Asing dan Frekuensi', 'Volatilitas'];
   const FAV_KEY = 'avInd.fav';
   const WARNA = /^#[0-9a-f]{6}$/i;
   const PALET = ['#e0a940', '#4d9fff', '#b794f6', '#22c98d', '#4dd0e1', '#f78fb3', '#ff9f43', '#ff5c72', '#9aa5b1'];

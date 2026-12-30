@@ -2937,10 +2937,12 @@ function getISOWeekKey(dateStr) {
 
 /* Agregasi bar harian -> mingguan/bulanan. MA dihitung ulang pada deret hasil
    agregasi, sehingga MA20 di mingguan berarti 20 minggu.                     */
+const CH_BURSA = ['asingBeli', 'asingJual', 'nilai', 'frek'];   // data bursa per hari; dijumlah saat dibuat mingguan atau bulanan, yang kosong tetap kosong
 function chAggregate(D, tf){
   if(tf==='D') return D;
   const keyOf = tf==='W' ? d => getISOWeekKey(d) : d => d ? d.slice(0,7) : '';
   const dates=[],open=[],high=[],low=[],close=[],vol=[],kosong=[],tanpaH=[],tanpaL=[];   // penanda data yang tidak ada ikut dibawa
+  const bursa=CH_BURSA.filter(k=>Array.isArray(D[k])), B={}; bursa.forEach(k=>{ B[k]=[]; });
   let key=null;
   for(let i=0;i<D.close.length;i++){
     if(D.close[i]==null || D.close[i]<=0) continue;
@@ -2952,15 +2954,17 @@ function chAggregate(D, tf){
       low.push(D.low[i]!=null && D.low[i]>0 ? D.low[i] : D.close[i]);
       close.push(D.close[i]); vol.push(D.vol[i]||0);
       kosong.push(!!D.kosong?.[i]); tanpaH.push(!!D.tanpaH?.[i]); tanpaL.push(!!D.tanpaL?.[i]);
+      bursa.forEach(k=>B[k].push(D[k][i]??null));
     } else {
       const j=close.length-1; dates[j]=D.dates[i];
       if(D.high[i]!=null && D.high[i]>0) high[j]=Math.max(high[j],D.high[i]);
       if(D.low[i]!=null && D.low[i]>0)  low[j]=Math.min(low[j],D.low[i]);
       close[j]=D.close[i]; vol[j]+=D.vol[i]||0;
       if(D.tanpaH?.[i]) tanpaH[j]=true; if(D.tanpaL?.[i]) tanpaL[j]=true;
+      bursa.forEach(k=>{ if(D[k][i]!=null) B[k][j]=(B[k][j]??0)+D[k][i]; });
     }
   }
-  return {dates,open,high,low,close,vol,kosong,tanpaH,tanpaL};
+  return {dates,open,high,low,close,vol,kosong,tanpaH,tanpaL,...B};
 }
 function chSeries(tf){
   if(tf==='D') return CH.base;
@@ -3317,6 +3321,7 @@ function chBase(D) {
   const o = pas(D.open), h = pas(D.high), l = pas(D.low), v = pas(D.vol), ada = x => x != null && x > 0;
   const tb = new Set(D.tanpaBuka || []), tk = new Set(D.tanpaKisaran || []);   // tanggal yang harganya tidak ada di data
   const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [], tanpaH: [], tanpaL: [] };
+  CH_BURSA.forEach(k => { const a = pas(D[k]); if (a) B[k] = a.slice(); });
   for (let i = 0; i < n; i++) {
     const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]) && !tb.has(D.dates[i]), hilang = tk.has(D.dates[i]);
     const O = buka ? o[i] : x;
@@ -3441,7 +3446,8 @@ function fetchAndApplyRealtime(sym) {
           if ((data.high && data.high[i] !== (cur.high && cur.high[i])) ||
               (data.low && data.low[i] !== (cur.low && cur.low[i])) ||
               (data.open && data.open[i] !== (cur.open && cur.open[i])) ||
-              (data.close && data.close[i] !== (cur.close && cur.close[i]))) {
+              (data.close && data.close[i] !== (cur.close && cur.close[i])) ||
+              CH_BURSA.some(k => data[k] && data[k][i] !== (cur[k] && cur[k][i]))) {
             changed = true;
             break;
           }
@@ -3456,6 +3462,7 @@ function fetchAndApplyRealtime(sym) {
         curObj.low = data.low || data.close;
         curObj.close = data.close;
         curObj.vol = data.vol || data.close.map(() => 0);
+        CH_BURSA.forEach(k => { if (data[k]) curObj[k] = data[k]; else delete curObj[k]; });
         curObj.tanpaBuka = data.tanpaBuka || []; curObj.tanpaKisaran = data.tanpaKisaran || [];
         delete curObj.ret;
         delete curObj.summary;

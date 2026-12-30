@@ -57,4 +57,29 @@ class ChartReadOnlyTest extends TestCase
         (new PersistYFinanceStockPricesJob('BBRI', $points, '1d'))->handle();
         $this->assertDatabaseHas('stock_prices', ['kode' => 'BBRI', 'source' => 'yfinance', 'close' => 100]);
     }
+
+    public function test_grafik_terminal_membawa_data_asing_dan_frekuensi_tanpa_menghitung_ganda(): void
+    {
+        // kolomnya ditambah di sini karena migrasi aslinya memakai perintah khusus MySQL
+        \Illuminate\Support\Facades\Schema::table('stock_prices', function ($t) {
+            $t->bigInteger('foreign_buy')->nullable();
+            $t->bigInteger('foreign_sell')->nullable();
+        });
+        $baris = fn (string $tgl, array $isi) => DB::table('stock_prices')->insert($isi + ['kode' => 'BBCA', 'date' => $tgl, 'source' => 'excel_eod', 'open' => 100, 'high' => 110, 'low' => 90]);
+        $baris('2026-01-05', ['close' => 100, 'volume' => 1000, 'value' => 105000, 'frequency' => 12, 'foreign_buy' => 400, 'foreign_sell' => 100]);
+        $baris('2026-01-06', ['close' => 100, 'volume' => 1000, 'value' => 105000, 'frequency' => 12, 'foreign_buy' => 400, 'foreign_sell' => 100]); // salinan hari sebelumnya
+        $baris('2026-01-07', ['close' => 102, 'volume' => 2000, 'value' => 0, 'frequency' => 0, 'foreign_buy' => 0, 'foreign_sell' => 50]); // nilai dan frekuensi belum tercatat
+        $baris('2026-01-08', ['close' => 103, 'volume' => 500, 'value' => 51000, 'frequency' => 7, 'foreign_buy' => null, 'foreign_sell' => null]);
+        $baris('2026-01-09', ['close' => 103, 'volume' => 0, 'value' => 0, 'frequency' => 0, 'foreign_buy' => 0, 'foreign_sell' => 0]); // tidak ada transaksi
+        $baris('2026-01-10', ['close' => 104, 'volume' => 900, 'value' => 93000, 'frequency' => 9, 'foreign_buy' => 10, 'foreign_sell' => 10]); // Sabtu
+        \Illuminate\Support\Facades\Cache::put('terminal_ohlc_sync_BBCA', true, 60);
+
+        $r = app(\App\Http\Controllers\DeskBriefController::class)->realtimeChart('BBCA', request(), new MarketDataService)->getData(true);
+        $this->assertSame([42000, null, 0, null, null, null], $r['asingBeli']);
+        $this->assertSame([10500, null, 5100, null, null, null], $r['asingJual']);
+        $this->assertSame([105000, null, 204000, 51000, null, null], $r['nilai']);
+        $this->assertSame([12, null, null, 7, null, null], $r['frek']);
+        $this->assertCount(6, $r['dates']);
+        $this->assertSame([1000, 1000, 2000, 500, 0, 900], array_map('intval', $r['vol']));
+    }
 }

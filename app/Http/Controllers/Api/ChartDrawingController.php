@@ -130,6 +130,12 @@ class ChartDrawingController extends Controller
             'n' => ['min' => 10, 'max' => 100, 'int' => true],
             'k' => ['min' => 10, 'max' => 60, 'int' => true],
         ],
+        'netasing' => [],
+        'fflow' => [],
+        'fflowu' => [],
+        'porsiasing' => ['n' => ['min' => 1, 'max' => 200, 'int' => true]],
+        'frek' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
+        'pertrans' => [],
         'bbpersen' => [
             'n' => ['min' => 2, 'max' => 500, 'int' => true],
             'k' => ['min' => 0.5, 'max' => 5, 'int' => false],

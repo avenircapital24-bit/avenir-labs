@@ -458,7 +458,7 @@ export function buatBagan(kanvas, opsi = {}) {
     const ada = D.close[i] > 0, tanpa = D.kosong?.[i];
     panggil('onInfo', { i, aktif, date: D.dates[i], open: ada && !tanpa ? D.open[i] : null, high: ada && !D.tanpaH?.[i] ? D.high[i] : null, low: ada && !D.tanpaL?.[i] ? D.low[i] : null, close: ada ? D.close[i] : null, vol: D.vol[i], naik: ada && arahHari(i), x: xAt(i), y: S.cross?.y ?? null,
       beda: ada && lalu >= 0 ? D.close[i] - D.close[lalu] : null, chg: ada && lalu >= 0 ? (D.close[i] / D.close[lalu] - 1) * 100 : null,
-      inds: S.inds.map(x => { const s = deret(x), f = s.fmt || (DEF[x.type].pane === 'price' ? hargaTeks : teksHarga), v = []; (s.lines || []).forEach(g => { if (Array.isArray(g.data) && g.data[i] != null) v.push([f(g.data[i]), g.color]); }); const d = s.hist || s.bars; if (d && d.data[i] != null) v.push([f(d.data[i]), null]); if (s.dots && s.dots.data[i] != null) v.push([f(s.dots.data[i]), s.dots.color]); return { id: x.id, nilai: v }; }) });
+      inds: S.inds.map(x => { const s = deret(x), f = s.fmt || (DEF[x.type].pane === 'price' ? hargaTeks : teksHarga), v = []; (s.lines || []).forEach(g => { if (Array.isArray(g.data) && g.data[i] != null) v.push([(g.fmt || f)(g.data[i]), g.color]); }); if (s.tanpaData) v.push(['tidak ada data', null]); const d = s.hist || s.bars; if (d && d.data[i] != null) v.push([f(d.data[i]), null]); if (s.dots && s.dots.data[i] != null) v.push([f(s.dots.data[i]), s.dots.color]); return { id: x.id, nilai: v }; }) });
   }
   let tataLalu = '';
   function kabariTata() {

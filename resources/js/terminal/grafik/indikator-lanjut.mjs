@@ -7,7 +7,7 @@
 import { teksVolume as satuan } from './pengaturan.mjs';
 
 const n1 = (k, label, def, min, max, step = 1) => ({ k, label, def, min, max, step }), P = (def, min = 2, max = 500) => n1('n', 'Periode', def, min, max);
-const RATA = 'Moving Average', PITA = 'Pita dan Kanal', TREN = 'Tren', OSI = 'Osilator', VOL = 'Volume', SEBAR = 'Volatilitas';
+const RATA = 'Moving Average', PITA = 'Pita dan Kanal', TREN = 'Tren', OSI = 'Osilator', VOL = 'Volume', BURSA = 'Asing dan Frekuensi', SEBAR = 'Volatilitas';
 const NAIK = '#22c98d', TURUN = '#ff5c72', BIRU = '#4d9fff', KUNING = '#e0a940';
 const koma = d => x => x.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }), persen = d => x => `${koma(d)(x)}%`;
 
@@ -48,6 +48,12 @@ function puncak(a, i, n, tanda) {
   for (let m = 0; m <= 4 && i - m - n >= 0; m++) { if (m && !(a[i - m] * tanda <= x)) return false; let sah = true; for (let k = 1; k <= n && sah; k++) sah = a[i - m - k] * tanda < x; if (sah) return true; }
   return false;
 }
+/** Beli dikurangi jual asing; kosong kalau hari itu tidak ada datanya. */
+const netAsing = B => B.fb.map((x, i) => (x == null || B.fs[i] == null ? null : x - B.fs[i]));
+/** Jumlah berjalan yang mulai di data pertama; hari tanpa data meneruskan nilai sebelumnya. */
+const berjalan = a => { let s = null; return a.map(x => { if (x != null) s = (s ?? 0) + x; return s; }); };
+/** Jumlah n bar terakhir dari yang ada datanya; kosong sebelum n bar sejak data pertama, atau kalau tidak satu pun ada. */
+const jumlahAda = (a, n) => { const m = awal(a); return deret(a.length, i => { if (i - m < n - 1) return null; let s = null; for (let k = i - n + 1; k <= i; k++) if (a[k] != null) s = (s ?? 0) + a[k]; return s; }); };
 /** Banyak bar dalam setahun menurut jarak antar tanggalnya: harian 252, mingguan 52, bulanan 12. */
 function barSetahun(t) { const d = []; for (let i = Math.max(1, t.length - 40); i < t.length; i++) d.push((Date.parse(t[i]) - Date.parse(t[i - 1])) / 864e5); const m = d.sort((a, b) => a - b)[d.length >> 1] ?? 1; return m < 5 ? 252 : m < 15 ? 52 : 12; }
 
@@ -83,6 +89,12 @@ const D = {
   netvol: { name: 'Net Volume', abbr: 'NETVOL', group: VOL, pane: 'sub', h: 0.16, p: [], color: NAIK, desc: 'Volume bertanda positif saat harga naik dan negatif saat turun', hitung: ({ c, v }) => ({ hist: { data: c.map((x, i) => (i ? Math.sign(x - c[i - 1]) * v[i] : null)) }, zero: true, fmt: satuan }) },
   volosc: { name: 'Volume Oscillator', abbr: 'VOLOSC', group: VOL, pane: 'sub', h: 0.16, p: [n1('f', 'Cepat', 5, 1, 100), n1('s', 'Lambat', 10, 2, 200)], color: BIRU, warna: true, desc: 'Selisih dua EMA volume dalam persen', hitung: ({ v }, { f, s }, w) => ({ lines: [garis(gabung((x, y) => (y ? (x / y - 1) * 100 : null), ema(v, f), ema(v, s)), w)], zero: true, fmt: persen(1) }) },
   vpvr: { name: 'Volume Profile (layar)', abbr: 'VPVR', group: VOL, pane: 'price', p: [n1('n', 'Baris', 24, 10, 100), n1('k', 'Lebar %', 30, 10, 60)], color: KUNING, warna: true, desc: 'Volume menurut harga dari bar yang terlihat di layar. Perkiraan dari data per bar', hitung: (B, { n, k }, w) => ({ profil: { baris: n, lebar: k, color: w } }) },
+  netasing: { name: 'Net Foreign Buy/Sell', abbr: 'NET ASING', group: BURSA, pane: 'sub', h: 0.18, p: [], color: NAIK, desc: 'Beli dikurangi jual asing tiap bar, dalam rupiah', hitung: B => ({ hist: { data: netAsing(B) }, zero: true, fmt: satuan }) },
+  fflow: { name: 'Foreign Flow', abbr: 'FFLOW', group: BURSA, pane: 'sub', h: 0.18, p: [], color: KUNING, warna: true, desc: 'Beli bersih asing yang dijumlah terus sejak data pertama, dalam rupiah', hitung: (B, p, w) => ({ lines: [garis(berjalan(netAsing(B)), w)], fmt: satuan }) },
+  fflowu: { name: 'Foreign Flow Underlay', abbr: 'FFLOW U', group: BURSA, pane: 'price', p: [], color: KUNING, warna: true, desc: 'Garis Foreign Flow di belakang harga. Yang dibaca arahnya, skalanya terpisah dari harga', hitung: (B, p, w) => ({ lines: [garis(berjalan(netAsing(B)), w, { skala: 'asing', dariTepi: true, fmt: satuan, nama: 'Foreign Flow' })] }) },
+  porsiasing: { name: 'Porsi Asing', abbr: 'PORSI ASING', group: BURSA, pane: 'sub', h: 0.16, p: [n1('n', 'Dihaluskan', 5, 1, 200)], color: BIRU, warna: true, desc: 'Bagian transaksi asing dari seluruh nilai transaksi, dalam persen', hitung: (B, { n }, w) => { const f = a => jumlahAda(a, n), ada = netAsing(B).map(v => v != null); return { lines: [garis(gabung((a, b) => (b ? 50 * a / b : null), f(B.fb.map((x, i) => (ada[i] ? x + B.fs[i] : null))), f(B.nilai.map((x, i) => (ada[i] ? x : null)))), w)], fmt: persen(1) }; } },
+  frek: { name: 'Frequency', abbr: 'FREK', group: BURSA, pane: 'sub', h: 0.16, p: [n1('n', 'Rata-rata', 20, 2, 200)], color: KUNING, desc: 'Banyaknya transaksi tiap bar, dengan garis rata-ratanya', hitung: (B, { n }) => { const j = jumlahAda(B.frek, n), m = jumlahAda(B.frek.map(x => (x == null ? null : 1)), n); return { hist: { data: B.frek, warna: B.c.map((x, i) => (i && x < B.c[i - 1] ? 'rgba(255,92,114,.75)' : 'rgba(34,201,141,.75)')) }, lines: [garis(gabung((a, b) => a / b, j, m), KUNING)], fmt: satuan }; } },
+  pertrans: { name: 'Nilai per Transaksi', abbr: 'NILAI/TRX', group: BURSA, pane: 'sub', h: 0.16, p: [], color: '#b794f6', warna: true, desc: 'Nilai transaksi dibagi frekuensinya, dalam rupiah. Naik berarti ukuran tiap transaksi membesar', hitung: (B, p, w) => ({ lines: [garis(gabung((a, b) => (b ? a / b : null), B.nilai, B.frek), w)], fmt: satuan }) },
   bbpersen: { name: 'Bollinger Bands %B', abbr: '%B', group: SEBAR, pane: 'sub', h: 0.16, p: [P(20), n1('k', 'σ', 2, 0.5, 5, 0.1)], color: '#2fb5a5', warna: true, desc: 'Letak harga di dalam Bollinger Bands: 0 di pita bawah, 1 di pita atas', hitung: ({ c }, { n, k }, w) => ({ lines: [garis(gabung((x, m, s) => (s ? (x - m + k * s) / (2 * k * s) : null), c, sma(c, n), sebaran(c, n)), w)], levels: [0, 0.5, 1], fmt: koma(2) }) },
   bblebar: { name: 'Bollinger Bands Width', abbr: 'BBW', group: SEBAR, pane: 'sub', h: 0.16, p: [P(20), n1('k', 'σ', 2, 0.5, 5, 0.1)], color: BIRU, warna: true, desc: 'Lebar Bollinger Bands dalam persen dari garis tengahnya', hitung: ({ c }, { n, k }, w) => ({ lines: [garis(gabung((m, s) => 200 * k * s / m, sma(c, n), sebaran(c, n)), w)], fmt: persen(1) }) },
   hv: { name: 'Historical Volatility', abbr: 'HV', group: SEBAR, pane: 'sub', h: 0.16, p: [P(20, 2, 400)], color: '#ff9f43', warna: true, desc: 'Simpangan baku imbal hasil harian, disetahunkan dengan 252 hari bursa', hitung: ({ c, t }, { n }, w) => ({ lines: [garis(sebaran(c.map((x, i) => (i ? Math.log(x / c[i - 1]) : null)), n, true).map(x => (x == null ? null : x * Math.sqrt(barSetahun(t)) * 100)), w)], fmt: persen(1) }) },
@@ -94,14 +106,15 @@ export const DEFS = Object.fromEntries(Object.entries(D).map(([k, { hitung: _h, 
 const simpan = new WeakMap();
 function padat(X) {
   let B = simpan.get(X); if (B) return B; const letak = []; X.close.forEach((c, i) => { if (c > 0) letak.push(i); });
-  const f = (a, ganti) => letak.map(i => (a?.[i] != null && Number.isFinite(a[i]) ? a[i] : ganti(i))), c = i => X.close[i];
-  B = { letak, o: f(X.open, c), h: f(X.high, c), l: f(X.low, c), c: letak.map(c), v: f(X.vol, () => 0), t: letak.map(i => String(X.dates[i])) }; simpan.set(X, B); return B;
+  const f = (a, ganti) => letak.map(i => (a?.[i] != null && Number.isFinite(a[i]) ? a[i] : ganti(i))), c = i => X.close[i], kosong = () => null;
+  B = { letak, o: f(X.open, c), h: f(X.high, c), l: f(X.low, c), c: letak.map(c), v: f(X.vol, () => 0), fb: f(X.asingBeli, kosong), fs: f(X.asingJual, kosong), nilai: f(X.nilai, kosong), frek: f(X.frek, kosong), t: letak.map(i => String(X.dates[i])) }; simpan.set(X, B); return B;
 }
 /** Hasil satu indikator dalam bentuk yang dibaca mesin grafik. `ind` = { type, params, color }. */
 export function hitung(ind, X) {
   const d = D[ind.type], B = padat(X), n = X.close.length, s = d.hitung(B, ind.params, ind.color ?? d.color);
   const balik = (a, geser = 0) => { const o = new Array(n + geser).fill(null); a.forEach((v, i) => { if (v != null && (typeof v === 'string' || Number.isFinite(v))) o[B.letak[i] + geser] = v; }); return o; };
-  return { ...s, ...(s.lines ? { lines: s.lines.map(({ geser, ...g }) => ({ ...g, data: balik(g.data, geser) })) } : {}), ...(s.hist ? { hist: { data: balik(s.hist.data), ...(s.hist.warna ? { warna: balik(s.hist.warna) } : {}) } } : {}), ...(s.marks ? { marks: s.marks.map(m => ({ ...m, i: B.letak[m.i] })) } : {}) };
+  const tanpaData = d.group === BURSA && [...(s.lines ?? []).map(g => g.data), s.hist?.data ?? []].every(a => a.every(v => v == null));   // indeks, atau emiten yang datanya belum ada
+  return { ...s, ...(tanpaData ? { tanpaData } : {}), ...(s.lines ? { lines: s.lines.map(({ geser, ...g }) => ({ ...g, data: balik(g.data, geser) })) } : {}), ...(s.hist ? { hist: { data: balik(s.hist.data), ...(s.hist.warna ? { warna: balik(s.hist.warna) } : {}) } } : {}), ...(s.marks ? { marks: s.marks.map(m => ({ ...m, i: B.letak[m.i] })) } : {}) };
 }
 
 if (typeof window !== 'undefined') window.AvIndLanjut = { DEFS, hitung };
