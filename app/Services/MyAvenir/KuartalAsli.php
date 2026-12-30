@@ -35,10 +35,14 @@ class KuartalAsli
             return [];
         }
         $tahunan = $this->baris($kode, 'Annual');
-        $angka = AngkaLaporan::untuk($kode);
         $dalamDolar = MataUangLaporan::dalamDolar($kode, $kuartalan, $tahunan);
+        $angka = AngkaLaporan::untuk($kode);
+        // Tahun buku yang tidak berakhir Desember: baris tahunannya memakai tahun awal, kuartalannya tahun akhir (AMOR)
+        if ($geser = MataUangLaporan::geser($kode)) {
+            ($dalamDolar[1] ?? $tahunan)->each(fn ($r) => $r->year += $geser);
+        }
         [$saham, $harga, $buku] = $this->saham($kode);
-        [$kuartalan, $tahunan] = $dalamDolar ? $this->dolarPenuh(...$dalamDolar, saham: $saham, harga: $harga) : $this->rupiahPenuh($kuartalan, $tahunan, $angka->aset(), $saham, $harga, $buku);
+        [$kuartalan, $tahunan] = $dalamDolar ? $this->dolarPenuh(...$dalamDolar, saham: $saham, harga: $harga) : $this->rupiahPenuh($kuartalan, $tahunan, $angka, $saham, $harga, $buku);
         $dolar = $dalamDolar !== null;
         $baris = $angka->lengkapi($kuartalan->map(self::kosongkanRagu(...))->values())->groupBy('year')->map(fn ($x) => $x->keyBy('ke'));
         $setahun = $angka->lengkapi($tahunan->map(self::kosongkanRagu(...))->values(), true)->keyBy('year');
@@ -51,9 +55,12 @@ class KuartalAsli
                     $hitung[$q] = $x;
                 }
             }
+            // Selisih laporan yang disajikan ulang dengan yang belum bukan angka satu kuartal
+            $ulang = fn (int $q) => ! empty($hitung[$q]->dari_pembanding);
+            $beda = array_filter([2, 3, 4], fn ($q) => ($ulang($q) || $ulang($q - 1)) && ! AngkaLaporan::dasarSama($angka->dasar($tahun, $q, $ulang($q)), $angka->dasar($tahun, $q - 1, $ulang($q - 1))));
             $hasil = [];
             foreach (self::AKUN as $akun) {
-                $hasil[$akun] = $this->kuartal(array_map(fn ($r) => self::nilai($r, $akun), $hitung), array_map(self::sendiri(...), $hitung), isset($setahun[$tahun]) ? self::nilai($setahun[$tahun], $akun) : null, $tahun, $dolar);
+                $hasil[$akun] = $this->kuartal(array_map(fn ($r) => self::nilai($r, $akun), $hitung), array_map(self::sendiri(...), $hitung), isset($setahun[$tahun]) ? self::nilai($setahun[$tahun], $akun) : null, $tahun, $dolar, $beda);
             }
             // Pendapatan kumulatif yang turun berarti disajikan ulang atau salah satunya keliru, jadi kuartal itu tidak diketahui
             foreach (array_keys(array_filter($hasil['revenue'], fn ($x) => $x < 0)) as $q) {
@@ -99,7 +106,7 @@ class KuartalAsli
     }
 
     /** @return array{0: Collection, 1: Collection} */
-    private function rupiahPenuh(Collection $kuartalan, Collection $tahunan, array $aset, ?float $saham, ?float $harga, float $buku): array
+    private function rupiahPenuh(Collection $kuartalan, Collection $tahunan, AngkaLaporan $angka, ?float $saham, ?float $harga, float $buku): array
     {
         $kapitalisasi = $harga && $saham ? $harga * $saham / 1e9 : null;
         $acuan = max($kapitalisasi ?? 0, $buku * ($saham ?? 0) / 1e9) ?: null;
@@ -107,7 +114,8 @@ class KuartalAsli
         if (! array_filter($semua, fn ($r) => (float) ($r->total_assets ?? 0) || (float) ($r->total_equity ?? 0) || (float) ($r->total_liabilities ?? 0))) {
             return [$kuartalan->map(fn ($r) => self::tanpaNeraca($r, $saham)), $tahunan->map(fn ($r) => self::tanpaNeraca($r, $saham))];
         }
-        $lurus = SatuanLaporan::luruskan($semua, $aset, FinancialScalingService::skalaLaporan($semua, $acuan, $kapitalisasi, $saham), $kapitalisasi, $saham);
+        $aset = $angka->aset();
+        $lurus = SatuanLaporan::luruskan($semua, $aset, FinancialScalingService::skalaLaporan($semua, $acuan, $kapitalisasi, $saham), $kapitalisasi, $saham, $angka->laba());
         ksort($lurus);
         $bukti = [];
         foreach ($lurus as $i => $r) {
@@ -263,8 +271,11 @@ class KuartalAsli
         return ($r->data_source ?? null) === 'yfinance_tv';
     }
 
-    /** @return array<int, float> kuartal yang memang bisa dihitung, dalam rupiah penuh */
-    private function kuartal(array $v, array $sendiri, ?float $tahun, int $ke, bool $dolar): array
+    /**
+     * @param  list<int>  $beda  kuartal yang dasar laporannya tidak sama dengan kuartal sebelumnya
+     * @return array<int, float> kuartal yang memang bisa dihitung, dalam rupiah penuh
+     */
+    private function kuartal(array $v, array $sendiri, ?float $tahun, int $ke, bool $dolar, array $beda): array
     {
         $kurs = fn (int $q) => $dolar ? CurrencyExchangeService::rataSejakAwalTahun($ke, $q) : 1;
         $tahun = $tahun === null ? null : $tahun * $kurs(4);
@@ -284,10 +295,13 @@ class KuartalAsli
                 [$s[$q], $kum[$q]] = [$lalu === null ? null : $x - $lalu, $x];
             }
         }
+        foreach ($beda as $q) {
+            $s[$q] = ($sendiri[$q] ?? false) ? $s[$q] : null;
+        }
         // Satu kuartal yang kosong adalah sisa setahun dari tiga kuartal lainnya
         $kosong = array_keys(array_filter($s, fn ($x) => $x === null));
         $setahun = $tahun ?? $kum[4];
-        if (count($kosong) === 1 && $setahun !== null) {
+        if (count($kosong) === 1 && $setahun !== null && ! $beda) {
             $s[$kosong[0]] = $setahun - array_sum($s);
         }
 

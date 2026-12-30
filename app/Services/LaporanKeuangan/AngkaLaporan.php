@@ -207,9 +207,9 @@ class AngkaLaporan
      */
     public function baris(int $tahun, int $q, bool $dolar): ?object
     {
-        foreach ([$this->kini, $this->lalu] as $sumber) {
+        foreach ([$this->kini, $this->lalu] as $pembanding => $sumber) {
             if (($isi = $sumber[$tahun * 4 + $q] ?? null) && $isi['dolar'] === $dolar) {
-                return (object) (array_intersect_key($isi, array_flip(self::POS)) + ['year' => $tahun, 'quarter' => "Q{$q}", 'period' => null, 'currency' => $dolar ? 'USD' : 'IDR', 'unit' => 'full', 'total_assets' => null, 'total_equity' => null]);
+                return (object) (array_intersect_key($isi, array_flip(self::POS)) + ['year' => $tahun, 'quarter' => "Q{$q}", 'period' => null, 'currency' => $dolar ? 'USD' : 'IDR', 'unit' => 'full', 'total_assets' => null, 'total_equity' => null, 'dari_pembanding' => (bool) $pembanding]);
             }
         }
 

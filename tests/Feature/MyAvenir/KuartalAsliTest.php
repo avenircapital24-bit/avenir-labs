@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\MyAvenir;
 
+use App\Services\DynamicFinancialStatementService;
 use App\Services\MyAvenir\DataAvenir;
 use App\Services\MyAvenir\KuartalAsli;
 use Illuminate\Support\Facades\DB;
@@ -103,5 +104,61 @@ class KuartalAsliTest extends CmsTestCase
         $kras = $this->kuartal('KRAS', 310, 19.35e9, [[2026, 'Q1', 'IDR', 4197808e6, 73024e6, 46566096e6, 34635312e6, 11930784e6], [2026, 'Q2', 'IDR', 9963792e6, 174992e6, 44946880e6, 33237744e6, 11709136e6], [2026, 'Q3', 'IDR', 919777, 83117, 2832878, 2021684, 811194, 0]]);
         $this->assertEqualsWithDelta((919.777 * ($q1 + $q2 + $q3) / 3 - 9963792 / 16000 * ($q1 + $q2) / 2) / 1e3, $kras['3Q26'][0], 0.5);
         $this->assertSame(['Rp B', null], [($f = app(DataAvenir::class)->fundamental('KRAS'))['satuan'], $f['catatan']]);
+    }
+
+    /** Laporan xlsx yang sudah terbaca. Tiap pos: [periode berjalan, kolom pembandingnya] */
+    private function xlsx(string $kode, int $tahun, string $q, float $aset, array $penjualan, array $laba, ?float $ekuitas = null, ?float $ekuitasLalu = null): void
+    {
+        $dok = DB::table('fs_source_documents')->insertGetId(['kode' => $kode, 'sha256' => hash('sha256', $kode.$tahun.$q), 'original_filename' => 'x', 'storage_uri' => 'x']);
+        $id = DB::table('fs_filings')->insertGetId(['source_document_id' => $dok, 'kode' => $kode, 'fiscal_year' => $tahun, 'quarter' => $q, 'period_end' => "$tahun-12-31", 'currency' => 'IDR', 'raw_scale' => 1, 'is_current_published' => true, 'status' => 'PUBLISHED']);
+        foreach (['balance' => ['Jumlah aset' => [$aset, null], 'Jumlah ekuitas' => [$ekuitas ?? $aset / 2, $ekuitasLalu]], 'income' => ['Penjualan dan pendapatan usaha' => $penjualan, 'Jumlah laba (rugi)' => $laba]] as $jenis => $isi) {
+            $lembar = DB::table('fs_filing_sheets')->insertGetId(['filing_id' => $id, 'statement_type' => $jenis, 'sheet_name' => $jenis === 'balance' ? '1210000' : '1311000', 'worksheet_path' => 'x', 'chosen' => true, 'parse_status' => DynamicFinancialStatementService::PARSER]);
+            foreach (array_keys($isi) as $n => $label) {
+                $baris = DB::table('fs_source_lines')->insertGetId(['filing_sheet_id' => $lembar, 'source_row' => 6 + $n, 'source_order' => $n + 1, 'original_label_id' => $label]);
+                foreach (array_filter($isi[$label], fn ($v) => $v !== null) as $banding => $v) {
+                    DB::table('fs_fact_values')->insert(['source_line_id' => $baris, 'period_key' => ($tahun - $banding)."-$q", 'period_end' => ($tahun - $banding).'-12-31', 'period_kind' => $jenis === 'balance' ? 'INSTANT' : 'DURATION', 'period_basis' => 'X', 'is_comparative' => (bool) $banding, 'source_cell' => $banding ? 'C9' : 'B9', 'raw_numeric' => $v, 'normalized_numeric' => $v]);
+                }
+            }
+        }
+    }
+
+    /** Di 9M23 EMTK usaha yang dilepas sudah dikeluarkan, di 6M23 belum. Angka 6M23 yang baru ada di laporan 2Q24 */
+    public function test_laporan_yang_disajikan_ulang(): void
+    {
+        $neraca = [43e12, 4e12, 39e12];
+        $baris = [[2023, 'Q1', 'IDR', 3876e9, -383e9, ...$neraca], [2023, 'Q2', 'IDR', 7754e9, -549e9, ...$neraca], [2023, 'Q3', 'IDR', 6766e9, -250e9, ...$neraca], [2023, 'Q4', 'IDR', 9241e9, -239e9, ...$neraca]];
+        $this->assertNull($this->kuartal('EMTA', 500, 61e9, $baris)['3Q23'][0]);
+        foreach (['EMTB' => 39e12, 'EMTC' => 36e12] as $kode => $ekuitasBaru) {
+            $this->xlsx($kode, 2023, 'FY', 43e12, [9241e9, null], [-239e9, null], 39e12);
+            $this->xlsx($kode, 2024, 'Q1', 43e12, [2482e9, 2192e9], [268e9, -383e9], null, $ekuitasBaru);
+            $this->xlsx($kode, 2024, 'Q2', 43e12, [5342e9, 4298e9], [264e9, -549e9], null, $ekuitasBaru);
+        }
+        $this->assertEquals([2475, 2468, 2106, 2192], array_column($this->kuartal('EMTB', 500, 61e9, $baris), 0));
+        // Ekuitas akhir 2023 ikut berubah, jadi 9M23 yang lama tidak dikurangi 6M23 yang baru
+        $this->assertEquals([[2475, 11], [null, null], [2106, -166], [2192, -383]], array_values($this->kuartal('EMTC', 500, 61e9, $baris)));
+        // 1Q yang barisnya tidak ada juga tidak diambil dari laporan yang disajikan ulang, dan sisa setahunnya tidak dipakai menambal
+        $this->xlsx('BOLA', 2023, 'FY', 43e12, [9241e9, null], [-239e9, null], 39e12);
+        $this->xlsx('BOLA', 2024, 'Q1', 43e12, [2482e9, 1000e9], [268e9, -383e9], null, 36e12);
+        $this->assertEquals([1241, 2000, null], array_column($this->kuartal('BOLA', 500, 61e9, [[2023, 'Q2', 'IDR', 6e12, -549e9, ...$neraca], [2023, 'Q3', 'IDR', 8e12, -250e9, ...$neraca], $baris[3]]), 0));
+    }
+
+    /** AMOR: tahun bukunya berakhir Juni. Xlsx dan baris tahunannya menulis 2024, kuartalannya 2025 */
+    public function test_tahun_buku_yang_bergeser(): void
+    {
+        $baris = [];
+        foreach (['Q1' => [58901e6, 376824e6], 'Q2' => [140017e6, 362989e6], 'Q3' => [206248e6, 340132e6]] as $q => [$jual, $aset]) {
+            $baris[] = [2025, $q, 'IDR', $jual, $jual / 4, $aset, $aset / 4, $aset * .75];
+            $this->xlsx('AMOX', 2024, $q, $aset, [$jual, $jual * 1.1], [$jual / 4, $jual / 3.6]);
+        }
+        DB::table('emiten_financials')->insert(['kode' => 'AMOX', 'year' => 2024, 'quarter' => 'FY', 'period' => '2024', 'period_type' => 'Annual', 'currency' => 'IDR', 'unit' => 'full', 'revenue' => 280e9, 'net_profit' => 70e9, 'total_assets' => 340e9, 'total_liabilities' => 85e9, 'total_equity' => 255e9, 'data_source' => 'excel']);
+        $this->assertEquals(['3Q25' => 66.23, '2Q25' => 81.12, '1Q25' => 58.9], array_map(fn ($x) => $x[0], $this->kuartal('AMOX', 500, 2.2e9, $baris)));
+    }
+
+    /** Pembanding 9M25 di laporan 3Q26 sudah memuat anak usaha yang baru dibeli, labanya pun lain: pendapatan lama yang benar tidak diganti */
+    public function test_pembanding_sesudah_akuisisi_tidak_mengganti_angka_lama(): void
+    {
+        $this->xlsx('FORX', 2026, 'Q3', 900e9, [210e9, 159.5e9], [9e9, 7e9]);
+        $x = $this->kuartal('FORX', 500, .5e9, [[2025, 'Q1', 'IDR', 18.5e9, .7e9, 30e9, 6e9, 24e9], [2025, 'Q2', 'IDR', 24.2e9, -.7e9, 30e9, 6e9, 24e9], [2025, 'Q3', 'IDR', 30.2e9, -1.7e9, 30e9, 6e9, 24e9]]);
+        $this->assertEquals([[6, -1], [5.7, -1.4], [18.5, .7]], array_values($x));
     }
 }
