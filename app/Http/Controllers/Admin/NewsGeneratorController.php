@@ -77,6 +77,7 @@ Output HANYA DALAM FORMAT JSON VALID tanpa tambahan apapun, dengan struktur:
 
 Teks Sumber: ' . substr($textToRewrite, 0, 10000);
 
+            $mulai = microtime(true);
             $aiResponse = Http::timeout(60)->withHeaders([
                 'Authorization' => 'Bearer ' . $apiKey,
                 'HTTP-Referer' => env('APP_URL', 'http://127.0.0.1'),
@@ -85,8 +86,11 @@ Teks Sumber: ' . substr($textToRewrite, 0, 10000);
                 'response_format' => ['type' => 'json_object'],
                 'messages' => [
                     ['role' => 'user', 'content' => $prompt]
-                ]
+                ],
+                'usage' => ['include' => true],
             ]);
+            $pakai = ['masuk' => (int) $aiResponse->json('usage.prompt_tokens'), 'keluar' => (int) $aiResponse->json('usage.completion_tokens'), 'biaya' => is_numeric($x = $aiResponse->json('usage.cost')) ? (float) $x : null];
+            \App\Services\Ai\CatatanAi::tulis('berita', 'openrouter', (string) $model, $mulai, $pakai, $aiResponse->successful() ? null : \App\Services\Ai\CatatanAi::sebab($aiResponse->status()));
 
             if ($aiResponse->successful()) {
                 $resultJson = $aiResponse->json('choices.0.message.content');
@@ -115,6 +119,10 @@ Teks Sumber: ' . substr($textToRewrite, 0, 10000);
 
             return back()->withErrors(['error' => 'Gagal menghubungi OpenRouter AI. Status: ' . $aiResponse->status() . ' - ' . $aiResponse->body()]);
         } catch (\Exception $e) {
+            if ($e instanceof \Illuminate\Http\Client\ConnectionException && isset($mulai)) {
+                \App\Services\Ai\CatatanAi::tulis('berita', 'openrouter', (string) $model, $mulai, [], \App\Services\Ai\CatatanAi::sebab(0));
+            }
+
             return back()->withErrors(['error' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
         }
     }

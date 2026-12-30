@@ -296,7 +296,7 @@ class TickerController extends Controller
 
         // Temporarily use OpenRouter directly
         $openRouter = app(\App\Services\OpenRouterService::class);
-        $result = \App\Services\Ai\FiturAi::nyala('profil_emiten') ? $openRouter->generateStructuredJson($systemPrompt, $userPrompt, ['model' => \App\Services\Ai\FiturAi::id('profil_emiten')]) : null;
+        $result = \App\Services\Ai\FiturAi::nyala('profil_emiten') ? $openRouter->generateStructuredJson($systemPrompt, $userPrompt, ['model' => \App\Services\Ai\FiturAi::id('profil_emiten'), 'fitur' => 'profil_emiten']) : null;
 
         if (!$result || empty($result['structured_json'])) {
             $mockData = $this->getMockAiData($symbol, $companyName);

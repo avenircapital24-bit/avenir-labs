@@ -4,6 +4,7 @@ namespace App\Services\Cms\Menu;
 
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Models\Setting;
+use App\Services\Ai\PemakaianAi;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
 use App\Services\DataduniaAiService;
@@ -43,6 +44,14 @@ class Ai extends Modul
 
             return $request->has('id') ? $this->auditSatu((int) $request->query('id')) : $this->audit($request);
         }
+        if (in_array($bagian = $request->query('bagian'), ['biaya', 'catatan', 'saldo'], true)) {
+            abort_unless($request->user()->hasRole('admin'), 403);
+            $p = app(PemakaianAi::class);
+
+            return match ($bagian) {
+                'saldo' => $p->saldo(), 'catatan' => $p->log($request), default => $p->ringkas(is_string($x = $request->query('rentang')) ? $x : '')
+            };
+        }
         if ($request->has('id')) {
             return $this->satu((int) $request->query('id'));
         }
@@ -54,7 +63,7 @@ class Ai extends Modul
             'n' => $this->jumlah(), 'batasHari' => $this->batasHari(),
             'model' => DB::table('ai_usage_logs')->selectRaw('provider, model, count(*) as minta, sum(prompt_tokens) as tanya, sum(completion_tokens) as jawab, sum(total_tokens) as token')->groupBy('provider', 'model')->orderByDesc('token')->limit(200)->get()
                 ->map(fn ($x) => ['id' => $x->provider.'|'.$x->model, 'provider' => (string) $x->provider, 'model' => (string) $x->model, 'minta' => (int) $x->minta, 'tanya' => (int) $x->tanya, 'jawab' => (int) $x->jawab, 'token' => (int) $x->token])->all(),
-        ] + ($request->user()->hasRole('admin') ? ['audit' => $this->audit($request), 'proyeksi' => $this->proyeksi()] : []);
+        ] + ($request->user()->hasRole('admin') ? ['biaya' => app(PemakaianAi::class)->ringkas('30'), 'audit' => $this->audit($request), 'proyeksi' => $this->proyeksi()] : []);
     }
 
     private function jumlah(): array
