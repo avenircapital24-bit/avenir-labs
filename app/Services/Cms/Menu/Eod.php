@@ -112,7 +112,7 @@ class Eod extends Modul
         /* Ringkasan di akhir tiap sync selalu tercatat berhasil walau semua permintaannya ditolak, jadi nggak dipakai */
         $akhir = $log()->where('endpoint', 'not like', '%/batch')->orderByDesc('id')->first(['status', 'created_at']);
 
-        return ['kunci' => filled(config('services.invezgo.api_key')), 'pakai' => $pakai, 'kira' => $kira, 'sisa' => max(0, self::KUOTA - $pakai), 'batas' => self::KUOTA, 'status' => (string) $akhir?->status, 'day' => $this->hari($akhir?->created_at), 'jam' => DasborData::pukul($akhir?->created_at)];
+        return ['kunci' => \App\Services\KunciApi::nilai('invezgo') !== '', 'pakai' => $pakai, 'kira' => $kira, 'sisa' => max(0, self::KUOTA - $pakai), 'batas' => self::KUOTA, 'status' => (string) $akhir?->status, 'day' => $this->hari($akhir?->created_at), 'jam' => DasborData::pukul($akhir?->created_at)];
     }
 
     /* ---------- Rincian yang diambil waktu dibuka ---------- */
@@ -271,8 +271,8 @@ class Eod extends Modul
     public function brokerAmbil(Request $r): void
     {
         $v = $this->rentang($r);
-        if (blank(config('services.invezgo.api_key'))) {
-            throw new Tolak('Kunci API Invezgo belum diisi di server, jadi nggak ada yang bisa diambil.');
+        if (\App\Services\KunciApi::nilai('invezgo') === '') {
+            throw new Tolak('Kunci API Invezgo belum diisi di Web Settings, Kunci API, jadi nggak ada yang bisa diambil.');
         }
         $isi = ['ticker' => $v['kode'], 'start' => $v['dari'], 'end' => $v['sampai'], 'market' => $v['pasar'], 'fresh' => $v['ulang']];
         $this->sasaran = [$v['kode'] ?: 'semua emiten', $v['dari'].' sampai '.$v['sampai'], $v['pasar']];

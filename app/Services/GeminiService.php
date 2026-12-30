@@ -16,7 +16,7 @@ class GeminiService
 
     public function __construct()
     {
-        $this->apiKey = (string) config('services.gemini.api_key', '');
+        $this->apiKey = KunciApi::nilai('gemini');
         $this->models = array_values(array_unique(array_filter([
             (string) config('services.gemini.default_model', 'gemini-3.8-flash'),
             ...array_map('trim', explode(',', (string) config('services.gemini.fallback_models', ''))),

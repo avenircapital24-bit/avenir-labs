@@ -23,7 +23,7 @@ class SyncXbrlFromGdriveCommand extends Command
     public function handle(): int
     {
         $folderId = trim((string) $this->option('folder-id'));
-        $apiKey = trim((string) ($this->option('api-key') ?: env('GOOGLE_DRIVE_API_KEY', '')));
+        $apiKey = trim((string) ($this->option('api-key') ?: \App\Services\KunciApi::nilai('gdrive')));
         $localDir = trim((string) $this->option('local-dir'));
         $yearsRaw = trim((string) $this->option('years'));
         $tickerOpt = strtoupper(trim((string) $this->option('ticker')));

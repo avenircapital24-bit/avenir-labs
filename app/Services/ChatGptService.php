@@ -15,7 +15,7 @@ class ChatGptService
 
     public function __construct()
     {
-        $this->apiKey = (string) (Setting::getValue('chatgpt_api_key') ?: config('services.chatgpt.api_key', ''));
+        $this->apiKey = KunciApi::nilai('chatgpt');
         $this->defaultModel = (string) (Setting::getValue('chatgpt_default_model') ?: config('services.chatgpt.default_model', 'gpt-5.5'));
     }
 

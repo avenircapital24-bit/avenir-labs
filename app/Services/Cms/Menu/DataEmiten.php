@@ -145,7 +145,7 @@ trait DataEmiten
 
     private function kunciSectors(): bool
     {
-        return filled(config('services.sectors.key')) || filled(env('SECTOR_API_KEY_2')) || filled(env('SECTOR_API_KEY_3'));
+        return collect(['sectors', 'sectors_2', 'sectors_3'])->contains(fn ($id) => \App\Services\KunciApi::nilai($id) !== '');
     }
 
     /** Kuartal yang laporannya sudah ada dan yang belum, dari audit yang sama dengan menu Financial Ratios */

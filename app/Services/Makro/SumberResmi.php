@@ -3,6 +3,7 @@
 namespace App\Services\Makro;
 
 use App\Models\MacroSeries;
+use App\Services\KunciApi;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -45,9 +46,7 @@ class SumberResmi
 
     private static function tanpaKunci(string $pesan): string
     {
-        $kunci = (string) config('services.bps.key');
-
-        return $kunci === '' ? $pesan : str_replace($kunci, '***', $pesan);
+        return KunciApi::samarkan($pesan, KunciApi::nilai('bps'));
     }
 
     private static function http(): PendingRequest
@@ -227,12 +226,12 @@ class SumberResmi
         return $n;
     }
 
-    /** WebAPI BPS. Baru jalan bila BPS_API_KEY sudah diisi di server. */
+    /** WebAPI BPS. Baru jalan bila kunci BPS sudah diisi. */
     private static function bps(): int|string
     {
-        $kunci = (string) config('services.bps.key');
+        $kunci = KunciApi::nilai('bps');
         if ($kunci === '') {
-            return 'dilewati, BPS_API_KEY belum diisi';
+            return 'dilewati, kunci BPS belum diisi';
         }
         $dasar = Domestik::riwayat(['cpi_yoy' => 'infl', 'trade_balance' => 'nd']);
         $n = 0;

@@ -8,10 +8,12 @@ use App\Services\Makro\SumberKorea;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -21,10 +23,25 @@ use Illuminate\Support\Facades\Log;
  */
 class KunciApi
 {
-    /** kunci layanan => nama, kelompok, gunanya, alamat di config sebagai cadangan */
+    /**
+     * kunci layanan => nama, kelompok, gunanya, alamat di config sebagai cadangan.
+     * env: yang sejak dulu dibaca langsung dari .env, bukan lewat config. jatah: sekali tes memakai satu panggilan berbayar atau terbatas. opsional: kunci cadangan.
+     * lama: setelan lama yang belum terenkripsi, dibaca sebelum config seperti semula.
+     */
     public const LAYANAN = [
         'fmp' => ['nama' => 'Financial Modeling Prep', 'kelompok' => 'Data makro', 'guna' => 'Indeks saham dunia dan VIX di Dashboard Makro', 'config' => 'services.fmp.key'],
         'data_go_kr' => ['nama' => 'data.go.kr', 'kelompok' => 'Data makro', 'guna' => 'KOSPI dari portal data pemerintah Korea, dipakai kalau FMP nggak punya', 'config' => 'services.data_go_kr.key'],
+        'fred' => ['nama' => 'FRED', 'kelompok' => 'Data makro', 'guna' => 'Minyak WTI, indeks dolar, PDB, PCE, dan ritel Amerika Serikat', 'config' => 'services.fred.key'],
+        'bps' => ['nama' => 'BPS WebAPI', 'kelompok' => 'Data makro', 'guna' => 'Inflasi dan neraca perdagangan', 'config' => 'services.bps.key'],
+        'sectors' => ['nama' => 'Sectors', 'kelompok' => 'Data saham', 'guna' => 'Data emiten, indeks sektor, dan broker summary', 'config' => 'services.sectors.key', 'jatah' => true],
+        'sectors_2' => ['nama' => 'Sectors, cadangan pertama', 'kelompok' => 'Data saham', 'guna' => 'Dipakai waktu jatah kunci sebelumnya habis', 'config' => null, 'env' => 'SECTOR_API_KEY_2', 'jatah' => true, 'opsional' => true],
+        'sectors_3' => ['nama' => 'Sectors, cadangan kedua', 'kelompok' => 'Data saham', 'guna' => 'Dipakai waktu jatah kunci sebelumnya habis', 'config' => null, 'env' => 'SECTOR_API_KEY_3', 'jatah' => true, 'opsional' => true],
+        'invezgo' => ['nama' => 'Invezgo', 'kelompok' => 'Data saham', 'guna' => 'Broker summary', 'config' => 'services.invezgo.api_key', 'jatah' => true],
+        'rapidapi' => ['nama' => 'RapidAPI', 'kelompok' => 'Data saham', 'guna' => 'Cadangan harga saham', 'config' => 'services.rapidapi.key', 'env' => 'RAPIDAPI_KEY', 'jatah' => true, 'opsional' => true],
+        'gdrive' => ['nama' => 'Google Drive', 'kelompok' => 'Data saham', 'guna' => 'Membaca file laporan keuangan dari folder Drive', 'config' => null, 'env' => 'GOOGLE_DRIVE_API_KEY', 'opsional' => true],
+        'gemini' => ['nama' => 'Gemini', 'kelompok' => 'AI', 'guna' => 'Analis AI di Watchlist dan usulan nilai tulisan mitra', 'config' => 'services.gemini.api_key'],
+        'datadunia' => ['nama' => 'Datadunia', 'kelompok' => 'AI', 'guna' => 'Analis AI di Watchlist, dipakai lebih dulu daripada Gemini kalau terisi', 'config' => 'services.datadunia.api_key', 'opsional' => true],
+        'chatgpt' => ['nama' => 'OpenAI', 'kelompok' => 'AI', 'guna' => 'Draf riset dan isian emiten otomatis', 'config' => 'services.chatgpt.api_key', 'lama' => 'chatgpt_api_key', 'opsional' => true],
     ];
 
     /** Namanya memuat api_key, jadi ikut disaring halaman pengaturan lama yang membuang semua kunci. */
@@ -41,7 +58,9 @@ class KunciApi
 
     private static function dariEnv(string $id): string
     {
-        return self::bersihkan((string) config(self::LAYANAN[$id]['config']));
+        $l = self::LAYANAN[$id];
+
+        return self::bersihkan((string) ((isset($l['lama']) ? Setting::getValue($l['lama']) : null) ?: ($l['config'] ? config($l['config']) : null) ?: (isset($l['env']) ? env($l['env']) : null)));
     }
 
     /** @return array{0: string, 1: ?object} kunci dan barisnya. Baris ada tapi kuncinya kosong berarti tidak bisa dibuka lagi, misalnya APP_KEY diganti. */
@@ -72,7 +91,7 @@ class KunciApi
         [$cms, $baris] = self::dariCms($id);
         $isi = $cms ?: self::dariEnv($id);
 
-        return ['id' => $id] + array_diff_key(self::LAYANAN[$id], ['config' => 1]) + [
+        return ['id' => $id] + array_diff_key(self::LAYANAN[$id], ['config' => 1, 'env' => 1, 'lama' => 1]) + ['jatah' => false, 'opsional' => false] + [
             'dari' => $cms !== '' ? 'cms' : ($isi !== '' ? 'env' : null), 'akhir' => strlen($isi) >= 12 ? substr($isi, -4) : null, 'rusak' => $baris !== null && $cms === '',
             'ubah' => $baris?->updated_at ? Carbon::parse($baris->updated_at)->timezone('Asia/Jakarta')->toDateString() : null,
         ];
@@ -137,6 +156,8 @@ class KunciApi
             [$ok, $pesan] = match ($id) {
                 'fmp' => self::baca(SumberIndeks::coba($kunci), $nama, fn (Response $r) => is_array($r->json()) && isset($r->json()[0]['price'])),
                 'data_go_kr' => SumberKorea::coba($kunci),
+                'invezgo' => self::cobaInvezgo($nama),
+                default => self::cobaLain($id, $kunci, $nama),
             };
         } catch (ConnectionException) {
             return ['ok' => false, 'pesan' => "{$nama} belum menjawab. Coba lagi sebentar lagi."];
@@ -149,11 +170,67 @@ class KunciApi
         return ['ok' => $ok, 'pesan' => $pesan];
     }
 
-    /** @return array{0: bool, 1: string} */
-    private static function baca(Response $r, string $nama, callable $benar): array
+    /**
+     * Alamat yang dipakai sama dengan yang dipakai fiturnya, atau alamat daftar model yang gratis. Kuncinya lewat header kecuali FRED dan BPS yang cuma menerimanya di alamat.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    private static function cobaLain(string $id, string $kunci, string $nama): array
+    {
+        $http = Http::connectTimeout(5)->timeout(15)->acceptJson();
+        $hari = now('Asia/Jakarta')->previousWeekday()->toDateString();
+        $larik = fn (Response $r) => is_array($r->json());
+
+        return match ($id) {
+            'fred' => self::baca($http->get('https://api.stlouisfed.org/fred/series/observations', ['series_id' => 'DGS10', 'api_key' => $kunci, 'file_type' => 'json', 'sort_order' => 'desc', 'limit' => 1]), $nama, fn ($r) => is_array($r->json('observations')), [400]),
+            'bps' => self::cobaBps($http->get('https://webapi.bps.go.id/v1/api/list/model/data/lang/ind/domain/0000/var/2263/th/'.(now()->year - 1901).'/key/'.rawurlencode($kunci)), $nama),
+            'sectors', 'sectors_2', 'sectors_3' => self::baca($http->withHeaders(['Authorization' => $kunci])->get('https://api.sectors.app/v2/index-daily/ihsg/', ['start' => $hari, 'end' => $hari]), $nama, $larik),
+            'rapidapi' => self::cobaRapid($http, $kunci, $nama),
+            'gdrive' => self::baca($http->withHeaders(['x-goog-api-key' => $kunci])->get('https://www.googleapis.com/drive/v3/files', ['q' => "'".config('services.laporan_keuangan.folder_drive')."' in parents", 'pageSize' => 1, 'fields' => 'files(id)']), $nama, $larik, [400]),
+            'gemini' => self::baca($http->withHeaders(['x-goog-api-key' => $kunci])->get('https://generativelanguage.googleapis.com/v1beta/models', ['pageSize' => 1]), $nama, fn ($r) => is_array($r->json('models')), [400]),
+            'chatgpt' => self::baca($http->withToken($kunci)->get('https://api.openai.com/v1/models'), $nama, fn ($r) => is_array($r->json('data'))),
+            'datadunia' => self::baca($http->withToken($kunci)->get(rtrim((string) config('services.datadunia.api_host'), '/').'/models'), $nama, $larik),
+        };
+    }
+
+    private static function cobaRapid(PendingRequest $http, string $kunci, string $nama): array
+    {
+        $host = config('services.rapidapi.host') ?: env('RAPIDAPI_HOST', 'yahoo-finance166.p.rapidapi.com');
+
+        return self::baca($http->withHeaders(['x-rapidapi-key' => $kunci, 'x-rapidapi-host' => $host])->get("https://{$host}/api/stock/get-chart", ['symbol' => '^JKSE', 'interval' => '1d', 'range' => '1d']), $nama, fn ($r) => is_array($r->json()));
+    }
+
+    /** BPS menjawab HTTP 200 juga untuk kunci yang salah, bedanya di isian status. */
+    private static function cobaBps(Response $r, string $nama): array
+    {
+        return $r->successful() && is_array($r->json()) && $r->json('status') !== 'OK'
+            ? [false, "Kuncinya ditolak {$nama}. Salin ulang dari akunnya, lalu ganti di sini."]
+            : self::baca($r, $nama, fn ($r) => $r->json('status') === 'OK');
+    }
+
+    /** Lewat layanannya sendiri, supaya satu panggilan ini ikut terhitung di pemakaian bulanan. */
+    private static function cobaInvezgo(string $nama): array
+    {
+        $hari = now('Asia/Jakarta')->previousWeekday()->toDateString();
+        $x = new InvezgoApiService;
+        $x->fetchBrokerSummary('BBCA', $hari, $hari);
+
+        return match ($x->getLastResponseStatus()) {
+            200, 204 => [true, 'Tersambung.'],
+            401, 403 => [false, "Kuncinya ditolak {$nama}. Salin ulang dari akunnya, lalu ganti di sini."],
+            429 => [false, "Kuncinya dikenal, tapi batas pemakaian {$nama}-nya sedang habis."],
+            default => [false, "{$nama} sedang bermasalah. Coba lagi sebentar lagi."],
+        };
+    }
+
+    /**
+     * @param  array<int, int>  $ditolak  kode lain yang dipakai layanannya untuk kunci yang salah
+     * @return array{0: bool, 1: string}
+     */
+    private static function baca(Response $r, string $nama, callable $benar, array $ditolak = []): array
     {
         return match (true) {
-            in_array($r->status(), [401, 403], true) => [false, "Kuncinya ditolak {$nama}. Salin ulang dari akunnya, lalu ganti di sini."],
+            in_array($r->status(), [401, 403, ...$ditolak], true) => [false, "Kuncinya ditolak {$nama}. Salin ulang dari akunnya, lalu ganti di sini."],
             $r->status() === 402 => [false, "Kuncinya dikenal, tapi paket langganan {$nama}-nya belum mencakup data yang dipakai."],
             $r->status() === 429 => [false, "Kuncinya dikenal, tapi batas pemakaian {$nama}-nya sedang habis."],
             $r->successful() && $benar($r) => [true, 'Tersambung.'],

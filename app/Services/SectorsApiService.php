@@ -19,9 +19,9 @@ class SectorsApiService
     public function __construct()
     {
         $keys = [
-            config('services.sectors.key', env('SECTOR_API_KEY')),
-            env('SECTOR_API_KEY_2'),
-            env('SECTOR_API_KEY_3'),
+            KunciApi::nilai('sectors'),
+            KunciApi::nilai('sectors_2'),
+            KunciApi::nilai('sectors_3'),
         ];
         // Filter out empty keys
         $this->apiKeys = array_values(array_filter($keys));
@@ -699,7 +699,7 @@ class SectorsApiService
 
         $cacheKey = "yfinance_chart_{$yahooSymbol}_{$interval}_{$range}";
         return Cache::store('file')->remember($cacheKey, 60, function () use ($yahooSymbol, $interval, $range) {
-            $rapidKey = config('services.rapidapi.key') ?: env('RAPIDAPI_KEY', 'db7e3835eemsh2a8fb993c9736ebp1662b6jsn2867b91b073f');
+            $rapidKey = KunciApi::nilai('rapidapi') ?: env('RAPIDAPI_KEY', 'db7e3835eemsh2a8fb993c9736ebp1662b6jsn2867b91b073f');
             $rapidHost = config('services.rapidapi.host') ?: env('RAPIDAPI_HOST', 'yahoo-finance166.p.rapidapi.com');
 
             try {

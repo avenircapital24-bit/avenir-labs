@@ -17,7 +17,7 @@ class InvezgoApiService
 
     public function __construct()
     {
-        $this->apiKey  = (string)config('services.invezgo.api_key', env('INVEZGO_API_KEY', ''));
+        $this->apiKey  = KunciApi::nilai('invezgo');
         $this->baseUrl = rtrim((string)config('services.invezgo.base_url', env('INVEZGO_BASE_URL', 'https://api.invezgo.com')), '/');
     }
 

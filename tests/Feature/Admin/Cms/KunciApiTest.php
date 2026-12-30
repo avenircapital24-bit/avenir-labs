@@ -110,6 +110,44 @@ class KunciApiTest extends CmsTestCase
         $this->menu(['tes' => 'midtrans'])->assertNotFound();
     }
 
+    public function test_semua_layanan_bisa_disimpan_dites_dan_dipakai(): void
+    {
+        $this->actingAs($this->admin);
+        $isi = ['fmp' => [['price' => 1]], 'data_go_kr' => null, 'fred' => ['observations' => []], 'bps' => ['status' => 'OK'], 'gemini' => ['models' => []], 'chatgpt' => ['data' => []]];
+        foreach (array_keys(KunciApi::LAYANAN) as $id) {
+            $kunci = 'KunciBuatan'.str_replace('_', '', $id).'0123456789';
+            $this->lakukan('kunciapi.simpan', ['id' => $id, 'isi' => $kunci])->assertOk()->assertJsonPath('baris.dari', 'cms');
+            $this->assertSame($kunci, KunciApi::nilai($id), $id);
+            foreach (['ok' => 200, 'ditolak' => 401] as $harap => $kode) {
+                if ($id === 'data_go_kr' && $kode === 200) {
+                    continue;
+                }
+                $this->jawab(Http::response($kode === 200 ? $isi[$id] ?? [] : ['message' => 'salah '.$kunci], $kode));
+                $r = $this->menu(['tes' => $id])->assertOk();
+                $this->assertSame($kode === 200, $r->json('tes.ok'), "$id $harap ".$r->json('tes.pesan'));
+                $this->assertStringNotContainsString($kunci, $r->getContent());
+                Http::assertSent(fn (Request $q) => str_contains($q->url(), $kunci) || str_contains(json_encode($q->headers()), $kunci));
+            }
+        }
+        foreach ([\App\Services\GeminiService::class, \App\Services\DataduniaAiService::class] as $k) {
+            $this->assertTrue(app($k)->isConfigured(), $k);
+        }
+        // Yang tetap di .env nggak pernah ada di sini
+        foreach (array_keys(KunciApi::LAYANAN) as $id) {
+            $this->assertDoesNotMatchRegularExpression('/brevo|google_client|midtrans|xendit|mail|aws|db|app_key|mcp|telegram/', $id);
+        }
+    }
+
+    public function test_kunci_openai_lama_tetap_dipakai_sampai_diganti(): void
+    {
+        config(['services.chatgpt.api_key' => 'dari-config-123']);
+        $this->assertSame('dari-config-123', KunciApi::nilai('chatgpt'));
+        \App\Models\Setting::setValue('chatgpt_api_key', 'setelan-lama-123');
+        $this->assertSame('setelan-lama-123', KunciApi::nilai('chatgpt'));
+        KunciApi::simpan('chatgpt', 'baru-dari-cms-123');
+        $this->assertSame('baru-dari-cms-123', KunciApi::nilai('chatgpt'));
+    }
+
     public function test_galat_koneksi_yang_memuat_alamat_disamarkan(): void
     {
         $k = 'kunci+buatan/untuk==tes';

@@ -12,7 +12,7 @@ class MarketDataService
 
     public function __construct()
     {
-        $this->apiKey = env('RAPIDAPI_KEY');
+        $this->apiKey = KunciApi::nilai('rapidapi');
         $this->apiHost = env('RAPIDAPI_HOST', 'yahoo-finance166.p.rapidapi.com');
     }
 

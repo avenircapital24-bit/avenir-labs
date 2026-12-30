@@ -17,7 +17,7 @@ class DataduniaAiService
     public function __construct()
     {
         $this->apiHost = rtrim((string) config('services.datadunia.api_host', 'https://h-ai-n.datadunia.com/api/v1'), '/');
-        $this->apiKey = (string) config('services.datadunia.api_key', '');
+        $this->apiKey = KunciApi::nilai('datadunia');
         $this->models = array_values(array_unique(array_filter([
             (string) config('services.datadunia.default_model', 'deepseek-v4.1-flash-combo'),
             ...array_map('trim', explode(',', (string) config('services.datadunia.fallback_models', ''))),

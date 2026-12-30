@@ -3,6 +3,7 @@
 namespace App\Services\Makro;
 
 use App\Models\MacroSeries;
+use App\Services\KunciApi;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -39,9 +40,9 @@ class SumberFred
 
     public static function tarik(bool $denganUst, int $harian = 30): int|string
     {
-        $kunci = (string) config('services.fred.key');
+        $kunci = KunciApi::nilai('fred');
         if ($kunci === '') {
-            return 'dilewati, FRED_API_KEY belum diisi';
+            return 'dilewati, kunci FRED belum diisi';
         }
         $n = 0;
         $gagal = [];
@@ -69,7 +70,7 @@ class SumberFred
                 }
             } catch (\Throwable $e) {
                 $gagal[] = $k;
-                Log::warning("Sumber makro FRED {$id} gagal: ".mb_substr(str_replace($kunci, '***', $e->getMessage()), 0, 200));
+                Log::warning("Sumber makro FRED {$id} gagal: ".mb_substr(KunciApi::samarkan($e->getMessage(), $kunci), 0, 200));
             }
         }
 

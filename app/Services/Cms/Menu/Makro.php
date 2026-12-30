@@ -72,7 +72,7 @@ class Makro extends Modul
             'maksIsian' => IsianMassal::MAKS,
             'jadwal' => $jadwal->take(self::JADWAL)->map(fn ($x) => $this->barisJadwal($x))->values()->all(),
             'jadwalPenuh' => $jadwal->count() > self::JADWAL,
-            'fred' => filled(config('services.fred.key')),
+            'fred' => KunciApi::nilai('fred') !== '',
             'tradingview' => SyncMacroDailyCommand::tradingViewNyala(),
             'tarik' => CatatanTarik::semua(),
             'jalan' => Cache::has(self::TARIK.':jalan'),
