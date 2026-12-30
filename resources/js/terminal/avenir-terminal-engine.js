@@ -8258,10 +8258,11 @@ function drawFundAnalysis(code) {
   const L = F.labels;
   const rev_q = F.rev_q || F.rev || [];
   const ebt_q = F.ebt_q || F.ebt || [];
-  const ni_q = F.po_q || F.po || F.ni_q || F.ni || [];
+  const ni_q = F.ni_q || F.ni || [];              // laba bersih seluruhnya, termasuk bagian kepentingan nonpengendali
   const po_q = F.po_q || F.po || [];
+  const laba_q = po_q.length ? po_q : ni_q;       // dasar margin, ROE, dan pertumbuhan, sama dengan grafik dan EPS
 
-  const lastRev = fnLast(rev_q), lastNi = fnLast(po_q.length ? po_q : ni_q);
+  const lastRev = fnLast(rev_q);
   const iRev = lastRev ? lastRev.i : -1;
 
   /* ---------- 1. pertumbuhan ---------- */
@@ -8298,7 +8299,7 @@ function drawFundAnalysis(code) {
   if ($('faDupont')) {
     const i = fnLast(F.eq) ? fnLast(F.eq).i : -1;
     const rev4 = [], ni4 = [];
-    for (let k = Math.max(0, i - 3); k <= i; k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (ni_q[k] != null) ni4.push(ni_q[k]); }
+    for (let k = Math.max(0, i - 3); k <= i; k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (laba_q[k] != null) ni4.push(laba_q[k]); }
     const ttmRev = rev4.length === 4 ? rev4.reduce((a, b) => a + b, 0) : null;
     const ttmNi = ni4.length === 4 ? ni4.reduce((a, b) => a + b, 0) : null;
     const as = F.as[i], eq = F.eq[i];
@@ -8374,16 +8375,16 @@ function drawFundAnalysis(code) {
     const row = (l, v, c, note) => `<tr><td class="lt">${l}</td><td class="v"${c ? ` style="color:${c}"` : ''}>${v}</td>` +
       `<td class="v" style="color:var(--text-dim);font-weight:400">${note}</td></tr>`;
     // porsi laba milik pemegang saham induk
-    const ni = ni_q[i] != null ? ni_q[i] : (lastNi ? lastNi.v : null);
+    const ni = ni_q[i] != null ? ni_q[i] : null;
     const po = po_q[i] != null ? po_q[i] : null;
     const share = (ni && po != null && ni !== 0) ? po / ni * 100 : null;
     // pertumbuhan ekuitas vs aset (12 bulan)
     const eqG = fnYoY(F.eq, i), asG = fnYoY(F.as, i);
     // kuartal rugi
-    const lossQ = ni_q.filter(x => x != null && x < 0).length;
-    const nQ = ni_q.filter(x => x != null).length;
+    const lossQ = laba_q.filter(x => x != null && x < 0).length;
+    const nQ = laba_q.filter(x => x != null).length;
     // volatilitas laba
-    const nis = ni_q.filter(x => x != null);
+    const nis = laba_q.filter(x => x != null);
     const m = nis.length ? nis.reduce((a, b) => a + b, 0) / nis.length : null;
     const sd = nis.length > 1 ? Math.sqrt(nis.reduce((a, b) => a + (b - m) ** 2, 0) / (nis.length - 1)) : null;
     const cv = (sd != null && m) ? Math.abs(sd / m) * 100 : null;
@@ -8408,8 +8409,8 @@ function drawFundAnalysis(code) {
 
   /* ---------- 5. ringkasan ---------- */
   if ($('faSummary')) {
-    const l = fnLast(ni_q);
-    const yoyNi = l ? fnYoY(ni_q, l.i) : null;
+    const l = fnLast(laba_q);
+    const yoyNi = l ? fnYoY(laba_q, l.i) : null;
     const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i) : null;
     const gaps = rev_q.map((v, i) => v == null ? F.labels[i] : null).filter(Boolean);
     let s = '';
