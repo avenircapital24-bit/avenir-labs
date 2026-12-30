@@ -7,6 +7,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Setting;
+use App\Services\Ai\CatatanAi;
 use App\Services\Ai\FiturAi;
 use Illuminate\Database\QueryException;
 
@@ -63,7 +64,7 @@ class OpenRouterService
         $model = $options['model'] ?? $this->defaultModel;
 
         try {
-            return $this->callApi($model, $systemPrompt, $userPrompt);
+            return $this->panggil($model, $systemPrompt, $userPrompt, $options);
         } catch (\Exception $e) {
             Log::warning("OpenRouter primary model ({$model}) failed: " . $e->getMessage());
             
@@ -71,7 +72,7 @@ class OpenRouterService
             if ($model !== $this->fallbackModel) {
                 Log::info("Attempting OpenRouter fallback model: {$this->fallbackModel}");
                 try {
-                    return $this->callApi($this->fallbackModel, $systemPrompt, $userPrompt);
+                    return $this->panggil($this->fallbackModel, $systemPrompt, $userPrompt, $options);
                 } catch (\Exception $e2) {
                     Log::error("OpenRouter fallback model ({$this->fallbackModel}) failed: " . $e2->getMessage());
                 }
@@ -79,6 +80,27 @@ class OpenRouterService
         }
 
         return null;
+    }
+
+    /** Tiap panggilan dicatat sendiri, termasuk yang gagal lalu diteruskan ke model cadangan. $options['fitur'] nama fiturnya di catatan. */
+    private function panggil(string $model, string $systemPrompt, string $userPrompt, array $options): array
+    {
+        $mulai = microtime(true);
+        $h = [];
+        $sebab = CatatanAi::sebab(0);
+        try {
+            $r = $this->callApi($model, $systemPrompt, $userPrompt);
+            $u = $r['raw_response']['usage'] ?? [];
+            $h = ['masuk' => (int) ($u['prompt_tokens'] ?? 0), 'keluar' => (int) ($u['completion_tokens'] ?? 0), 'biaya' => isset($u['cost']) ? (float) $u['cost'] : null];
+            $sebab = $r['structured_json'] ? null : CatatanAi::TAK_TERBACA;
+
+            return $r;
+        } catch (\Exception $e) {
+            $sebab = $e instanceof ConnectionException ? CatatanAi::sebab(0) : CatatanAi::sebab($e->getCode() ?: 500);
+            throw $e;
+        } finally {
+            CatatanAi::tulis($options['fitur'] ?? 'lainnya', 'openrouter', $model, $mulai, $h, $sebab);
+        }
     }
 
     protected function callApi(string $model, string $systemPrompt, string $userPrompt): array
@@ -93,11 +115,12 @@ class OpenRouterService
             'messages' => [
                 ['role' => 'system', 'content' => $systemPrompt],
                 ['role' => 'user', 'content' => $userPrompt],
-            ]
+            ],
+            'usage' => ['include' => true],
         ]);
 
         if ($response->failed()) {
-            throw new \Exception("OpenRouter API error: " . $response->body());
+            throw new \Exception("OpenRouter API error: " . $response->body(), $response->status());
         }
 
         $result = $response->json();
@@ -143,6 +166,31 @@ class OpenRouterService
             (bool) ($d['is_free_tier'] ?? false) => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi akun OpenRouter-nya belum pernah diisi saldo.'],
             default => ['ok' => true, 'pesan' => 'Tersambung.'.($sisa ? ' Sisa batas pemakaiannya US$'.number_format(min($sisa), 2, ',', '.').'.' : '').' Saldo akunnya cuma bisa dilihat di openrouter.ai.'],
         };
+    }
+
+    /**
+     * Pemakaian menurut OpenRouter sendiri. Saldo akun cuma dijawab untuk kunci pengelola, jadi biasanya kosong. Label kuncinya tidak ikut diambil.
+     *
+     * @return array{pesan: ?string, hari?: ?float, bulan?: ?float, batas?: ?float, sisa?: ?float, saldo?: ?float}
+     */
+    public function pemakaian(): array
+    {
+        if (! $this->isConfigured()) {
+            return ['pesan' => 'Kunci OpenRouter belum diisi.'];
+        }
+        $minta = fn (string $ke) => rescue(fn () => Http::connectTimeout(5)->timeout(10)->withToken($this->apiKey)->acceptJson()->get("https://openrouter.ai/api/v1/$ke"), null, false);
+        $r = $minta('key');
+        $d = $r?->successful() ? $r->json('data') : null;
+        if (! is_array($d)) {
+            return ['pesan' => in_array($r?->status(), [401, 403], true) ? 'Kuncinya ditolak OpenRouter.' : 'OpenRouter belum menjawab. Coba lagi sebentar lagi.'];
+        }
+        $angka = fn ($x) => is_numeric($x) ? (float) $x : null;
+        $s = $minta('credits');
+        $s = $s?->successful() ? $s->json('data') : null;
+        $isi = $angka($s['total_credits'] ?? null);
+
+        return ['pesan' => null, 'hari' => $angka($d['usage_daily'] ?? null), 'bulan' => $angka($d['usage_monthly'] ?? null), 'batas' => $angka($d['limit'] ?? null), 'sisa' => $angka($d['limit_remaining'] ?? null),
+            'saldo' => $isi === null ? null : $isi - (float) $angka($s['total_usage'] ?? 0)];
     }
 
     /**

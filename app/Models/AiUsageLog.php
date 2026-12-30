@@ -23,6 +23,7 @@ class AiUsageLog extends Model
         'status',
         'latency_ms',
         'cost_usd',
+        'sebab',
     ];
 
     public function user(): BelongsTo

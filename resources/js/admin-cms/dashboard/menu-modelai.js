@@ -3,7 +3,6 @@
    Daftar model diambil server dari daftar publik OpenRouter, dan salinan terakhirnya dipakai kalau OpenRouter nggak menjawab. */
 const MA = () => K('modelai'), cariModel = id => MA().model.find(m => m.id === id), namaModel = id => cariModel(id)?.nama || id;
 const PENYEDIA = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', deepseek: 'DeepSeek', 'x-ai': 'xAI', 'meta-llama': 'Meta', mistralai: 'Mistral', qwen: 'Qwen', moonshotai: 'Moonshot', 'z-ai': 'Z.ai', amazon: 'Amazon', microsoft: 'Microsoft', nvidia: 'NVIDIA', cohere: 'Cohere', perplexity: 'Perplexity', minimax: 'MiniMax' };
-const usd = v => `US$${nf(v, v && v < .1 ? 4 : 2)}`;
 const penyediaModel = id => { const p = id.split('/')[0]; return PENYEDIA[p] || p; };
 const hargaModel = m => m.masuk || m.keluar ? `${usd(m.masuk)} masuk, ${usd(m.keluar)} keluar per 1 juta token` : 'Gratis';
 const konteksModel = n => n >= 1e6 ? `${nf(n / 1e6, n % 1e6 > 5e4 ? 1 : 0)} juta token` : `${nf(Math.round(n / 1e3))} ribu token`;

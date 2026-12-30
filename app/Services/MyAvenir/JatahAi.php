@@ -88,9 +88,10 @@ class JatahAi
         DB::table('ai_usage_logs')->where('id', $id)->incrementEach(['cost_usd' => $nyata - $maks, 'prompt_tokens' => $masuk, 'completion_tokens' => $keluar, 'total_tokens' => $masuk + $keluar]);
     }
 
-    public function tutup(int $id, string $status, float $mulai): void
+    /** $sebab kalimat tetap dari AiTidakBisa, bukan pesan galat aslinya */
+    public function tutup(int $id, string $status, float $mulai, ?string $sebab = null): void
     {
-        DB::table('ai_usage_logs')->where('id', $id)->update(['status' => $status, 'latency_ms' => (int) round((microtime(true) - $mulai) * 1000), 'updated_at' => now()]);
+        DB::table('ai_usage_logs')->where('id', $id)->update(['status' => $status, 'sebab' => $status === 'ok' ? null : ($sebab ?? 'Terputus di tengah'), 'latency_ms' => (int) round((microtime(true) - $mulai) * 1000), 'updated_at' => now()]);
     }
 
     /** Biaya paling tinggi satu panggilan: satu token dianggap 2,5 huruf, jawabannya penuh, dan penyedianya dua kali harga daftar */

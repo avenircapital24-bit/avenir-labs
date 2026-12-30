@@ -34,6 +34,7 @@ class OtakAi
         $mulai = microtime(true);
         $id = null;
         $status = 'error';
+        $sebab = null;
         try {
             $id = $this->jatah->buka($r->user);
             [$teks, $lampiran] = $this->tanya($r, $id, $isi, $layar, $suara, $kirim, $mulai);
@@ -47,21 +48,22 @@ class OtakAi
             $kode = $e->response->status();
             $status = $kode === 429 ? 'rate_limited' : 'error';
             Log::warning('AI My Avenir ditolak OpenRouter', ['status' => $kode]);
-            throw new AiTidakBisa(match (true) {
+            throw new AiTidakBisa($sebab = match (true) {
                 $kode === 401 => 'Kunci OpenRouter-nya ditolak', $kode === 403 => 'Kunci OpenRouter-nya ditolak atau batas pemakaiannya habis', $kode === 402 => 'Saldo OpenRouter-nya habis', $kode === 429 => 'OpenRouter sedang penuh',
                 $kode === 404 => 'Belum ada penyedia yang memenuhi syarat datanya', default => 'OpenRouter sedang bermasalah'
             });
         } catch (ConnectionException) {
             Log::warning('AI My Avenir putus');
-            throw new AiTidakBisa('OpenRouter tidak menjawab');
+            throw new AiTidakBisa($sebab = 'OpenRouter tidak menjawab');
         } catch (AiTidakBisa|Ditolak $e) {
+            $sebab = $e->getMessage();
             throw $e;
         } catch (Throwable $e) {
             report($e);
-            throw new AiTidakBisa('AI-nya gagal menjawab');
+            throw new AiTidakBisa($sebab = 'AI-nya gagal menjawab');
         } finally {
             if ($id) {
-                rescue(fn () => $this->jatah->tutup($id, $status, $mulai));
+                rescue(fn () => $this->jatah->tutup($id, $status, $mulai, $sebab));
             }
             $kunci->release();
         }

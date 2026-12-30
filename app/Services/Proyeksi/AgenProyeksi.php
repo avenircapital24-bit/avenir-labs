@@ -4,6 +4,7 @@ namespace App\Services\Proyeksi;
 
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Models\AiUsageLog;
+use App\Services\Ai\CatatanAi;
 use App\Services\OpenRouterService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -113,16 +114,16 @@ class AgenProyeksi
             $catat = ['model_dipakai' => Str::limit($j['model'], 100, ''), 'token_masuk' => $j['masuk'], 'token_keluar' => $j['keluar'], 'biaya_usd' => $biaya];
             $hasil = $this->periksa($j['isi'], $t, $tulisan);
             $ubah(['status' => 'selesai', 'hasil' => json_encode($hasil, JSON_UNESCAPED_UNICODE)] + $catat);
-            $this->catat($oleh, $kode, $model, $j, 'ok', $mulai);
+            $this->catat($oleh, $kode, $model, $j, 'ok', $mulai, $biaya - $lalu);
         } catch (JawabanBuruk $e) {
             $ubah(['status' => 'ditolak', 'gagal' => Str::limit($e->getMessage(), 290)] + $catat);
-            $this->catat($oleh, $kode, $model, $j, 'error', $mulai);
+            $this->catat($oleh, $kode, $model, $j, 'error', $mulai, $biaya - $lalu, 'Jawabannya tidak lolos pemeriksaan');
             Log::warning('Proyeksi harga ditolak', ['kode' => $kode, 'sebab' => $e->getMessage()]);
         } catch (ConnectionException|RequestException $e) {
             // Ditolak layanan berarti tidak ditagih. Koneksi yang putus mungkin tetap ditagih, jadi cadangannya dibiarkan.
             $status = $e instanceof RequestException ? $e->response->status() : 0;
             $ubah(['status' => 'gagal', 'gagal' => $status ? "Layanan menjawab $status" : 'Layanan tidak menjawab', 'biaya_usd' => $lalu + ($status ? 0 : $maks)]);
-            $this->catat($oleh, $kode, $model, null, $status === 429 ? 'rate_limited' : 'error', $mulai);
+            $this->catat($oleh, $kode, $model, null, $status === 429 ? 'rate_limited' : 'error', $mulai, $status ? 0 : $maks, CatatanAi::sebab($status));
             Log::warning('Proyeksi harga gagal', ['kode' => $kode, 'status' => $status]);
         }
 
@@ -135,12 +136,12 @@ class AgenProyeksi
         return round((mb_strlen($teks) / 2.5 * $harga['masuk'] + config('proyeksi.maks_token_keluar') * $harga['keluar']) * 2 / 1e6, 6);
     }
 
-    private function catat(?string $oleh, string $kode, string $model, ?array $j, string $status, float $mulai): void
+    private function catat(?string $oleh, string $kode, string $model, ?array $j, string $status, float $mulai, ?float $biaya = null, ?string $sebab = null): void
     {
         rescue(fn () => AiUsageLog::create([
             'user_id' => $oleh, 'feature' => 'proyeksi_harga', 'provider' => 'openrouter', 'model' => $model,
             'prompt_tokens' => $j['masuk'] ?? 0, 'completion_tokens' => $j['keluar'] ?? 0, 'total_tokens' => ($j['masuk'] ?? 0) + ($j['keluar'] ?? 0),
-            'question' => 'Proyeksi harga '.$kode, 'status' => $status, 'latency_ms' => (int) round((microtime(true) - $mulai) * 1000),
+            'question' => 'Proyeksi harga '.$kode, 'status' => $status, 'cost_usd' => $biaya, 'sebab' => $sebab, 'latency_ms' => (int) round((microtime(true) - $mulai) * 1000),
         ]));
     }
 

@@ -5,6 +5,8 @@ namespace App\Services;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Setting;
+use App\Services\Ai\CatatanAi;
+use Illuminate\Http\Client\ConnectionException;
 
 class ChatGptService
 {
@@ -28,10 +30,16 @@ class ChatGptService
     public function generateStructuredJson(string $systemPrompt, string $userPrompt, array $options = []): ?array
     {
         $model = $options['model'] ?? $this->defaultModel;
+        $mulai = microtime(true);
 
         try {
-            return $this->callApi($model, $systemPrompt, $userPrompt);
+            $r = $this->callApi($model, $systemPrompt, $userPrompt);
+            $u = $r['raw_response']['usage'] ?? [];
+            CatatanAi::tulis($options['fitur'] ?? 'riset', 'openai', $model, $mulai, ['masuk' => (int) ($u['prompt_tokens'] ?? 0), 'keluar' => (int) ($u['completion_tokens'] ?? 0)], $r['structured_json'] ? null : CatatanAi::TAK_TERBACA);
+
+            return $r;
         } catch (\Exception $e) {
+            CatatanAi::tulis($options['fitur'] ?? 'riset', 'openai', $model, $mulai, [], CatatanAi::sebab($e instanceof ConnectionException ? 0 : ($e->getCode() ?: 500)));
             Log::error("ChatGPT model ({$model}) failed: " . $e->getMessage());
         }
 
@@ -52,7 +60,7 @@ class ChatGptService
         ]);
 
         if ($response->failed()) {
-            throw new \Exception("ChatGPT API error: " . $response->body());
+            throw new \Exception("ChatGPT API error: " . $response->body(), $response->status());
         }
 
         $result = $response->json();

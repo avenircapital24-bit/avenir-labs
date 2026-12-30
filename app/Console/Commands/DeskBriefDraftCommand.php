@@ -113,7 +113,7 @@ class DeskBriefDraftCommand extends Command
         $topPicks = [];
         try {
             // Saklar dan modelnya di /admin, Web Settings, Model AI. Kalau mati, narasinya memakai kalimat bawaan di bawah.
-            $aiResult = FiturAi::nyala('desk_brief') ? $openRouter->generateStructuredJson($systemPrompt, $userPrompt, ['model' => FiturAi::id('desk_brief')]) : null;
+            $aiResult = FiturAi::nyala('desk_brief') ? $openRouter->generateStructuredJson($systemPrompt, $userPrompt, ['model' => FiturAi::id('desk_brief'), 'fitur' => 'desk_brief']) : null;
             $regimeText = $aiResult['structured_json']['regime_text'] ?? 'Regime score saat ini mencerminkan kondisi pasar yang sejalan dengan stance ' . $stance->label . '.';
             $analystTakeaway = $aiResult['structured_json']['analyst_takeaway'] ?? 'Pantau volatilitas pasar dan sesuaikan eksposur portofolio secara bertahap.';
             $topPicks = $aiResult['structured_json']['top_picks'] ?? [];

@@ -15,6 +15,12 @@ return [
         'profil_emiten' => ['nama' => 'Profil emiten', 'ket' => 'Mengisi form profil dari PDF, dijalankan admin', 'syarat' => ['json'], 'nyala' => true],
     ],
 
+    // Nama di catatan pemakaian, untuk isi kolom feature di ai_usage_logs
+    'catatan' => [
+        'my_avenir_ai' => 'My Avenir', 'desk_brief' => 'Desk Brief', 'profil_emiten' => 'Profil emiten', 'proyeksi_harga' => 'Proyeksi harga', 'ai_screener' => 'Analis AI',
+        'agen_nilai' => 'Usulan nilai honor', 'berita' => 'Draf berita', 'riset' => 'Draf riset',
+    ],
+
     // Ditandai "Disarankan" di daftar model
     'saran' => ['anthropic/claude-haiku-5.5', 'openai/gpt-6-luna', 'google/gemini-3.8-flash', 'anthropic/claude-sonnet-5.6'],
 
