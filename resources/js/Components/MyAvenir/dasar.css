@@ -1,4 +1,4 @@
-/* Dipakai My Avenir dan Training Studio */
+/* Dipakai semua bagian My Avenir */
 .ma { --ma-kuning: #B4691F; --ma-kuning-teks: #94520F; --ma-lencana: #94520F; --ma-lencana-teks: #FFFFFF; --nav: 66px; --kepala: 58px; --tab: 0px; max-width: 1440px; margin: 0 auto; border-inline: 1px solid var(--brand-border); background: var(--brand-paper); color: var(--brand-ink); font-size: 13.5px; }
 html[data-theme=dark] .ma { --ma-kuning: #D08A3C; --ma-kuning-teks: #E3A760; --ma-lencana: #D08A3C; --ma-lencana-teks: #0B120D; }
 .ma h2 { display: flex; align-items: center; font-size: 15px; font-weight: 720; letter-spacing: -.015em; }

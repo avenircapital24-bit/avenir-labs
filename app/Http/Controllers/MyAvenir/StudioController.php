@@ -12,18 +12,11 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Inertia\Inertia;
-use Inertia\Response;
 use RuntimeException;
 
 /** Izin dan pencatatan ada di Studio. Di sini cuma bentuk permintaannya yang diperiksa. */
 class StudioController extends Controller
 {
-    public function halaman(Request $request): Response
-    {
-        return Inertia::render('V2/Studio', ['keadaan' => $this->studio($request)->keadaan()]);
-    }
-
     public function keadaan(Request $request): JsonResponse
     {
         return $this->balas($this->studio($request));

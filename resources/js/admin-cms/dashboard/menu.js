@@ -43,7 +43,7 @@ const jamKini = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', 
 function muat(id, ulang) {
   if (K(id) || (S.muat[id] && !ulang)) return;
   S.muat[id] = 'jalan';
-  API.menu(id).then(d => {
+  (KEL[id]?.ambil || API.menu)(id).then(d => {
     D.kel[id] = d; delete S.muat[id];
   }).catch(e => { console.error(e); S.muat[id] = 'gagal'; S.galat = e.message; }).then(() => { if ((S.view === 'kelola' || S.tab === id) && butuhData(S.tab).includes(id)) render(true); if ($('pal').open) paintPal(); });
 }

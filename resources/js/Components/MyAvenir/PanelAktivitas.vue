@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import { waktu } from '@/Composables/useMyAvenir';
 
@@ -23,7 +22,7 @@ const baru = computed(() => props.kejadian.some((k) => k.alert && !k.dibaca));
       <li v-for="k in tampil" :key="k.id" :data-alert="k.alert && !k.dibaca"><time :datetime="k.waktu">{{ waktu(k.waktu) }}</time><span><b v-if="k.alert">Alert. </b>{{ k.judul }}</span></li>
     </ol>
     <button v-if="kejadian.length > 6" type="button" class="tautan" :aria-expanded="semua" @click="semua = !semua">{{ semua ? 'Ringkas' : `Lihat ${kejadian.length} catatan` }}</button>
-    <p class="studio"><Link href="/my-avenir/studio">Training Studio</Link>, internal</p>
+    <p class="studio"><a href="/admin/dashboard#kelola-studio">Training Studio</a>, internal</p>
     <div v-if="kejadian.length" class="hapus">
       <button v-if="!yakin" type="button" class="tautan" @click="yakin = true">Hapus semua memori agent</button>
       <template v-else><p>Misi, tesis, percakapan, dan catatanmu{{ tersembunyi ? ', termasuk yang disembunyikan,' : '' }} dihapus dan tidak bisa dikembalikan.</p><div class="aksi"><button type="button" class="bahaya" :disabled="!!sibuk" @click="emit('hapus'); yakin = false">Hapus semuanya</button><button type="button" @click="yakin = false">Batal</button></div></template>

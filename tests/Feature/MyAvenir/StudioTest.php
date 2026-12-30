@@ -139,7 +139,27 @@ class StudioTest extends TestCase
             $this->kirim($u, '/uji-ulang')->assertForbidden();
         }
         $this->assertSame([], $this->baca($lain)->json('keadaan.catatan'));
-        $this->withoutVite()->actingAs($lain)->get('/my-avenir/studio')->assertOk();
+    }
+
+    /** Studio pindah ke dashboard admin. Alamat lamanya cuma mengantar ke sana, dan tidak membuka atau mencatat apa pun. */
+    public function test_halaman_lama_diarahkan_ke_menu_di_dashboard_admin(): void
+    {
+        $catatan = Catatan::count();
+        foreach ([$this->admin, $this->analis, $this->rev] as $u) {
+            $this->actingAs($u)->get('/my-avenir/studio')->assertRedirect('/admin/dashboard#kelola-studio');
+        }
+        $this->assertSame($catatan, Catatan::count());
+        config(['my_avenir.aktif' => false]);
+        $this->actingAs($this->admin)->get('/my-avenir/studio')->assertNotFound();
+        app('auth')->forgetGuards();
+        $this->get('/my-avenir/studio')->assertRedirect('/login');
+    }
+
+    /** Kunci jawaban tidak boleh tersisa di browser, jadi drafnya dikecualikan dari penyimpanan tab */
+    public function test_isian_studio_tidak_disimpan_di_browser(): void
+    {
+        $this->assertStringContainsString('filter(([k]) => !/^form:(setrek|tim|studio.*)$/.test(k))', file_get_contents(resource_path('js/admin-cms/dashboard/panel.js')));
+        $this->assertDoesNotMatchRegularExpression('/(local|session)Storage/', file_get_contents(resource_path('js/admin-cms/dashboard/menu-studio.js')));
     }
 
     public function test_peran_cuma_diatur_admin_dan_reviewer_tidak_bisa_kembali_jadi_analis(): void

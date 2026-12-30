@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Route;
 /* My Avenir, tahap kerangka. Tertutup di Live, lihat config/my_avenir.php. */
 Route::middleware(['auth', 'verified', BukaMyAvenir::class])->group(function () {
     Route::get('/my-avenir', [MyAvenirController::class, 'halaman'])->name('my-avenir');
-    Route::get('/my-avenir/studio', [StudioController::class, 'halaman'])->name('my-avenir.studio');
+    // Training Studio pindah ke dashboard admin. Alamat lamanya diarahkan ke sana.
+    Route::get('/my-avenir/studio', fn () => redirect('/admin/dashboard#kelola-studio'))->name('my-avenir.studio');
 
     // Training Studio, internal. Peran analis dan reviewer diperiksa di dalamnya.
     Route::prefix('/api/my-avenir/studio')->name('my-avenir.studio.')->middleware('throttle:120,1')->group(function () {
