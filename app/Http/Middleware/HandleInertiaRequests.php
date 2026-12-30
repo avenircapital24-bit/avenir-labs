@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -21,6 +22,12 @@ class HandleInertiaRequests extends Middleware
     public function version(Request $request): ?string
     {
         return parent::version($request);
+    }
+
+    /** Versi aset yang tidak cocok dijawab 409. Untuk alamat My Avenir yang tertutup jawabannya tetap 404. */
+    public function onVersionChange(Request $request, Response $response): Response
+    {
+        return $response->getStatusCode() === 404 && $request->is(...BukaMyAvenir::ALAMAT) ? $response : parent::onVersionChange($request, $response);
     }
 
     /**
@@ -82,7 +89,7 @@ class HandleInertiaRequests extends Middleware
                 'isPaidSubscriber' => $isPaidSubscriber,
                 'activePackageId' => $activePackageId,
                 'tierName' => $tierName,
-            ],
+            ] + (BukaMyAvenir::terbuka($user) ? ['menuTambahan' => [['label' => 'My Avenir', 'href' => '/my-avenir', 'key' => 'my-avenir', 'rel' => 'nofollow']]] : []),
             'admin_unread_idx_reports_count' => ($user && $user->hasAnyRole(['admin', 'tim_internal'])) ? (function () {
                 try {
                     if (\Illuminate\Support\Facades\Schema::hasTable('idx_financial_reports')) {

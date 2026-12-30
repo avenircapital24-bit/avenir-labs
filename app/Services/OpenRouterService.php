@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Setting;
+use App\Services\Ai\FiturAi;
+use Illuminate\Database\QueryException;
 
 class OpenRouterService
 {
@@ -14,9 +18,35 @@ class OpenRouterService
 
     public function __construct()
     {
-        $this->apiKey = (string) (Setting::getValue('openrouter_api_key') ?: config('services.openrouter.api_key', ''));
-        $this->defaultModel = Setting::getValue('openrouter_default_model') ?: config('services.openrouter.default_model', 'anthropic/claude-3.5-sonnet-20241022');
-        $this->fallbackModel = Setting::getValue('openrouter_fallback_model') ?: config('services.openrouter.fallback_model', 'openai/gpt-4o');
+        $this->apiKey = self::bersihkan(Setting::where('key', 'openrouter_api_key')->value('value')) ?: self::bersihkan(config('services.openrouter.api_key'));
+        $this->defaultModel = FiturAi::bawaan('utama');
+        $this->fallbackModel = FiturAi::bawaan('cadangan');
+    }
+
+    /** Kunci dibaca langsung dari tabelnya, bukan dari cache, supaya yang baru disimpan langsung dipakai. Spasi, tanda kutip, dan kata Bearer yang ikut tertempel dibuang. */
+    public static function bersihkan(?string $x): string
+    {
+        return preg_replace(['/^\W*bearer\s+/i', '/[^\x21-\x7E]|["\']/'], '', (string) $x);
+    }
+
+    /** Bentuk kunci yang benar, sesudah dibersihkan */
+    public static function bentukBenar(string $x): bool
+    {
+        return preg_match('/^sk-or-[A-Za-z0-9_-]{20,200}$/D', $x) === 1;
+    }
+
+    /** false kalau database-nya menolak. Pesan aslinya tidak diteruskan ke mana pun, karena memuat nilai yang disimpan. */
+    public static function simpanKunci(string $x): bool
+    {
+        try {
+            Setting::setValue('openrouter_api_key', $x);
+
+            return true;
+        } catch (QueryException $e) {
+            Log::error('Setelan AI gagal disimpan', ['kode' => (string) $e->getCode()]);
+
+            return false;
+        }
     }
 
     /**
@@ -87,6 +117,35 @@ class OpenRouterService
     }
 
     /**
+     * Mencoba kuncinya lewat alamat info kunci OpenRouter, jadi tidak ada model yang dipanggil dan tidak ada biaya.
+     *
+     * @return array{ok: bool, pesan: string}
+     */
+    public function cekKunci(): array
+    {
+        if (! $this->isConfigured()) {
+            return ['ok' => false, 'pesan' => 'Kuncinya belum diisi.'];
+        }
+        try {
+            $r = Http::connectTimeout(5)->timeout(12)->withToken($this->apiKey)->acceptJson()->get('https://openrouter.ai/api/v1/key');
+        } catch (ConnectionException) {
+            return ['ok' => false, 'pesan' => 'OpenRouter belum menjawab. Coba lagi sebentar lagi.'];
+        }
+        $d = $r->json('data');
+        $sisa = array_filter([$d['limit_remaining'] ?? null, $d['effective_budget']['remaining_usd'] ?? null], is_numeric(...));
+
+        return match (true) {
+            in_array($r->status(), [401, 403], true) => ['ok' => false, 'pesan' => 'Kuncinya ditolak OpenRouter. Salin ulang dari openrouter.ai, lalu ganti di sini.'],
+            $r->status() === 402 => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi saldo OpenRouter-nya habis.'],
+            ! $r->successful() || ! is_array($d) => ['ok' => false, 'pesan' => 'OpenRouter sedang bermasalah. Coba lagi sebentar lagi.'],
+            (bool) ($d['is_management_key'] ?? false) => ['ok' => false, 'pesan' => 'Ini kunci pengelola akun, jadi nggak bisa dipakai buat AI. Buat API key biasa di openrouter.ai.'],
+            $sisa && min($sisa) <= 0 => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi batas pemakaiannya sudah habis. Naikkan batasnya di openrouter.ai.'],
+            (bool) ($d['is_free_tier'] ?? false) => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi akun OpenRouter-nya belum pernah diisi saldo.'],
+            default => ['ok' => true, 'pesan' => 'Tersambung.'.($sisa ? ' Sisa batas pemakaiannya US$'.number_format(min($sisa), 2, ',', '.').'.' : '').' Saldo akunnya cuma bisa dilihat di openrouter.ai.'],
+        };
+    }
+
+    /**
      * Satu panggilan ke satu model, tanpa model cadangan, dan jawabannya dikembalikan apa adanya.
      * $tambahan ikut ke badan permintaan, misalnya max_tokens, reasoning, atau provider.
      *
@@ -117,5 +176,85 @@ class OpenRouterService
             'biaya' => isset($r['usage']['cost']) ? (float) $r['usage']['cost'] : null,
             'selesai' => $r['choices'][0]['finish_reason'] ?? null,
         ];
+    }
+
+    /**
+     * Satu panggilan ke satu model dengan riwayat dan alat, dibaca selagi ditulis. Tanpa model cadangan dan tanpa ulangan.
+     * $teks menerima potongan jawabannya, $mintaAlat dipanggil sekali waktu model mulai meminta alat.
+     * ConnectionException berarti jawabannya putus di tengah, jadi panggilannya mungkin tetap ditagih.
+     *
+     * @return array{isi: string, alat: list<array{id: string, nama: string, argumen: string}>, model: string, masuk: int, keluar: int, biaya: ?float, selesai: string}
+     */
+    public function alir(string $model, array $pesan, array $alat, callable $teks, callable $mintaAlat, array $tambahan = [], int $timeout = 45): array
+    {
+        $batas = microtime(true) + $timeout;
+        $r = Http::connectTimeout(8)->timeout($timeout)->withOptions(['stream' => true, 'read_timeout' => 15])->withHeaders([
+            'Authorization' => 'Bearer ' . $this->apiKey,
+            'HTTP-Referer' => config('app.url'),
+            'X-Title' => 'Avenir Research',
+        ])->post($this->alamat(), $tambahan + ['model' => $model, 'messages' => $pesan, 'tools' => $alat, 'stream' => true, 'usage' => ['include' => true]]);
+        if ($r->failed()) {
+            throw new RequestException($r);
+        }
+
+        $h = ['isi' => '', 'alat' => [], 'model' => $model, 'masuk' => 0, 'keluar' => 0, 'biaya' => null, 'selesai' => null];
+        $badan = $r->toPsrResponse()->getBody();
+        if ($badan->isSeekable()) {
+            $badan->rewind();
+        }
+        $sisa = '';
+        while (! $badan->eof()) {
+            // Minta satu huruf dulu: baca 4096 sekaligus menunggu sampai penuh, jadi jawabannya tidak mengalir
+            try {
+                $x = $badan->read(max(1, min(8192, (int) $badan->getMetadata('unread_bytes'))));
+            } catch (\RuntimeException) {
+                throw new ConnectionException('OpenRouter diam terlalu lama');
+            }
+            if (microtime(true) > $batas || ($badan->getMetadata('timed_out') ?? false)) {
+                throw new ConnectionException('Jawaban OpenRouter terlalu lama');
+            }
+            $x === '' ? usleep(5000) : $sisa .= $x;
+            $baris = explode("\n", $sisa);
+            $sisa = array_pop($baris);
+            foreach ($baris as $b) {
+                // Baris yang diawali titik dua cuma penanda bahwa sambungannya masih hidup
+                if (! str_starts_with($b, 'data:') || ! is_array($d = json_decode(trim(substr($b, 5)), true))) {
+                    continue;
+                }
+                if (isset($d['error'])) {
+                    throw new ConnectionException('OpenRouter berhenti di tengah jawaban');
+                }
+                if (isset($d['usage'])) {
+                    $h = ['masuk' => (int) ($d['usage']['prompt_tokens'] ?? 0), 'keluar' => (int) ($d['usage']['completion_tokens'] ?? 0), 'biaya' => isset($d['usage']['cost']) ? (float) $d['usage']['cost'] : null] + $h;
+                }
+                $h['model'] = (string) ($d['model'] ?? $h['model']);
+                $h['selesai'] = $d['choices'][0]['finish_reason'] ?? $h['selesai'];
+                $delta = $d['choices'][0]['delta'] ?? [];
+                foreach ($delta['tool_calls'] ?? [] as $t) {
+                    if (! $h['alat']) {
+                        $mintaAlat();
+                    }
+                    $i = (int) ($t['index'] ?? 0);
+                    $h['alat'][$i] ??= ['id' => '', 'nama' => '', 'argumen' => ''];
+                    $h['alat'][$i]['id'] = ($t['id'] ?? '') ?: $h['alat'][$i]['id'];
+                    $h['alat'][$i]['nama'] .= $t['function']['name'] ?? '';
+                    $h['alat'][$i]['argumen'] .= $t['function']['arguments'] ?? '';
+                }
+                if (is_string($delta['content'] ?? null) && $delta['content'] !== '') {
+                    $h['isi'] .= $delta['content'];
+                    $teks($delta['content']);
+                }
+            }
+        }
+        if ($h['selesai'] === null || $h['selesai'] === 'error') {
+            throw new ConnectionException('Jawaban OpenRouter putus');
+        }
+
+        return ['alat' => array_values($h['alat'])] + $h;
+    }
+
+    protected function alamat(): string
+    {
+        return 'https://openrouter.ai/api/v1/chat/completions';
     }
 }

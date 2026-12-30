@@ -112,7 +112,7 @@ class MenuProfilEmitenTest extends CmsTestCase
     {
         config(['services.openrouter.api_key' => null]);
         $this->jawabanAi(null, 401);
-        $this->lakukan('emiten.ai', ['kode' => 'BBRI'])->assertStatus(409)->assertJson(['pesan' => 'Kunci AI-nya belum diisi. Isi dulu di Web Settings.']);
+        $this->lakukan('emiten.ai', ['kode' => 'BBRI'])->assertStatus(409)->assertJson(['pesan' => 'Kunci AI-nya belum diisi. Isi dulu di Web Settings, bagian Model AI.']);
         Http::assertNothingSent();
         config(['services.openrouter.api_key' => 'KUNCI-UJI']);
         $r = $this->lakukan('emiten.ai', ['kode' => 'BBRI'])->assertStatus(409)->assertJsonMissingPath('hasil');

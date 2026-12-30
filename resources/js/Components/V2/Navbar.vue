@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { AlertCircle, BadgeCheck, BarChart3, Bookmark, ChevronDown, Globe, LayoutDashboard, LogOut, Menu, Moon, Sun, UserRound, X } from 'lucide-vue-next';
+import { AlertCircle, BadgeCheck, BarChart3, Bookmark, ChevronDown, Globe, LayoutDashboard, LogOut, Menu, Moon, Orbit, Sun, UserRound, X } from 'lucide-vue-next';
 import ToastContainer from '@/Components/V2/ToastContainer.vue';
 import WaGroupFloatingModal from '@/Components/WaGroupFloatingModal.vue';
 import { useToast } from '@/Composables/useToast';
@@ -96,6 +96,10 @@ const primaryLinks = [
   { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow' },
   { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow' },
 ];
+
+// Menu tambahan dikirim server, cuma untuk akun yang boleh membukanya. Di layar 1024 sampai 1279 tempatnya di menu akun.
+const menuTambahan = computed(() => auth.value.menuTambahan ?? []);
+const navLinks = computed(() => [...primaryLinks, ...menuTambahan.value.map((x) => ({ ...x, lebar: true }))]);
 
 const companyLinks = [
   { label: 'Tentang Kami', href: '/tentang', key: 'about' },
@@ -249,7 +253,7 @@ onBeforeUnmount(() => {
       </Link>
 
       <nav class="hidden min-w-0 gap-3.5 items-center justify-start lg:flex xl:gap-5" aria-label="Navigasi utama">
-        <template v-for="item in primaryLinks" :key="item.key">
+        <template v-for="item in navLinks" :key="item.key">
           <div v-if="item.children" ref="makroMenu" class="relative">
             <button
               type="button"
@@ -293,6 +297,7 @@ onBeforeUnmount(() => {
             :href="item.href"
             :rel="item.rel"
             class="nav-link whitespace-nowrap py-2 transition-colors"
+            :class="item.lebar ? 'hidden xl:inline' : ''"
             :aria-current="props.active === item.key ? 'page' : undefined"
           >
             {{ item.label }}
@@ -379,6 +384,9 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="user.email" class="mt-1 truncate text-[11px] text-brand-muted">{{ user.email }}</p>
             </div>
+            <Link v-for="x in menuTambahan" :key="x.key" :href="x.href" :rel="x.rel" role="menuitem" class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
+              <Orbit :size="16" aria-hidden="true" /> {{ x.label }}
+            </Link>
             <Link href="/profile" role="menuitem" class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-[12px] font-bold hover:bg-brand-soft hover:text-brand-emerald" @click="closeAccount">
               <UserRound :size="16" aria-hidden="true" /> Profil Saya
             </Link>
@@ -424,7 +432,7 @@ onBeforeUnmount(() => {
       <div class="border-b border-brand-border py-3 text-[11px] font-black uppercase tracking-[0.12em] text-brand-emerald">
         Berita dan Intelijen
       </div>
-      <template v-for="item in primaryLinks" :key="`mobile-${item.key}`">
+      <template v-for="item in navLinks" :key="`mobile-${item.key}`">
         <div v-if="item.children" class="border-b border-brand-border">
           <button
             type="button"

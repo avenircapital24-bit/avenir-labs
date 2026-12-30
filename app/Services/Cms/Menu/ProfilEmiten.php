@@ -5,10 +5,11 @@ namespace App\Services\Cms\Menu;
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\TickerController;
 use App\Models\Disclosure;
-use App\Models\Setting;
 use App\Models\Ticker;
+use App\Services\Ai\FiturAi;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
+use App\Services\OpenRouterService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -215,8 +216,11 @@ class ProfilEmiten extends Modul
                 throw new Tolak($f->getClientOriginalName().' harus PDF, paling besar 20 MB.');
             }
         }
-        if (blank(Setting::getValue('openrouter_api_key')) && blank(config('services.openrouter.api_key'))) {
-            throw new Tolak('Kunci AI-nya belum diisi. Isi dulu di Web Settings.');
+        if (! app(OpenRouterService::class)->isConfigured()) {
+            throw new Tolak('Kunci AI-nya belum diisi. Isi dulu di Web Settings, bagian Model AI.');
+        }
+        if (! FiturAi::nyala('profil_emiten')) {
+            throw new Tolak('AI buat profil emiten sedang dimatikan di Web Settings, bagian Model AI.');
         }
         $h = $this->lama(TickerController::class, 'generateWithAI', array_filter(['symbol' => strtoupper($v['kode']), 'company_name' => $v['nama'] ?? null, 'current_price' => $v['harga'] ?? null, 'pdf_base64' => array_values($v['pdf_base64'] ?? [])]), [], $files ? ['pdf_files' => $files] : []);
         /* Kalau AI gagal, controller lama mengembalikan profil contoh yang kelihatan asli. Itu ditolak, supaya angka karangan nggak ikut tersimpan. */

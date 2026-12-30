@@ -653,3 +653,9 @@ daftar-ulang { display: block; margin: 6px 0 8px; }
 .kabar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 var(--page) var(--gap);padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--warn-bg)}.kabar>span{flex:1 1 260px}.kabar .i{flex:none;color:var(--warn)}
 /* Kata sangat panjang tanpa spasi, misalnya nama model AI, tetap di dalam kartunya */
 .stackable td{overflow-wrap:break-word}
+/* Web Settings, Model AI: satu fitur satu baris, dan daftar model per penyedia */
+.fitur-ai{margin:-10px 0;padding:0;list-style:none}.fitur-ai li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 0}.fitur-ai li+li{border-top:1px solid var(--line2)}
+.fitur-ai li>div:first-child{flex:1 1 240px;min-width:0}.fitur-ai small{display:block;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--mute)}
+.fitur-ai .mdl{margin-top:4px;overflow-wrap:anywhere}.fitur-ai .mdl b{font-weight:var(--semi)}.fitur-ai .tag{white-space:normal}
+.fitur-ai .atur{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.fitur-ai .switch{gap:8px}
+.daftar-model h3{margin:16px 0 4px}.daftar-model .say{margin-top:12px}.daftar-model .row{align-items:start}

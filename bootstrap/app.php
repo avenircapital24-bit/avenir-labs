@@ -47,6 +47,9 @@ return Application::configure(basePath: dirname(__DIR__))
             '/email/unsubscribe',
         ]);
 
+        // Sebelum pembatas laju, supaya yang bukan admin tidak melihat tandanya di jawaban 404
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\ThrottleRequests::class, \App\Http\Middleware\BukaMyAvenir::class);
+
         $middleware->alias([
             'premium' => \App\Http\Middleware\EnsureUserIsPremium::class,
             'verified_mitra' => \App\Http\Middleware\EnsureVerifiedMitra::class,
@@ -56,12 +59,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['openrouter_api_key']);
         // Alamat yang dipanggil dari dashboard dan editor admin, dan dari workspace mitra. Penolakannya harus sampai sebagai JSON supaya pesannya bisa ditampilkan.
         $cms = fn (Request $request) => $request->is('admin/cms/*', 'admin/articles/upload-*', 'mitra/cms/*');
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->is('.well-known/*') || $request->is('admin/emitens/generate-ai') || $cms($request),
         );
+        // Token yang tidak cocok diperiksa sebelum halamannya, jadi untuk yang bukan admin jawabannya disamakan jadi 404
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, Request $request) {
+            if ($e->getStatusCode() === 419 && $request->is(...\App\Http\Middleware\BukaMyAvenir::ALAMAT) && ! \App\Http\Middleware\BukaMyAvenir::terbuka($request->user())) {
+                return app(\Illuminate\Contracts\Debug\ExceptionHandler::class)->render($request, new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException);
+            }
+        });
         // Handle PostTooLargeException globally
         $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) use ($cms) {
             if ($cms($request)) {

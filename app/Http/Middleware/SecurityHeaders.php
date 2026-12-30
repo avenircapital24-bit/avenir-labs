@@ -28,7 +28,9 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         // Permissions-Policy: Restrict access to browser features
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+        // Mikrofon cuma dibuka di halaman yang memintanya. Peramban tetap meminta izin pemakainya.
+        $mikrofon = $request->attributes->get('izin_mikrofon') ? '(self)' : '()';
+        $response->headers->set('Permissions-Policy', "camera=(), microphone={$mikrofon}, geolocation=(), payment=()");
 
         // Strict-Transport-Security: Enforce HTTPS when request is secure or in production
         if ($request->isSecure() || app()->environment('production')) {

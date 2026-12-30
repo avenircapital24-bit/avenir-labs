@@ -196,6 +196,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/interaction/{type}/{id}/comment', [\App\Http\Controllers\InteractionController::class, 'addComment'])->name('interaction.comment');
 });
 
+require __DIR__ . '/my-avenir.php';
+
 Route::get('/desk-brief-mockup', [\App\Http\Controllers\DeskBriefController::class, 'mockup'])
     ->middleware(['auth', 'verified', 'premium:desk_brief'])
     ->name('desk-brief.mockup');
