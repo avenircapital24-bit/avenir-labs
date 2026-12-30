@@ -193,3 +193,10 @@ Schedule::command('watchlist:uji-dip --otomatis')
     ->when(fn () => app(\App\Services\WatchlistV3\UjiDip::class)->perlu())
     ->withoutOverlapping(30)
     ->runInBackground();
+
+// 15. Daftar sinyal semua emiten untuk menu Algo dan Pola di Terminal, sesudah data Terminal selesai dibangun. Tidak membaca database.
+Schedule::command('terminal:sinyal')
+    ->everyFiveMinutes()
+    ->when(fn () => \App\Console\Commands\SinyalTerminalCommand::perlu())
+    ->withoutOverlapping(20)
+    ->runInBackground();

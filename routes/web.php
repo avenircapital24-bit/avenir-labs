@@ -229,6 +229,7 @@ Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () 
 Route::middleware(['auth', 'verified', 'premium:terminal'])->prefix('api/terminal/assets')->group(function () {
     Route::get('/data.js', [\App\Http\Controllers\TerminalAssetController::class, 'data']);
     Route::get('/engine.js', [\App\Http\Controllers\TerminalAssetController::class, 'engine']);
+    Route::get('/sinyal.json', [\App\Http\Controllers\TerminalAssetController::class, 'sinyal']);
     Route::get('/ticker/{code}.json', [\App\Http\Controllers\TerminalAssetController::class, 'ticker'])
         ->where('code', '[A-Za-z0-9^._-]{1,30}');
 });

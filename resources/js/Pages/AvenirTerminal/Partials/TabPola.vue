@@ -1,55 +1,76 @@
 <script setup>
 import Keterangan from './Keterangan.vue';
-function scrollCard(targetId, direction) {
-  const table = document.getElementById(targetId);
-  if (!table) return;
-  const wrapper = table.closest('.table-scroll-wrapper, .qt-scroll') || table.parentElement;
-  if (wrapper) {
-    const distance = direction === 'left' ? -240 : 240;
-    wrapper.scrollBy({ left: distance, behavior: 'smooth' });
-  }
-}
 </script>
 
 <template>
   <div class="view" id="v-pola">
     <div id="paWarn"></div>
-    <div class="contents" id="paBody">
-      <div class="srcline" style="border-top:none;padding-top:0;margin-top:0;margin-bottom:14px">Pola dideteksi dari pivot zigzag &middot; dinilai sejak bar konfirmasi &middot; * = |t| &ge; 2</div>
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Uji Daya Prediksi Pola</div>
-            <div class="h">agregat lintas emiten berdata asli</div>
+    <div id="paBody">
+<div class="card tg-8">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Pola di Grafik</div>
+              <div class="h" id="paChartHd">&mdash;</div>
+            </div>
           </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('paStats', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('paStats', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
-          </div>
+          <div class="rsk-cw h360"><canvas id="paChart"></canvas></div>
         </div>
-        <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="paStats"></table></div>
-      </div>
-      <div class="card">
-        <div class="chd">
-          <div class="chd-left">
-            <div class="t">Pola pada Emiten Aktif</div>
-            <div class="h" id="paListHd">&mdash;</div>
+
+<div class="card tg-4">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Rincian Pola<Keterangan nama="rincian pola"><p>Target adalah level tembus ditambah tinggi pola. Untuk pola turun tingginya dihitung dalam persen.</p><p>Batas gagal adalah puncak atau lembah terakhir di dalam pola. Kalau harga ke sana lebih dulu, polanya dianggap gagal.</p><p>Semua syarat hanya memakai harga sampai hari tembus, dan hasilnya dihitung dari penutupan sehari sesudahnya.</p></Keterangan></div>
+              <div class="h">level, target, dan batas gagal</div>
+            </div>
           </div>
-          <div class="chd-scroll-arrows">
-            <button @click="scrollCard('paList', 'left')" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
-            <button @click="scrollCard('paList', 'right')" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+          <div id="paDetail"></div>
+        </div>
+
+<div class="card tg-12">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Riwayat Pola Emiten Ini</div>
+              <div class="h" id="paListHd">&mdash;</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" onclick="scrollTableLeft(this)" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button type="button" onclick="scrollTableRight(this)" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
           </div>
+          <div class="qt-scroll"><table class="rsk-stat qt-table" id="paList"></table></div>
+          <div id="paListLagi"></div>
         </div>
-        <div class="table-scroll-wrapper qt-scroll"><table class="rsk-stat qt-table" id="paList"></table></div>
-        <div class="srcline" id="paListNote"></div>
-      </div>
-      <div class="card">
-        <div class="chd">
-          <div class="t">Ringkasan<Keterangan nama="ringkasan uji pola" isi="paInfo" /></div>
-          <div class="h">pembacaan hasil uji pola</div>
+
+<div class="card tg-12">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Pola Baru di Semua Emiten</div>
+              <div class="h" id="paBaruHd">&mdash;</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" onclick="scrollTableLeft(this)" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button type="button" onclick="scrollTableRight(this)" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="sny-saring"><div class="hr" id="paBaruPil" role="group" aria-label="Jenis pola"></div></div>
+          <div class="qt-scroll"><table class="rsk-stat qt-table" id="paBaru"></table></div>
+          <div id="paBaruLagi"></div>
         </div>
-        <div id="paSummary"></div>
-      </div>
+
+<div class="card tg-12">
+          <div class="chd">
+            <div class="chd-left">
+              <div class="t">Uji Pola di Semua Emiten<Keterangan nama="uji pola"><p>Tiap pola dibeli di penutupan sehari sesudah tembus, lalu dilihat mana yang lebih dulu tersentuh: target atau batas gagal. Kalau keduanya di hari yang sama, dihitung gagal.</p><p>Kalau acak: jarak target dan batas gagal yang sama persis, dipasang di 20 hari lain di emiten yang sama.</p><p>Penilaian baru menyebut lebih baik kalau selisihnya minimal tiga kali galat bakunya, dihitung per bulan. Tanda * artinya sama. Kolom vs pasar adalah return searah pola dikurangi rata-rata semua emiten di tanggal yang sama.</p></Keterangan></div>
+              <div class="h">seberapa sering sampai ke target sebelum gagal, dalam 60 hari bursa</div>
+            </div>
+            <div class="chd-scroll-arrows">
+              <button type="button" onclick="scrollTableLeft(this)" class="card-arrow-btn" title="Geser Kiri" aria-label="Geser Kiri">‹</button>
+              <button type="button" onclick="scrollTableRight(this)" class="card-arrow-btn" title="Geser Kanan" aria-label="Geser Kanan">›</button>
+            </div>
+          </div>
+          <div class="qt-scroll"><table class="rsk-stat qt-table" id="paStats"></table></div>
+          <div id="paSummary"></div>
+        </div>
     </div>
   </div>
 </template>

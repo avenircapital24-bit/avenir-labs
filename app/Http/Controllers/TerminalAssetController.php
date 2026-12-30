@@ -25,6 +25,12 @@ class TerminalAssetController extends Controller
         return $response;
     }
 
+    /** Daftar sinyal semua emiten untuk menu Algo dan Pola, hasil terminal:sinyal. */
+    public function sinyal(): BinaryFileResponse
+    {
+        return $this->serve(\App\Console\Commands\SinyalTerminalCommand::hasil(), 'application/json');
+    }
+
     public function ticker(string $code): BinaryFileResponse
     {
         return $this->serve(storage_path('app/terminal/terminal-data/'.$code.'.json'), 'application/json');

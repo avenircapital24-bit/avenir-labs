@@ -55,6 +55,7 @@ test('MACD + RSI: beli saat jatuh, jual di atas tertinggi kemarin, high atau low
   jatuh.forEach(x => c.push(c.at(-1) - x)); c.push(c.at(-1) + 90, c.at(-1) + 95);
   const h = c.map(x => x + 5), l = c.map(x => x - 5), ambil = (hi, lo) => { const s = M.btStrategies(c, hi, lo).find(x => x.label === 'MACD turun 4 hari & RSI(2) < 25'); return c.map((_, i) => s.sig(i)); };
   const pos = ambil(h, l), beli = pos.indexOf(1);
+  assert.deepEqual([...M.btStrategies(c, h, l)].filter(s => s.fam === 'MACD + RSI').map(s => s.label), ['MACD turun 4 hari & RSI(2) < 25']);   // satu aturan tetap, tidak dicari per emiten
   assert.ok(beli >= 83 && beli <= 85, `beli di ${beli}`);
   assert.equal(pos[85], 1); assert.equal(pos[86], 0);
   assert.ok(ambil(h, l.map((x, i) => (i === 81 ? null : x))).slice(80, 86).every(x => !x));      // satu low kosong di lima hari terakhir: tidak beli

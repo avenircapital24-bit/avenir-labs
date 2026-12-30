@@ -6964,22 +6964,20 @@ function btStrategies(close, high, low) {
     push('Tren + Pullback', `MA200 & RSI ${lo}/${hi}`, i => arr[i]);
   });
 
-  // 8. MACD + RSI: beli saat histogram MACD turun beruntun, RSI(2) rendah, dan penutupan di bawah terendah 5 hari sebelumnya;
-  //    jual di penutupan pertama di atas tertinggi hari sebelumnya. Hari tanpa high atau low tidak ditebak: tidak ada sinyal.
-  const rsi2 = TA.rsi(close, 2), hist = mac(12, 26, 9).hist;
-  [[3, 15], [3, 25], [4, 15], [4, 25]].forEach(([turun, batas]) => {
-    let st = 0, beruntun = 0; const arr = new Array(n).fill(0);
-    for (let i = 1; i < n; i++) {
-      beruntun = hist[i] != null && hist[i - 1] != null && hist[i] < hist[i - 1] ? beruntun + 1 : 0;
-      if (st) { if (high[i - 1] != null && close[i] > high[i - 1]) st = 0; }
-      else if (beruntun >= turun && rsi2[i] != null && rsi2[i] < batas && i >= 5) {
-        const lima = low.slice(i - 5, i);
-        if (lima.length === 5 && lima.every(x => x != null) && close[i] < Math.min(...lima)) st = 1;
-      }
-      arr[i] = st;
+  // 8. MACD + RSI, aturannya tetap dan tidak dicari per emiten: beli saat histogram MACD(12,26,9) turun 4 hari beruntun, RSI(2) di bawah 25,
+  //    dan penutupan di bawah terendah 5 hari sebelumnya; jual di penutupan pertama di atas tertinggi hari sebelumnya.
+  //    Hari tanpa high atau low tidak ditebak: tidak ada sinyal.
+  const rsi2 = TA.rsi(close, 2), hist = mac(12, 26, 9).hist, dip = new Array(n).fill(0);
+  for (let i = 1, st = 0, beruntun = 0; i < n; i++) {
+    beruntun = hist[i] != null && hist[i - 1] != null && hist[i] < hist[i - 1] ? beruntun + 1 : 0;
+    if (st) { if (high[i - 1] != null && close[i] > high[i - 1]) st = 0; }
+    else if (beruntun >= 4 && rsi2[i] != null && rsi2[i] < 25 && i >= 5) {
+      const lima = low.slice(i - 5, i);
+      if (lima.every(x => x != null) && close[i] < Math.min(...lima)) st = 1;
     }
-    push('MACD + RSI', `MACD turun ${turun} hari & RSI(2) < ${batas}`, i => arr[i]);
-  });
+    dip[i] = st;
+  }
+  push('MACD + RSI', 'MACD turun 4 hari & RSI(2) < 25', i => dip[i]);
 
   return S;
 }
@@ -7020,23 +7018,30 @@ function btAcak(close, varian, warm, split, akhir, bh) {
   return lolos;
 }
 
-function btEvaluate(D) {
+/* Harga harian yang disesuaikan pemecahan saham, mulai sesudah lompatan yang belum jelas. Dipakai Algo dan Pola.
+   Harga asli dikali faktor pemecahan. Faktornya dibuat persis sama di antara dua pemecahan, supaya dua penutupan yang sama tetap sama.
+   Tertinggi dan terendah yang kosong atau tidak masuk akal dibiarkan kosong. */
+function hargaSetara(D) {
   const X = rdDeriv(D).sesuai, dates = X.t.slice(X.mulai), baris = new Map();
   (D.dates || []).forEach((t, i) => { const k = String(t).slice(0, 10); if (D.close[i] > 0 && !baris.has(k)) baris.set(k, i); });
-  // harga asli dikali faktor pemecahan. Faktornya dibuat persis sama di antara dua pemecahan, supaya dua penutupan yang sama tetap sama
   const kali = []; let f = 1;
   for (let i = X.t.length - 1; i >= X.mulai; i--) { const x = X.nilai[i] / X.nilai[X.nilai.length - 1] * D.close[baris.get(X.t[X.t.length - 1])] / D.close[baris.get(X.t[i])]; if (Math.abs(x / f - 1) > 1e-9) f = x; kali.unshift(f); }
-  const close = dates.map((t, k) => D.close[baris.get(t)] * kali[k]), n = close.length;
-  const dasar = { n, dates, dipotong: X.mulai > 0, ragu: X.ragu.filter(t => t > dates[0]) };
+  const asli = dates.map(t => D.close[baris.get(t)]);
+  const setara = (a, sah) => dates.map((t, k) => { const i = baris.get(t), x = (a || [])[i]; return x > 0 && sah(x, D.close[i]) ? x * kali[k] : null; });
+  return { dates, asli, close: asli.map((c, k) => c * kali[k]), high: setara(D.high, (x, c) => x >= c), low: setara(D.low, (x, c) => x <= c),
+    dipotong: X.mulai > 0, ragu: X.ragu.filter(t => t > dates[0]) };
+}
+
+function btEvaluate(D, acakJuga = true) {
+  const { dates, close, high, low, dipotong, ragu } = hargaSetara(D), n = close.length;
+  const dasar = { n, dates, dipotong, ragu };
   if (n < BT.MIN_HARI) return { ...dasar, pendek: true, rows: [] };
   const split = Math.floor(n * BT.IS_FRAC), warm = BT.WARM, akhir = n - 1;
-  // tertinggi dan terendah harian disetarakan dengan faktor yang sama; yang kosong atau tidak masuk akal dibiarkan kosong
-  const setara = (a, sah) => dates.map((t, k) => { const i = baris.get(t), x = (a || [])[i]; return x > 0 && sah(x, D.close[i]) ? x * kali[k] : null; });
-  const varian = btStrategies(close, setara(D.high, (x, c) => x >= c), setara(D.low, (x, c) => x <= c)).map(s => {
+  const varian = btStrategies(close, high, low).map(s => {
     // untung hari i (penutupan i-1 ke i) memakai sinyal i-2, yang dieksekusi di penutupan i-1
-    const pos = new Uint8Array(n);
-    for (let i = 2; i < n; i++) pos[i] = s.sig(i - 2);
-    return { fam: s.fam, label: s.label, pos, posNow: s.sig(n - 1) };
+    const pos = new Uint8Array(n), sinyal = Uint8Array.from(close, (_, i) => s.sig(i));
+    for (let i = 2; i < n; i++) pos[i] = sinyal[i - 2];
+    return { fam: s.fam, label: s.label, pos, sinyal, posNow: sinyal[n - 1] };
   });
   const bhIS = btBuyHold(close, warm, split), bhOOS = btBuyHold(close, split, akhir);
   const rows = btPilih(close, varian, warm, split, akhir, true);
@@ -7044,7 +7049,7 @@ function btEvaluate(D) {
   const dinilai = rows.filter(r => r.cukup), lolos = rows.filter(r => r.pass).length;
   const terbaik = dinilai.reduce((a, b) => (!a || b.is.sharpe > a.is.sharpe ? b : a), null);   // dari masa latih, supaya tidak memilih sesudah tahu hasilnya
   rows.sort((a, b) => b.pass - a.pass || b.cukup - a.cukup || (b.oos?.sharpe ?? -9) - (a.oos?.sharpe ?? -9));
-  const acak = dinilai.length ? btAcak(close, varian, warm, split, akhir, bhOOS) : [];
+  const acak = dinilai.length && acakJuga ? btAcak(close, varian, warm, split, akhir, bhOOS) : [];
   return {
     ...dasar, rows, dinilai: dinilai.length, terbaik, bhIS, bhOOS, split, warm, close, lolos,
     acak: { putaran: acak.length, rata: acak.length ? acak.reduce((a, b) => a + b, 0) / acak.length : null,
@@ -7052,8 +7057,41 @@ function btEvaluate(D) {
   };
 }
 
+/* Posisi satu aturan menurut sinyal penutupan terakhir, dan kapan sinyalnya terakhir berubah. Eksekusinya di penutupan hari berikutnya. */
+function btPosisi(A, r) {
+  const s = r.sinyal, n = A.n, kini = s[n - 1];
+  let i = n - 1; while (i > 0 && s[i - 1] === kini) i--;
+  const baru = i === n - 1 && n > 1, pernah = i > 0;
+  return { status: kini ? (baru ? 'Beli' : 'Tahan') : baru ? 'Keluar' : pernah ? 'Di luar' : 'Belum ada',
+    beli: !!kini, sinyal: pernah ? i : null, eksekusi: pernah && i + 1 < n ? i + 1 : null };
+}
+
+/* Return tiap bulan dari penutupan terakhir bulan sebelumnya. equity[k] = nilai modal di penutupan hari from+1+k, modal awal 1. */
+function btBulanan(dates, equity, from) {
+  const hasil = {}; let dasar = 1;
+  equity.forEach((e, k) => {
+    const b = dates[from + 1 + k].slice(0, 7);
+    if (k && dates[from + k].slice(0, 7) !== b) dasar = equity[k - 1];
+    hasil[b] = (e / dasar - 1) * 100;
+  });
+  return hasil;
+}
+
+/* Satu emiten untuk daftar semua emiten, dihitung sekali di server (scripts/terminal_sinyal.mjs) dengan fungsi yang sama dengan halaman. */
+function sinyalEmiten(D) {
+  const H = hargaSetara(D), A = btEvaluate(D, false), n = H.close.length, P = cariPola(H);
+  return {
+    H, pendek: !!A.pendek, kejadian: kejadianPola(H, P.jadi),
+    algo: A.rows.map(r => ({ r, p: btPosisi(A, r) })).filter(x => x.p.sinyal === A.n - 1).map(({ r, p }) => ({
+      f: r.fam, l: r.label, b: p.beli ? 1 : 0, u: r.pass ? 'Lolos' : r.cukup ? 'Gagal' : 'Belum dinilai',
+      ...(r.cukup ? { cagr: r.oos.cagr, bh: A.bhOOS.cagr, win: r.oos.winrate, trx: r.oos.trades } : {}) })),
+    baru: P.jadi.filter(p => n - 1 - p.confirm < POLA.BARU).map(p => ({ p: p.type, t: H.dates[p.confirm], lv: p.level, tg: p.target, bt: p.batas, st: nasibPola(H, p).status })),
+    calon: P.calon.map(p => ({ p: p.type, lv: p.level, tg: p.target, bt: p.batas, j: (p.level / H.close[n - 1] - 1) * 100 })).filter(p => Math.abs(p.j) <= POLA.DEKAT * 100),
+  };
+}
+
 /* ==================== TAB ALGO — backtest & sinyal ==================== */
-const ALG = { charts: [] };
+const ALG = { charts: [], pilih: {}, sinyal: null, arah: 'semua', bulan: 'strategi', kurva: 'uji' };
 function _algClear() { ALG.charts.forEach(c => { try { c.destroy() } catch (e) { } }); ALG.charts = []; }
 
 function renderAlgo() {
@@ -7061,9 +7099,11 @@ function renderAlgo() {
   const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[kode] : null;
   const pesan = (judul, isi) => {
     _algClear();
-    if (body) body.style.display = 'none';
+    if (body) body.classList.add('alg-tanpa');      // daftar semua emiten tetap tampil
     if (warn) warn.innerHTML = `<div class="nodata">${judul}<span>${isi}</span></div>`;
   };
+  drawAlgoSemua();
+  if (!SINYAL.data) muatSinyal().then(() => { if (view === 'algo') drawAlgoSemua(); });
   if (!D || D.is_dummy || !D.close || !D.close.length) return pesan(`${kode} belum diuji`, 'Harga hariannya belum ada.');
   const tampil = () => {
     const A = BT.cache[kode].hasil;
@@ -7072,12 +7112,12 @@ function renderAlgo() {
       (A.dipotong ? 'Harga sebelum itu tidak dipakai karena ada lompatan yang belum jelas sebabnya. ' : '') +
       `Uji ini butuh minimal ${BT.MIN_HARI} hari: ${BT.WARM} hari untuk pemanasan indikator, sisanya dibagi masa latih dan masa uji.`);
     if (warn) warn.innerHTML = '';
-    if (body) body.style.display = '';
+    if (body) body.classList.remove('alg-tanpa');
     drawAlgo(kode, A);
   };
   if (BT.cache[kode] && BT.cache[kode].dari === D.close) return tampil();
   _algClear();
-  if (body) body.style.display = 'none';
+  if (body) body.classList.add('alg-tanpa');
   if (warn) warn.innerHTML = `<div class="ql-load"><span class="ql-spin"></span>Menguji aturan teknikal di ${kode}…</div>`;
   setTimeout(() => {
     if (kode !== active) return;              // sudah pindah emiten, yang baru menghitung sendiri
@@ -7117,11 +7157,13 @@ function drawAlgo(kode, A) {
   const nama = r => `<td class="lt">${r.fam}<span class="own-cls">${r.label.replace('&', '&amp;').replace('<', '&lt;')}</span></td>`;
   const status = r => `<td class="v"><span class="vd ${r.pass ? 'v-Strong' : r.cukup ? 'v-Weak' : 'v-NA'}">${r.pass ? 'Lolos' : r.cukup ? 'Gagal' : 'Belum dinilai'}</span>${r.pass ? '' : `<span class="own-cls">${r.sebab.replace('&', '&amp;')}</span>`}</td>`;
   $('algBoardHd').textContent = `${kode} · masa uji ${tgl(A.split)} – ${tgl(A.n - 1)}`;
-  $('algBoard').innerHTML = '<tr><th class="lt">Strategi</th><th>Status</th><th>Sharpe</th><th>CAGR</th><th>Selisih CAGR vs Buy&amp;Hold</th><th>Transaksi</th><th>Posisi</th></tr>' +
-    rows.map(r => '<tr>' + nama(r) + status(r) + (r.cukup
+  $('algBoard').innerHTML = '<tr><th class="lt">Strategi</th><th>Status</th><th>Sharpe</th><th>CAGR</th><th>Selisih CAGR vs Buy&amp;Hold</th><th>Transaksi</th></tr>' +
+    rows.map(r => `<tr data-p="${SNY.aman(r.fam)}" class="sny-baris"><td class="lt"><button type="button" class="sny-buka">${r.fam}</button><span class="own-cls">${SNY.aman(r.label)}</span>${r === terbaik ? '<span class="own-cls alg-latih">Terbaik di masa latih</span>' : ''}</td>` + status(r) + (r.cukup
       ? sel(nf(r.oos.sharpe)) + sel(pc(r.oos.cagr), untung(r.oos.cagr)) + sel(pc(r.oos.cagr - bhOOS.cagr).replace('%', ' poin')) + sel(r.oos.trades)
-      : sel('—') + sel('—') + sel('—') + sel('—')) + sel(r.posNow ? 'LONG' : 'CASH', r.posNow ? C.grn : C.mut) + '</tr>').join('') +
-    '<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>' + sel('—') + sel(nf(bhOOS.sharpe)) + sel(pc(bhOOS.cagr), untung(bhOOS.cagr)) + sel('—') + sel(1) + sel('LONG') + '</tr>';
+      : sel('—') + sel('—') + sel('—') + sel('—')) + '</tr>').join('') +
+    '<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>' + sel('—') + sel(nf(bhOOS.sharpe)) + sel(pc(bhOOS.cagr), untung(bhOOS.cagr)) + sel('—') + sel(1) + '</tr>';
+
+  $('algBoardNote').textContent = 'Pencet satu baris untuk melihat grafik dan transaksinya. Urutannya dari hasil masa uji yang sudah lewat, jadi yang teratas bukan jaminan ke depan.';
 
   /* ---------- rincian: masa latih dan masa uji ---------- */
   $('algDetailHd').textContent = `${kode} · masa latih ${tgl(A.warm)} – ${tgl(A.split)} · masa uji ${tgl(A.split)} – ${tgl(A.n - 1)}`;
@@ -7133,41 +7175,19 @@ function drawAlgo(kode, A) {
     '<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>' + sel(pc(bhIS.cagr), untung(bhIS.cagr)) + sel(nf(bhIS.sharpe)) + sel(1) +
     sel(pc(bhOOS.cagr), untung(bhOOS.cagr)) + sel(nf(bhOOS.sharpe)) + sel(pc(bhOOS.maxdd), untung(bhOOS.maxdd)) + sel(1) + kosong + '</tr>';
 
-  /* ---------- kurva ekuitas ---------- */
-  const kartuKurva = document.getElementById('algEquity')?.closest('.card');
-  if (kartuKurva) kartuKurva.style.display = terbaik ? '' : 'none';
-  if (terbaik) {
-  const from = A.warm, to = A.n - 1, batas = A.split - from - 1;
-  const strategi = btRun(A.close, terbaik.pos, from, to), simpan = btBuyHold(A.close, from, to), kanvas = document.getElementById('algEquity');
-  $('algEquityHd').textContent = `aturan terbaik di masa latih vs Buy & Hold ${kode}`;
-  $('algEquityNote').innerHTML = `<b>${terbaik.fam} (${terbaik.label.replace('&', '&amp;').replace('<', '&lt;')})</b> dipilih dari masa latih. Modal 1× menjadi ${nf(strategi.equity.at(-1))}×, Buy &amp; Hold ${nf(simpan.equity.at(-1))}×.`;
-  if (typeof Chart !== 'undefined' && kanvas) {
-    const hp = window.innerWidth <= 768, redup = getTerminalChartTheme().muted, labels = A.dates.slice(from + 1, to + 1);
-    const garis = (label, data, borderColor, borderWidth) => ({ label, data, borderColor, backgroundColor: borderColor, borderWidth, pointRadius: 0, pointHoverRadius: hp ? 3 : 4, tension: .1 });
-    try {
-      ALG.charts.push(new Chart(kanvas, {
-        type: 'line',
-        data: { labels, datasets: [
-          garis(`${terbaik.fam} (${terbaik.label})`, strategi.equity, C.blu, hp ? 1.6 : 1.8),
-          garis('Buy & Hold', simpan.equity, redup, hp ? 1.2 : 1.4),
-          { label: 'Mulai masa uji', data: labels.map((_, i) => i === batas ? Math.max(strategi.equity[i], simpan.equity[i]) : null), borderColor: C.amb, backgroundColor: C.amb, borderWidth: 0, pointRadius: hp ? 4 : 5, pointHoverRadius: hp ? 5 : 6, pointStyle: 'rectRot', showLine: false },
-        ] },
-        options: {
-          responsive: true, maintainAspectRatio: false, animation: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { display: true, position: 'bottom' },
-            tooltip: { filter: c => c.raw != null, callbacks: { label: c => c.datasetIndex === 2 ? ' Mulai masa uji' : ` ${c.dataset.label}: ${nf(c.raw)}×` } },
-          },
-          scales: {
-            x: { ticks: { color: redup, maxTicksLimit: hp ? 5 : 8, maxRotation: 0 } },
-            y: { ticks: { color: redup, callback: v => trNum(v) + '×' } },
-          },
-        },
-      }));
-    } catch (e) { console.warn('algEquity:', e); }
-  }
-  }
+  /* ---------- posisi sekarang ---------- */
+  const rpA = SNY.rp, wPos = { Beli: C.grn, Tahan: C.grn, Keluar: C.red, 'Di luar': C.mut, 'Belum ada': C.mut }, akhirA = A.n - 1;
+  $('algPosHd').textContent = `${kode} · menurut penutupan ${tgl(akhirA)}`;
+  $('algPos').innerHTML = '<tr><th class="lt">Strategi</th><th>Posisi</th><th>Sinyal terakhir</th><th>Harga eksekusi</th><th>Sejak itu</th></tr>' + rows.map(r => {
+    const p = btPosisi(A, r), ubah = p.eksekusi == null ? null : (A.close[akhirA] / A.close[p.eksekusi] - 1) * 100;
+    return `<tr data-p="${SNY.aman(r.fam)}" class="sny-baris"><td class="lt"><button type="button" class="sny-buka">${r.fam}</button><span class="own-cls">${SNY.aman(r.label)}</span></td>` + sel(p.status, wPos[p.status]) +
+      sel(p.sinyal == null ? '—' : `${p.beli ? 'Beli' : 'Keluar'}<span class="own-cls">${tgl(p.sinyal)}</span>`) + sel(p.sinyal == null ? '—' : p.eksekusi == null ? 'menunggu' : rpA(A.close[p.eksekusi])) + sel(pc(ubah), untung(ubah)) + '</tr>';
+  }).join('');
+  const buka = (fam, gulir) => { ALG.pilih[kode] = fam; drawAlgoStrategi(kode, A); if (gulir) document.getElementById('algPil')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  ['algPos', 'algBoard'].forEach(id => snyKlik(id, fam => buka(fam, true)));
+  $('algPil').innerHTML = rows.map(r => `<button type="button" data-p="${SNY.aman(r.fam)}">${r.fam}</button>`).join('');
+  snyKlik('algPil', fam => buka(fam));
+  drawAlgoStrategi(kode, A);
 
   /* ---------- ringkasan ---------- */
   $('algInfo').innerHTML = `<p>${total} keluarga aturan teknikal diuji di harga ${kode} yang sudah disesuaikan pemecahan saham${A.dipotong ? `, sejak ${tgl(0)} karena ada lompatan harga yang belum jelas sebabnya sebelum itu` : ''}${A.ragu.length ? `. Lompatan harga ${A.ragu.map(trTgl).join(', ')} belum jelas sebabnya, jadi hari itu dihitung tidak bergerak` : ''}. ` +
@@ -7180,6 +7200,117 @@ function drawAlgo(kode, A) {
     `${Math.abs(beda) < 0.05 ? 'sama dengan' : beda > 0 ? 'di atas' : 'di bawah'} Buy &amp; Hold ${pc(bhOOS.cagr)}, dengan penurunan terdalam ${pc(terbaik.oos.maxdd)} dibanding ${pc(bhOOS.maxdd)}.</p>`) +
     `<p><b>Syarat lolos.</b> Di masa uji minimal ${BT.MIN_TRX} transaksi (di masa latih minimal ${BT.MIN_LATIH}), Sharpe di atas ${trNum(BT.MIN_SHARPE, 1)}, CAGR di atas Buy &amp; Hold, dan drawdown tidak lebih dalam.</p>` +
     `<div class="srcline">Tanpa short, tanpa slippage, dan tanpa dividen. Hasil masa lalu bukan jaminan dan bukan rekomendasi.</div>`;
+}
+
+
+/* Satu strategi yang dipilih: harga dengan tanda beli dan keluar, daftar transaksi, kurva ekuitas, dan return per bulan. */
+function drawAlgoStrategi(kode, A) {
+  const $ = id => document.getElementById(id) || createSafeDOMProxy(), { rp, pc, sel, aman, warna: C } = SNY, untung = v => v > 0 ? C.grn : v < 0 ? C.red : C.mut;
+  const r = A.rows.find(x => x.fam === ALG.pilih[kode]) || A.rows[0], tgl = i => trTgl(A.dates[i]);
+  const from = A.warm, to = A.n - 1, st = btRun(A.close, r.pos, from, to), simpan = btBuyHold(A.close, from, to), hp = window.innerWidth <= 768, T = getTerminalChartTheme(), p = btPosisi(A, r);
+  _algClear();
+  document.querySelectorAll('#algPil button').forEach(b => { const on = b.dataset.p === r.fam; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) b.parentElement.scrollTo({ left: b.offsetLeft - b.parentElement.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }); });
+  document.querySelectorAll('#algPos tr[data-p], #algBoard tr[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === r.fam));
+  $('algPilHd').textContent = r.label;
+
+  /* ---------- daftar transaksi ---------- */
+  const trx = st.tradeList, baris = trx.slice().reverse().map(t => {
+    const lama = t.out - t.in;
+    return `<tr><td class="lt">${tgl(t.in)}<span class="own-cls">${rp(A.close[t.in])}</span></td>` + (t.open ? sel(`masih dipegang<span class="own-cls">${rp(A.close[t.out])} terakhir</span>`, C.blu) : sel(`${tgl(t.out)}<span class="own-cls">${rp(A.close[t.out])}</span>`)) + sel(pc(t.ret), untung(t.ret)) + sel(`${trNum(lama, 0)} hari`) + '</tr>';
+  });
+  const tutup = trx.filter(t => !t.open), menang = tutup.filter(t => t.ret > 0).length, rata = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  $('algTrxHd').textContent = `sejak ${tgl(from)} · eksekusi di penutupan sehari sesudah sinyal`;
+  $('algTrxRingkas').innerHTML = [['Selesai', trNum(tutup.length, 0)], ['Untung', tutup.length ? trNum(100 * menang / tutup.length, 0) + '%' : '—'], ['Rata-rata', pc(rata(tutup.map(t => t.ret)))], ['Lama', tutup.length ? trNum(rata(tutup.map(t => t.out - t.in)), 0) + ' hari' : '—']].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  SNY_PENUH.delete('algTrx');
+  snyTabel('algTrx', '<th class="lt">Masuk</th><th>Keluar</th><th>Return</th><th>Lama</th>', baris, 7, `${r.fam} belum pernah bertransaksi di ${kode} sejak ${tgl(from)}.`);
+
+  /* ---------- return per bulan ---------- */
+  const bs = btBulanan(A.dates, st.equity, from), bh = btBulanan(A.dates, simpan.equity, from), bulan = Object.keys(bs), tahun = [...new Set(bulan.map(b => b.slice(0, 4)))].sort().slice(-6);
+  const nilai = b => bs[b] == null ? null : ALG.bulan === 'strategi' ? bs[b] : ALG.bulan === 'saham' ? bh[b] : bs[b] - bh[b];
+  const kali = (m, th) => (bulan.filter(b => b.startsWith(th)).reduce((a, b) => a * (1 + m[b] / 100), 1) - 1) * 100, total = th => ALG.bulan === 'strategi' ? kali(bs, th) : ALG.bulan === 'saham' ? kali(bh, th) : kali(bs, th) - kali(bh, th);
+  const kotak = (v, tebal) => { if (v == null) return '<td><div class="alg-kotak">·</div></td>'; const a = Math.min(Math.abs(v) / (tebal ? 60 : 20), 1) * .5 + .06, nol = Math.abs(v) < .05; return `<td><div class="alg-kotak${tebal ? ' tebal' : ''}"${nol ? '' : ` style="background:rgba(${v > 0 ? '34,201,141' : '255,92,114'},${a.toFixed(2)})"`}>${nol ? '0' : (v > 0 ? '+' : '') + trNum(v, Math.abs(v) >= 100 ? 0 : 1)}</div></td>`; };
+  $('algBulan').innerHTML = `<tr><th></th>${tahun.map(t => `<th>${t}</th>`).join('')}</tr>` + TR_BLN.map((b, i) => `<tr><td class="lbl">${b}</td>${tahun.map(t => kotak(nilai(`${t}-${String(i + 1).padStart(2, '0')}`))).join('')}</tr>`).join('') + `<tr class="jumlah"><td class="lbl">Total</td>${tahun.map(t => kotak(total(t), true)).join('')}</tr>`;
+  $('algBulanPil').innerHTML = SNY.pil([['strategi', 'Strategi'], ['saham', 'Tahan saham'], ['selisih', 'Selisih']], ALG.bulan);
+  snyKlik('algBulanPil', k => { ALG.bulan = k; drawAlgoStrategi(kode, A); });
+  const lebih = bulan.filter(b => bs[b] > bh[b]).length;
+  $('algBulanNote').textContent = `Dalam persen, sejak ${tgl(from)}. Strategi lebih baik dari menahan saham di ${lebih} dari ${bulan.length} bulan.`;
+
+  if (typeof Chart === 'undefined') return;
+  /* ---------- harga dan tanda ---------- */
+  const mulai = Math.max(from, to - 250), lbl = A.dates.slice(mulai, to + 1), titik = f => lbl.map((_, k) => f(mulai + k)), beli = new Set(trx.map(t => t.in)), jual = new Set(tutup.map(t => t.out)), kanvas = document.getElementById('algHarga');
+  const tanda = (label, set, warna, putar) => ({ label, data: titik(i => set.has(i) ? A.close[i] : null), borderColor: warna, backgroundColor: warna, pointStyle: 'triangle', rotation: putar, pointRadius: hp ? 5 : 6, pointHoverRadius: hp ? 6 : 7, showLine: false });
+  const isiH = titik(i => A.close[i]), bawahH = Math.min(...isiH), atasH = Math.max(...isiH), ruangH = (atasH - bawahH || atasH) * .08;
+  const pegang = titik(i => r.pos[i] || r.pos[i + 1] ? A.close[i] : null);
+  $('algHargaHd').textContent = `${kode} · ${r.fam} · ${lbl.length} hari terakhir`;
+  const besok = p.sinyal === to ? `Sinyal ${p.beli ? 'beli' : 'keluar'} baru muncul ${tgl(to)}, dihitung di penutupan hari bursa berikutnya. ` : '';
+  $('algHargaNote').textContent = besok + 'Garis tebal: saat strategi memegang saham.';
+  try {
+    if (kanvas) ALG.charts.push(new Chart(kanvas, {
+      type: 'line',
+      data: { labels: lbl, datasets: [
+        tanda('Beli', beli, snyWarna('up'), 0), tanda('Keluar', jual, snyWarna('dn'), 180),
+        { label: 'Memegang', data: pegang, borderColor: '#4d9fff', backgroundColor: '#4d9fff', borderWidth: hp ? 2.2 : 2.6, pointRadius: 0, pointHoverRadius: 0, tension: 0 },
+        { label: 'Harga', data: titik(i => A.close[i]), borderColor: () => tintaGrafik(.45, .5), backgroundColor: () => tintaGrafik(.45, .5), borderWidth: 1.2, pointRadius: 0, pointHoverRadius: 3, tension: 0 },
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { top: 8 } },
+        plugins: { legend: { display: true, position: 'bottom' }, tooltip: { filter: c => c.raw != null && c.dataset.label !== 'Memegang', callbacks: { label: c => ` ${c.dataset.label}: ${rp(c.raw)}` } } },
+        scales: { x: { ticks: { color: T.muted, maxTicksLimit: hp ? 5 : 8, maxRotation: 0 } }, y: { min: bawahH - ruangH, max: atasH + ruangH, afterBuildTicks: snySumbu, ticks: { autoSkip: false, color: T.muted, callback: v => trNum(v, 0) } } } },
+    }));
+  } catch (e) { console.warn('algHarga:', e); }
+
+  /* ---------- kurva ekuitas ---------- */
+  // Bawaannya masa uji saja: keduanya mulai dari 1×, sama dengan angka di Papan Skor. Skalanya log supaya saham yang naik belasan kali tidak membuat garis strategi rata.
+  const uji = ALG.kurva === 'uji', awalK = uji ? A.split : from, K = uji ? btRun(A.close, r.pos, awalK, to) : st, B = uji ? btBuyHold(A.close, awalK, to) : simpan;
+  const kurva = document.getElementById('algEquity'), batas = A.split - from - 1, labels = A.dates.slice(awalK + 1, to + 1), nf = v => trNum(v, 2);
+  $('algKurvaPil').innerHTML = SNY.pil([['uji', 'Masa uji'], ['semua', 'Dengan masa latih']], ALG.kurva);
+  snyKlik('algKurvaPil', k => { ALG.kurva = k; drawAlgoStrategi(kode, A); });
+  $('algEquityHd').textContent = `${r.fam} vs Buy & Hold ${kode} · sejak ${tgl(awalK)}`;
+  $('algEquityNote').textContent = `Modal 1× menjadi ${nf(K.equity.at(-1))}×, Buy & Hold ${nf(B.equity.at(-1))}×. Skala log: jarak yang sama berarti persen yang sama.` + (A.terbaik && A.terbaik.fam === r.fam ? ' Ini strategi terbaik di masa latih.' : '');
+  const garis = (label, data, borderColor, borderWidth) => ({ label, data, borderColor, backgroundColor: borderColor, borderWidth, pointRadius: 0, pointHoverRadius: hp ? 3 : 4, tension: .1 });
+  const dua = [...K.equity, ...B.equity], rendah = Math.min(...dua) / 1.04, tinggi = Math.max(...dua) * 1.04, langkah = sumbuLog(rendah, tinggi);
+  try {
+    if (kurva) ALG.charts.push(new Chart(kurva, {
+      type: 'line',
+      data: { labels, datasets: [
+        garis(r.fam, K.equity, '#4d9fff', hp ? 1.6 : 1.8), garis('Buy & Hold', B.equity, T.muted, hp ? 1.2 : 1.4),
+        ...(uji ? [] : [{ label: 'Mulai masa uji', data: labels.map((_, i) => i === batas ? Math.max(st.equity[i], simpan.equity[i]) : null), borderColor: C.amb, backgroundColor: C.amb, borderWidth: 0, pointRadius: hp ? 4 : 5, pointHoverRadius: hp ? 5 : 6, pointStyle: 'rectRot', showLine: false }]),
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: true, position: 'bottom' }, tooltip: { filter: c => c.raw != null, callbacks: { label: c => c.datasetIndex === 2 ? ' Mulai masa uji' : ` ${c.dataset.label}: ${nf(c.raw)}×` } } },
+        scales: { x: { ticks: { color: T.muted, maxTicksLimit: hp ? 5 : 8, maxRotation: 0 } }, y: { type: 'logarithmic', min: rendah, max: tinggi, afterBuildTicks: a => { a.ticks = langkah.map(value => ({ value })); }, ticks: { color: T.muted, autoSkip: false, callback: v => trNum(v) + '×' } } } },
+    }));
+  } catch (e) { console.warn('algEquity:', e); }
+}
+
+/* Angka sumbu log yang bulat, paling banyak tujuh. Perbandingannya sama dari satu garis ke garis berikutnya selama angkanya masih enak dibaca. */
+function sumbuLog(a, b) {
+  const calon = [[1, 10], [1, 3, 10], [1, 2, 5, 10], [1, 1.5, 2, 3, 5, 7, 10], [1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10], [1, ...Array.from({ length: 90 }, (_, i) => +(1 + (i + 1) * .1).toFixed(1))], [1, ...Array.from({ length: 180 }, (_, i) => +(1 + (i + 1) * .05).toFixed(2))]];
+  let hasil = [];
+  for (const c of calon) {
+    const t = new Set();
+    for (let p = Math.floor(Math.log10(a)); p <= Math.ceil(Math.log10(b)); p++) c.forEach(x => { const v = +(x * 10 ** p).toPrecision(4); if (v >= a && v <= b) t.add(v); });
+    if (t.size > 7) break;
+    hasil = [...t].sort((x, y) => x - y);
+  }
+  return hasil;
+}
+
+/* Emiten yang sinyalnya baru berubah di sesi terakhir, dari hitungan server. */
+function drawAlgoSemua() {
+  const $ = id => document.getElementById(id) || createSafeDOMProxy(), { rp, pc, sel, warna: C } = SNY, S = SINYAL.data;
+  if (!S) { snyTabel('algSemua', '<th></th>', [], 1, SINYAL.gagal || 'Mengambil daftar…'); $('algSemuaPil').innerHTML = $('algSemuaArah').innerHTML = ''; return; }
+  const fam = [...new Set(S.algo.map(x => x.f))], jumlah = f => S.algo.filter(x => (!f || x.f === f)).length, UTAMA = 'MACD + RSI';
+  if (ALG.sinyal == null || (ALG.sinyal !== 'semua' && !fam.includes(ALG.sinyal))) ALG.sinyal = fam.includes(UTAMA) ? UTAMA : 'semua';
+  const dasar = S.algo.filter(x => ALG.sinyal === 'semua' || x.f === ALG.sinyal), arah = b => dasar.filter(x => x.b === b).length;
+  $('algSemuaHd').textContent = `sinyal yang baru muncul ${trTgl(S.terakhir)} · transaksi rata-rata di atas Rp1 B sehari`;
+  $('algSemuaPil').innerHTML = SNY.pil([...fam.sort((a, b) => (b === UTAMA) - (a === UTAMA) || jumlah(b) - jumlah(a)).map(f => [f, `${f} (${jumlah(f)})`]), ['semua', `Semua (${jumlah()})`]], ALG.sinyal);
+  $('algSemuaArah').innerHTML = SNY.pil([['semua', 'Beli dan keluar'], ['beli', `Beli (${arah(1)})`], ['keluar', `Keluar (${arah(0)})`]], ALG.arah);
+  snyKlik('algSemuaPil', k => { ALG.sinyal = k; SNY_PENUH.delete('algSemua'); drawAlgoSemua(); }); snyKlik('algSemuaArah', k => { ALG.arah = k; SNY_PENUH.delete('algSemua'); drawAlgoSemua(); });
+  const daftar = dasar.filter(x => ALG.arah === 'semua' || x.b === (ALG.arah === 'beli' ? 1 : 0)), wUji = { Lolos: C.grn, Gagal: C.red };
+  snyTabel('algSemua', '<th class="lt">Emiten</th><th>Sinyal</th><th>Harga</th><th>Hasil uji</th><th>CAGR uji</th><th>Buy&amp;Hold</th><th>Win rate</th><th>Transaksi</th><th>Nilai per hari</th><th class="lt">Aturan</th>', daftar.map(x =>
+    `<tr>${SNY.emiten(x)}` + sel((x.b ? 'Beli' : 'Keluar') + (ALG.sinyal === 'semua' ? `<span class="own-cls">${x.f}</span>` : ''), x.b ? C.grn : C.red) + sel(rp(x.h)) + sel(x.u, wUji[x.u] || C.mut) + sel(pc(x.cagr), x.cagr > 0 ? C.grn : x.cagr < 0 ? C.red : C.mut) + sel(pc(x.bh)) + sel(x.win == null ? '—' : trNum(x.win, 0) + '%') + sel(x.trx ?? '—') + sel(SNY.nilai(x.v)) + `<td class="lt">${SNY.aman(x.l)}</td></tr>`), 10, 'Tidak ada sinyal baru di pilihan ini.');
+  snyKlik('algSemua');
+  $('algSemuaNote').textContent = `${trNum(S.hitung.diuji, 0)} emiten diperiksa. Hasil uji dihitung di masa uji masing-masing emiten sesudah biaya. Sinyal bukan ajakan membeli.`;
 }
 
 
@@ -7527,7 +7658,7 @@ function indCompute(ind, D){
 
 /* ---------- zigzag: pivot bergantian tinggi/rendah ---------- */
 function zigzag(high, low, pct) {
-  const n = high.length, piv = [];
+  const n = high.length, piv = [], ambang = Array.isArray(pct) ? i => pct[i] : () => pct;
   if (!n) return piv;
   // dir: 1 = sedang melacak puncak, -1 = sedang melacak lembah.
   // Versi sebelumnya memakai dua blok if berurutan sehingga state saling
@@ -7538,14 +7669,14 @@ function zigzag(high, low, pct) {
     if (h == null || l == null || extP == null) continue;
     if (dir > 0) {
       if (h >= extP) { extP = h; extI = i; }
-      else if ((extP - l) / extP >= pct) {
-        piv.push({ i: extI, p: extP, t: 'H' });
+      else if ((extP - l) / extP >= ambang(i)) {
+        piv.push({ i: extI, p: extP, t: 'H', tahu: i });   // puncaknya baru pasti di hari ke-i
         dir = -1; extP = l; extI = i;
       }
     } else {
       if (l <= extP) { extP = l; extI = i; }
-      else if ((h - extP) / extP >= pct) {
-        piv.push({ i: extI, p: extP, t: 'L' });
+      else if ((h - extP) / extP >= ambang(i)) {
+        piv.push({ i: extI, p: extP, t: 'L', tahu: i });
         dir = 1; extP = h; extI = i;
       }
     }
@@ -7553,26 +7684,26 @@ function zigzag(high, low, pct) {
   return piv;
 }
 
+/* dir: arah yang diharapkan sesudah harga menembus batasnya. Urutannya dipakai kalau dua pola selesai di hari yang sama. */
 const PAT_DEFS = {
-  dbottom: { name: 'Double Bottom', dir: 1 },
-  dtop: { name: 'Double Top', dir: -1 },
   ihns: { name: 'Inverse Head & Shoulders', dir: 1 },
   hns: { name: 'Head & Shoulders', dir: -1 },
-  bflag: { name: 'Bullish Flag', dir: 1 },
-  brflag: { name: 'Bearish Flag', dir: -1 },
+  tbottom: { name: 'Triple Bottom', dir: 1 },
+  ttop: { name: 'Triple Top', dir: -1 },
+  cup: { name: 'Cup and Handle', dir: 1 },
+  rectu: { name: 'Rectangle Naik', dir: 1 },
+  rectd: { name: 'Rectangle Turun', dir: -1 },
   atri: { name: 'Ascending Triangle', dir: 1 },
   dtri: { name: 'Descending Triangle', dir: -1 },
+  symu: { name: 'Symmetrical Triangle Naik', dir: 1 },
+  symd: { name: 'Symmetrical Triangle Turun', dir: -1 },
+  fwedge: { name: 'Falling Wedge', dir: 1 },
+  rwedge: { name: 'Rising Wedge', dir: -1 },
+  dbottom: { name: 'Double Bottom', dir: 1 },
+  dtop: { name: 'Double Top', dir: -1 },
+  bflag: { name: 'Bullish Flag', dir: 1 },
+  brflag: { name: 'Bearish Flag', dir: -1 },
 };
-
-/* cari bar pertama setelah `from` yang menembus level */
-function breakIdx(close, from, level, up, maxWait) {
-  const lim = Math.min(close.length - 1, from + (maxWait || 60));
-  for (let i = from + 1; i <= lim; i++) {
-    if (close[i] == null) continue;
-    if (up ? close[i] > level : close[i] < level) return i;
-  }
-  return -1;
-}
 
 /* Ambang ayunan harus mengikuti volatilitas emiten. Ambang tetap 6% membuat
    saham bergejolak menghasilkan ratusan "pivot" yang sebenarnya riak harian
@@ -7585,309 +7716,371 @@ function autoSwingPct(D){
   return Math.min(0.18, Math.max(0.04, daily*3));
 }
 
-function detectPatterns(D, opt) {
-  const o = Object.assign({ tol: 0.04, maxWait: 45,
-                            minLeg: 8, minSpan: 25, dedupe: 12 }, opt || {});
-  if (o.pct == null) o.pct = autoSwingPct(D);
-  const c = D.close, h = D.high || c, l = D.low || c;
-  const piv = zigzag(h, l, o.pct);
-  const out = [];
-  const near = (a, b) => Math.abs(a - b) / ((a + b) / 2) < o.tol;
-  // bahu H&S jarang setara persis; toleransinya dilonggarkan agar pola ini
-  // tidak nyaris mustahil ditemukan (sebelumnya hanya 1 di 30 emiten).
-  const nearSh = (a, b) => Math.abs(a - b) / ((a + b) / 2) < o.tol * 2;
-  // setiap kaki pola wajib cukup panjang; tanpa ini "double bottom" bisa
-  // terbentuk dalam 1-2 hari yang jelas bukan pola.
-  const legs = (...p) => { for (let i = 1; i < p.length; i++) if (p[i].i - p[i - 1].i < o.minLeg) return false; return true; };
-  const span = (a, b) => b.i - a.i >= o.minSpan;
-  const b_span = (a, b) => b.i - a.i >= o.minSpan * 1.6;   // H&S perlu rentang lebih panjang
-
-  /* --- pola berbasis 3 pivot: double bottom / double top --- */
-  for (let k = 0; k + 2 < piv.length; k++) {
-    const a = piv[k], m = piv[k + 1], b = piv[k + 2];
-    if (a.t === 'L' && m.t === 'H' && b.t === 'L' && near(a.p, b.p) && legs(a, m, b) && span(a, b)) {
-      const rally = (m.p - Math.min(a.p, b.p)) / Math.min(a.p, b.p);
-      if (rally > 0.08) {
-        const bi = breakIdx(c, b.i, m.p, true, o.maxWait);
-        if (bi > 0) out.push({ type: 'dbottom', confirm: bi, level: m.p, pts: [a, m, b] });
-      }
-    }
-    if (a.t === 'H' && m.t === 'L' && b.t === 'H' && near(a.p, b.p) && legs(a, m, b) && span(a, b)) {
-      const drop = (Math.max(a.p, b.p) - m.p) / Math.max(a.p, b.p);
-      if (drop > 0.08) {
-        const bi = breakIdx(c, b.i, m.p, false, o.maxWait);
-        if (bi > 0) out.push({ type: 'dtop', confirm: bi, level: m.p, pts: [a, m, b] });
-      }
-    }
+/* Ambang yang sama, tetapi untuk tiap hari hanya memakai 250 hari terakhir sampai hari itu. */
+function ayunanBerjalan(close) {
+  const kuadrat = [0], ada = [0];
+  for (let i = 1; i < close.length; i++) {
+    const r = close[i] && close[i - 1] ? close[i] / close[i - 1] - 1 : null;
+    kuadrat.push(kuadrat[i - 1] + (r == null ? 0 : r * r)); ada.push(ada[i - 1] + (r == null ? 0 : 1));
   }
-
-  /* --- pola 5 pivot: head & shoulders --- */
-  for (let k = 0; k + 4 < piv.length; k++) {
-    const [s1, n1, hd, n2, s2] = piv.slice(k, k + 5);
-    if (s1.t === 'H' && n1.t === 'L' && hd.t === 'H' && n2.t === 'L' && s2.t === 'H') {
-      if (hd.p > s1.p * 1.02 && hd.p > s2.p * 1.02 && nearSh(s1.p, s2.p) && legs(s1, n1, hd, n2, s2) && b_span(s1, s2)) {
-        const neck = Math.min(n1.p, n2.p);
-        const bi = breakIdx(c, s2.i, neck, false, o.maxWait);
-        if (bi > 0) out.push({ type: 'hns', confirm: bi, level: neck, pts: [s1, n1, hd, n2, s2] });
-      }
-    }
-    if (s1.t === 'L' && n1.t === 'H' && hd.t === 'L' && n2.t === 'H' && s2.t === 'L') {
-      if (hd.p < s1.p * 0.98 && hd.p < s2.p * 0.98 && nearSh(s1.p, s2.p) && legs(s1, n1, hd, n2, s2) && b_span(s1, s2)) {
-        const neck = Math.max(n1.p, n2.p);
-        const bi = breakIdx(c, s2.i, neck, true, o.maxWait);
-        if (bi > 0) out.push({ type: 'ihns', confirm: bi, level: neck, pts: [s1, n1, hd, n2, s2] });
-      }
-    }
-  }
-
-  /* --- segitiga: dua puncak setara + dasar menaik (atau sebaliknya) --- */
-  for (let k = 0; k + 3 < piv.length; k++) {
-    const [p1, p2, p3, p4] = piv.slice(k, k + 4);
-    if (p1.t === 'H' && p2.t === 'L' && p3.t === 'H' && p4.t === 'L') {
-      if (near(p1.p, p3.p) && p4.p > p2.p * 1.02 && legs(p1, p2, p3, p4) && span(p1, p4)) {          // resistensi datar, dasar naik
-        const bi = breakIdx(c, p4.i, Math.max(p1.p, p3.p), true, o.maxWait);
-        if (bi > 0) out.push({ type: 'atri', confirm: bi, level: Math.max(p1.p, p3.p), pts: [p1, p2, p3, p4] });
-      }
-      if (near(p2.p, p4.p) && p3.p < p1.p * 0.98 && legs(p1, p2, p3, p4) && span(p1, p4)) {          // support datar, puncak turun
-        const bi = breakIdx(c, p4.i, Math.min(p2.p, p4.p), false, o.maxWait);
-        if (bi > 0) out.push({ type: 'dtri', confirm: bi, level: Math.min(p2.p, p4.p), pts: [p1, p2, p3, p4] });
-      }
-    }
-  }
-
-  /* --- flag: kaki tiang diambil dari pivot, bukan dipindai tiap bar ---
-     Versi sebelumnya memindai setiap bar dengan syarat longgar, sehingga
-     reli yang menanjak terus pun lolos sebagai "flag" (mis. konsolidasi
-     3470→3610 yang sebenarnya naik tanpa jeda). Akibatnya flag menjadi 71%
-     dari seluruh pola. Sekarang tiang harus berupa satu kaki zigzag, dan
-     konsolidasi WAJIB mundur 15%-60% dari tinggi tiang serta rapat.        */
-  const MINPOLE = 0.22;
-  for (let k = 0; k + 1 < piv.length; k++) {
-    const a = piv[k], b = piv[k + 1];
-    const dur = b.i - a.i;
-    if (dur < 5 || dur > 40) continue;
-
-    if (a.t === 'L' && b.t === 'H' && (b.p - a.p) / a.p >= MINPOLE) {
-      const bi = breakIdx(c, b.i, b.p, true, 25);
-      if (bi < 0) continue;
-      const w = bi - b.i; if (w < 4 || w > 25) continue;
-      let lo = Infinity, hi = -Infinity;
-      for (let j = b.i; j < bi; j++) { lo = Math.min(lo, l[j]); hi = Math.max(hi, h[j]); }
-      const retr = (b.p - lo) / (b.p - a.p);
-      if (retr < 0.15 || retr > 0.6) continue;        // harus benar-benar mundur
-      if ((hi - lo) / b.p > 0.12) continue;           // konsolidasi harus rapat
-      out.push({ type: 'bflag', confirm: bi, level: b.p, pts: [a, b] });
-    }
-
-    if (a.t === 'H' && b.t === 'L' && (a.p - b.p) / a.p >= MINPOLE) {
-      const bi = breakIdx(c, b.i, b.p, false, 25);
-      if (bi < 0) continue;
-      const w = bi - b.i; if (w < 4 || w > 25) continue;
-      let lo = Infinity, hi = -Infinity;
-      for (let j = b.i; j < bi; j++) { lo = Math.min(lo, l[j]); hi = Math.max(hi, h[j]); }
-      const retr = (hi - b.p) / (a.p - b.p);
-      if (retr < 0.15 || retr > 0.6) continue;
-      if ((hi - lo) / b.p > 0.12) continue;
-      out.push({ type: 'brflag', confirm: bi, level: b.p, pts: [a, b] });
-    }
-  }
-
-  /* Dedupe: gerakan harga yang sama sering memenuhi beberapa definisi
-     sekaligus (Double Top + H&S + Descending Triangle di bar yang sama).
-     Menghitungnya sebagai tiga pola menggelembungkan N dan membuat
-     statistik saling berkorelasi. Simpan satu per jendela konfirmasi,
-     diutamakan pola dengan pivot terbanyak (definisi paling spesifik).   */
-  out.sort((a, b) => a.confirm - b.confirm || b.pts.length - a.pts.length);
-  const uniq = [];
-  out.forEach(p => {
-    const clash = uniq.find(q => Math.abs(q.confirm - p.confirm) < o.dedupe);
-    if (!clash) uniq.push(p);
-    else if (p.pts.length > clash.pts.length) uniq[uniq.indexOf(clash)] = p;
+  return close.map((_, i) => {
+    const j = Math.max(0, i - 250), n = ada[i] - ada[j];
+    return n < 20 ? 0.08 : Math.min(0.18, Math.max(0.04, 3 * Math.sqrt((kuadrat[i] - kuadrat[j]) / n)));
   });
-  uniq.sort((a, b) => a.confirm - b.confirm);
-  return uniq;
 }
 
-/* ---------- statistik: apakah pola meramal sesuatu? ---------- */
-const MIN_N = 10;              // di bawah ini t tidak dihitung
+const POLA = { MAKS: 60, HORIZON: [5, 10, 20], ACAK: 20, DEKAT: 0.1, BARU: 20, MIN_HARGA: 50, MIN_N: 30, KUAT: 3 };
 
-function patternStats(datasets, horizons) {
-  const H = horizons || [5, 10, 20];
-  const agg = {};                      // type -> horizon -> array return
-  const base = {};                     // baseline seluruh hari
-  H.forEach(h => base[h] = []);
-
-  datasets.forEach(D => {
-    const c = D.close, n = c.length;
-    H.forEach(h => { for (let i = 0; i + h < n; i++) if (c[i]) base[h].push((c[i + h] / c[i] - 1) * 100); });
-    detectPatterns(D).forEach(p => {
-      const a = agg[p.type] = agg[p.type] || { n: 0, h: {} };
-      H.forEach(hz => { a.h[hz] = a.h[hz] || []; });
-      const i = p.confirm;
-      let counted = false;
-      H.forEach(hz => {
-        if (i + hz < n && c[i]) {
-          // arah bearish dinilai dari sisi short: return dibalik tandanya
-          const r = (c[i + hz] / c[i] - 1) * 100;
-          a.h[hz].push(PAT_DEFS[p.type].dir === 1 ? r : -r);
-          counted = true;
-        }
-      });
-      if (counted) a.n++;
-    });
-  });
-
-  const stat = v => {
-    if (!v.length) return null;
-    const m = v.reduce((x, y) => x + y, 0) / v.length;
-    const sd = v.length > 1 ? Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / (v.length - 1)) : 0;
-    return { n: v.length, mean: m, sd, win: 100 * v.filter(x => x > 0).length / v.length };
+/* Pola yang sudah selesai (`jadi`) dan yang tinggal menunggu tembus (`calon`).
+   Tiap pola: confirm = hari penutupan menembus `level`; target = level ditambah tinggi pola (untuk pola turun dihitung
+   dalam persen supaya tidak pernah di bawah nol); batas = harga yang membatalkan pola.
+   Semua syarat hanya memakai harga sampai hari confirm, termasuk kapan pivot terakhirnya bisa diketahui. */
+function cariPola(D, opt) {
+  const o = { tol: 0.04, maxWait: 45, minLeg: 8, minSpan: 25, dedupe: 12, ...opt };
+  const c = D.close, h = D.high || c, l = D.low || c, n = c.length, piv = zigzag(h, l, o.pct ?? ayunanBerjalan(c)), jadi = [], calon = [];
+  const near = (a, b, k = 1) => Math.abs(a - b) / ((a + b) / 2) < o.tol * k;
+  const legs = p => p.every((x, i) => !i || x.i - p[i - 1].i >= o.minLeg);
+  const span = (p, k = 1) => p[p.length - 1].i - p[0].i >= o.minSpan * k;
+  const garis = (a, b) => i => a.p + (b.p - a.p) * (i - a.i) / (b.i - a.i);
+  const simpan = (ke, type, pts, level, batas, tinggi, confirm) => {
+    const naik = PAT_DEFS[type].dir === 1;
+    ke.push({ type, pts, level, batas, confirm, target: naik ? level + tinggi : level * level / (level + tinggi) });
   };
-  const bstat = {}; H.forEach(h => bstat[h] = stat(base[h]));
+  const uji = (type, pts, tembus, batas, tinggi, batal) => {
+    const naik = PAT_DEFS[type].dir === 1, akhir = pts[pts.length - 1];
+    if (!(tinggi > 0)) return;
+    for (let i = akhir.tahu; i <= Math.min(n - 1, akhir.i + o.maxWait); i++) {
+      if (c[i] == null) continue;
+      const L = tembus(i);
+      if (!(L > 0) || (naik ? L <= batas : L >= batas)) return;   // garisnya sudah melewati batas gagal, polanya habis
+      if (naik ? c[i] > L : c[i] < L) return simpan(jadi, type, pts, L, batas, tinggi, i);
+      if (batal ? batal(i) : naik ? c[i] < batas : c[i] > batas) return;
+    }
+    const L = tembus(n - 1);
+    if (n - 1 - akhir.i < o.maxWait && (naik ? L > batas : L < batas)) simpan(calon, type, pts, L, batas, tinggi, null);
+  };
+  const datar = x => () => x;
 
-  const rows = Object.keys(agg).map(t => {
-    const r = { type: t, name: PAT_DEFS[t].name, dir: PAT_DEFS[t].dir, n: agg[t].n, h: {} };
-    H.forEach(hz => {
-      const s = stat(agg[t].h[hz]);
-      if (!s) { r.h[hz] = null; return; }
-      // baseline disamakan arahnya
-      const bm = PAT_DEFS[t].dir === 1 ? bstat[hz].mean : -bstat[hz].mean;
-      const nEff = Math.max(1, s.n / hz);          // koreksi jendela tumpang tindih
-      // Dengan sampel sangat kecil, simpangan baku bisa mendekati nol dan
-      // menghasilkan t raksasa yang tak bermakna (pernah muncul t=113 pada N=2).
-      const thin = s.n < MIN_N;
-      const t_ = (!thin && s.sd) ? (s.mean - bm) / (s.sd / Math.sqrt(nEff)) : null;
-      r.h[hz] = { ...s, excess: s.mean - bm, t: t_, thin };
-    });
-    return r;
-  }).sort((a, b) => b.n - a.n);
+  for (let k = 0; k < piv.length; k++) {
+    /* --- 3 pivot: double bottom dan double top --- */
+    const P3 = piv.slice(k, k + 3), P4 = piv.slice(k, k + 4), P5 = piv.slice(k, k + 5);
+    if (P3.length === 3 && legs(P3) && span(P3)) {
+      const [a, m, b] = P3, lo = Math.min(a.p, b.p), hi = Math.max(a.p, b.p);
+      if (near(a.p, b.p) && a.t === 'L' && (m.p - lo) / lo > 0.08) uji('dbottom', P3, datar(m.p), b.p, m.p - lo);
+      if (near(a.p, b.p) && a.t === 'H' && (hi - m.p) / hi > 0.08) uji('dtop', P3, datar(m.p), b.p, hi - m.p);
+    }
+    /* --- 5 pivot: head & shoulders, triple bottom, triple top --- */
+    if (P5.length === 5 && legs(P5) && span(P5, 1.6)) {
+      const [s1, n1, hd, n2, s2] = P5, atas = Math.max(n1.p, n2.p), bawah = Math.min(n1.p, n2.p);
+      if (s1.t === 'H') {
+        if (hd.p > s1.p * 1.02 && hd.p > s2.p * 1.02 && near(s1.p, s2.p, 2)) uji('hns', P5, datar(bawah), s2.p, hd.p - bawah);
+        if (near(s1.p, hd.p) && near(hd.p, s2.p) && near(s1.p, s2.p) && near(n1.p, n2.p, 2)) uji('ttop', P5, datar(bawah), s2.p, Math.max(s1.p, hd.p, s2.p) - bawah);
+      } else {
+        if (hd.p < s1.p * 0.98 && hd.p < s2.p * 0.98 && near(s1.p, s2.p, 2)) uji('ihns', P5, datar(atas), s2.p, atas - hd.p);
+        if (near(s1.p, hd.p) && near(hd.p, s2.p) && near(s1.p, s2.p) && near(n1.p, n2.p, 2)) uji('tbottom', P5, datar(atas), s2.p, atas - Math.min(s1.p, hd.p, s2.p));
+      }
+    }
+    /* --- 4 pivot: segitiga, rectangle, wedge, cup and handle --- */
+    if (P4.length === 4 && span(P4)) {
+      const [p1, p2, p3, p4] = P4, turun = p1.t === 'H', [H1, H2] = turun ? [p1, p3] : [p2, p4], [L1, L2] = turun ? [p2, p4] : [p1, p3];
+      const atas = garis(H1, H2), bawah = garis(L1, L2), lebar = i => atas(i) - bawah(i), rapat = f => i => lebar(i) > 0 ? f(i) : NaN, rim = Math.max(H1.p, H2.p), dasar = Math.min(L1.p, L2.p);
+      if (turun && near(p1.p, p3.p) && p3.i - p1.i >= 35 && p4.i - p3.i >= 5 && p4.i - p3.i < (p3.i - p1.i) / 2) {
+        const dalam = (rim - p2.p) / rim, tengah = (p2.i - p1.i) / (p3.i - p1.i);
+        if (dalam >= 0.12 && dalam <= 0.5 && tengah > 0.25 && tengah < 0.75 && p4.p > rim - (rim - p2.p) / 2) uji('cup', P4, datar(rim), p4.p, rim - p2.p);
+      }
+      if (legs(P4)) {
+        if (turun && near(p1.p, p3.p) && p4.p > p2.p * 1.02) uji('atri', P4, datar(rim), p4.p, rim - p2.p);
+        if (turun && near(p2.p, p4.p) && p3.p < p1.p * 0.98) uji('dtri', P4, datar(dasar), p3.p, p1.p - dasar);
+        if (near(H1.p, H2.p) && near(L1.p, L2.p) && (rim - dasar) / dasar >= 0.06) {
+          uji('rectu', P4, datar(rim), L2.p, rim - dasar, i => c[i] < dasar);
+          uji('rectd', P4, datar(dasar), H2.p, rim - dasar, i => c[i] > rim);
+        }
+        if (H2.p < H1.p * 0.98 && L2.p > L1.p * 1.02) {
+          const tinggi = lebar(p1.i);
+          uji('symu', P4, rapat(atas), L2.p, tinggi, i => c[i] < bawah(i));
+          uji('symd', P4, rapat(bawah), H2.p, tinggi, i => c[i] > atas(i));
+        }
+        const menyempit = lebar(p4.i) > 0 && lebar(p4.i) < 0.75 * lebar(p1.i);
+        if (turun && menyempit && H2.p < H1.p * 0.98 && L2.p < L1.p * 0.99) uji('fwedge', P4, rapat(atas), L2.p, lebar(p1.i));
+        if (!turun && menyempit && L2.p > L1.p * 1.02 && H2.p > H1.p * 1.01) uji('rwedge', P4, rapat(bawah), H2.p, lebar(p1.i));
+      }
+    }
+    /* --- flag: tiang satu kaki zigzag minimal 22%, lalu istirahat yang rapat dan mundur 15% sampai 60% dari tiangnya --- */
+    const [a, b] = P3;
+    if (b && b.i - a.i >= 5 && b.i - a.i <= 40 && Math.abs(b.p - a.p) / a.p >= 0.22) {
+      const naik = b.t === 'H', type = naik ? 'bflag' : 'brflag', tiang = Math.abs(b.p - a.p);
+      let lo = l[b.i], hi = h[b.i];
+      const sah = () => { const mundur = (naik ? b.p - lo : hi - b.p) / tiang; return mundur >= 0.15 && mundur <= 0.6 && (hi - lo) / b.p <= 0.12; };
+      for (let i = b.i + 1; i <= Math.min(n - 1, b.i + 25); i++) {
+        if (c[i] == null) continue;
+        if (i >= b.tahu && (naik ? c[i] > b.p : c[i] < b.p)) { if (i - b.i >= 4 && sah()) simpan(jadi, type, [a, b], b.p, naik ? lo : hi, tiang, i); lo = null; break; }
+        lo = Math.min(lo, l[i] ?? c[i]); hi = Math.max(hi, h[i] ?? c[i]);
+      }
+      if (lo != null && n - 1 >= b.tahu && n - 1 - b.i >= 4 && n - 1 - b.i < 25 && sah()) simpan(calon, type, [a, b], b.p, naik ? lo : hi, tiang, null);
+    }
+  }
 
-  return { rows, base: bstat, horizons: H };
+  /* Satu gerakan harga sering memenuhi beberapa definisi. Yang disimpan yang lebih dulu selesai; kalau selesainya di hari
+     yang sama, yang pivotnya paling banyak. Yang belakangan tidak menggantikan, karena saat itu belum bisa diketahui. */
+  const urutan = Object.keys(PAT_DEFS), lebih = (a, b) => b.pts.length - a.pts.length || urutan.indexOf(a.type) - urutan.indexOf(b.type);
+  const uniq = [];
+  jadi.sort((a, b) => a.confirm - b.confirm || lebih(a, b)).forEach(p => { if (!uniq.length || p.confirm - uniq[uniq.length - 1].confirm >= o.dedupe) uniq.push(p); });
+  const tunggu = [1, -1].map(d => calon.filter(p => PAT_DEFS[p.type].dir === d).sort((a, b) => b.pts[b.pts.length - 1].i - a.pts[a.pts.length - 1].i || lebih(a, b))[0]).filter(Boolean);
+  return { jadi: uniq, calon: tunggu, piv };
+}
+
+function detectPatterns(D, opt) { return cariPola(D, opt).jadi; }
+
+/* Nasib satu pola. Dibeli di penutupan sehari sesudah tembus, lalu dilihat mana yang lebih dulu tersentuh dalam 60 hari bursa.
+   Kalau target dan batas gagal tersentuh di hari yang sama, dihitung gagal. */
+function nasibPola(D, p) { return nasibLevel(D, p.confirm + 1, PAT_DEFS[p.type].dir === 1, () => p.target, () => p.batas); }
+function nasibLevel(D, e, naik, target, batas) {
+  const { close: c, high: h, low: l } = D, n = c.length;
+  if (e >= n) return { status: 'baru' };
+  const masuk = c[e], T = target(masuk), S = batas(masuk);
+  if (naik ? masuk >= T || masuk <= S : masuk <= T || masuk >= S) return { status: 'lewat', masuk, i: e };
+  for (let i = e + 1; i <= Math.min(n - 1, e + POLA.MAKS); i++) {
+    const hi = h[i] ?? c[i], lo = l[i] ?? c[i];
+    if (naik ? lo <= S : hi >= S) return { status: 'gagal', masuk, i };
+    if (naik ? hi >= T : lo <= T) return { status: 'target', masuk, i };
+  }
+  return n - 1 >= e + POLA.MAKS ? { status: 'habis', masuk, i: e + POLA.MAKS } : { status: 'jalan', masuk, i: n - 1 };
+}
+
+/* Semua kejadian pola satu emiten yang 60 harinya sudah lewat, beserta pembandingnya: jarak target dan batas gagal yang sama
+   persis (dalam persen), dipasang di 20 hari lain yang jaraknya dibagi rata di emiten itu juga. */
+function kejadianPola(H, jadi) {
+  const c = H.close, n = c.length, akhir = n - 1 - POLA.MAKS, hasil = [];
+  jadi.forEach(p => {
+    const e = p.confirm + 1, naik = PAT_DEFS[p.type].dir === 1;
+    if (e > akhir || !(H.asli[p.confirm] >= POLA.MIN_HARGA)) return;
+    const N = nasibPola(H, p);
+    if (N.status === 'lewat') return;
+    const kT = p.target / N.masuk, kS = p.batas / N.masuk; let kena = 0, gagal = 0;
+    for (let k = 0; k < POLA.ACAK; k++) {
+      const x = nasibLevel(H, Math.floor((k + 0.5) * (akhir + 1) / POLA.ACAK), naik, m => m * kT, m => m * kS).status;
+      if (x === 'target') kena++; else if (x === 'gagal') gagal++;
+    }
+    hasil.push({ type: p.type, t: H.dates[e], status: N.status, acakKena: kena / POLA.ACAK, acakGagal: gagal / POLA.ACAK,
+      r: POLA.HORIZON.map(hz => (c[e + hz] / c[e] - 1) * 100) });
+  });
+  return hasil;
+}
+
+/* Rangkuman semua emiten. `pasar`: tanggal => rata-rata return emiten lain dari hari itu, per horizon. Kejadian di bulan yang sama
+   saling terkait (pasar naik atau turun bersama), jadi ketelitiannya dihitung per bulan, bukan per kejadian. */
+function rangkumPola(kejadian, pasar) {
+  const nilai = v => {
+    const n = v.length, m = v.reduce((a, x) => a + x[1], 0) / n, bulan = {};
+    v.forEach(([t, x]) => { bulan[t.slice(0, 7)] = (bulan[t.slice(0, 7)] || 0) + x - m; });
+    const se = Math.sqrt(Object.values(bulan).reduce((a, x) => a + x * x, 0)) / n;
+    return { m, z: Object.keys(bulan).length >= 12 && se > 0 ? m / se : null };
+  };
+  return Object.keys(PAT_DEFS).map(type => {
+    const v = kejadian.filter(x => x.type === type), dir = PAT_DEFS[type].dir, n = v.length;
+    if (!n) return { type, n };
+    const porsi = f => 100 * v.reduce((a, x) => a + f(x), 0) / n, beda = nilai(v.map(x => [x.t, (x.status === 'target') - x.acakKena]));
+    return { type, n, kena: porsi(x => x.status === 'target'), gagal: porsi(x => x.status === 'gagal'), acak: porsi(x => x.acakKena), acakGagal: porsi(x => x.acakGagal), z: n >= POLA.MIN_N ? beda.z : null,
+      r: POLA.HORIZON.map((_, k) => { const y = nilai(v.map(x => [x.t, dir * (x.r[k] - (pasar[x.t]?.[k] ?? 0))])); return [y.m, n >= POLA.MIN_N ? y.z : null]; }) };
+  });
 }
 
 /* ==================== TAB POLA ==================== */
-const PAT = { stats: null, busy: false };
+/* Daftar sinyal semua emiten, dihitung sekali di server sesudah data harian masuk (terminal:sinyal). Diambil sekali, saat menu Algo atau Pola pertama dibuka. */
+const SINYAL = { data: null, janji: null, gagal: null };
+function muatSinyal() {
+  return SINYAL.janji ||= window.avenirAmbilTeks('/api/terminal/assets/sinyal.json').then(t => { SINYAL.data = JSON.parse(t); SINYAL.gagal = null; })
+    .catch(e => { SINYAL.janji = null; SINYAL.gagal = e.kode === 404 ? 'Daftarnya dihitung sekali sehari sesudah data harian masuk, dan hari ini belum ada hasilnya.' : 'Daftarnya gagal diambil. Buka lagi menu ini sebentar lagi.'; });
+}
+const SNY = {
+  warna: { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: 'var(--text-dim)' },
+  aman: x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+  rp: v => v == null || !isFinite(v) ? '—' : 'Rp' + trNum(v, v < 10 ? 1 : 0),
+  pc: (v, d = 1) => { if (v == null || !isFinite(v)) return '—'; const x = +v.toFixed(d) || 0; return (x > 0 ? '+' : '') + trNum(x, d) + '%'; },
+  sel: (v, w) => `<td class="v"${w ? ` style="color:${w}"` : ''}>${v}</td>`,
+  emiten: (x, bawah) => `<td class="lt"><button type="button" class="sny-em" data-kode="${x.k}" title="${SNY.aman(emName(x.k)).replace(/"/g, '')}">${x.k}</button><span class="own-cls">${bawah || SNY.aman(emName(x.k).slice(0, 34))}</span></td>`,
+  nilai: v => 'Rp' + (v >= 1e12 ? trNum(v / 1e12, 1) + ' T' : trNum(v / 1e9, v < 1e10 ? 1 : 0) + ' B'),
+  pil: (daftar, pilih) => daftar.map(([k, t]) => `<button type="button" data-p="${SNY.aman(k)}"${k === pilih ? ' class="on"' : ''} aria-pressed="${k === pilih}">${SNY.aman(t)}</button>`).join(''),
+};
+/* Satu penangan untuk semua tombol di dalam wadah, dipasang ulang tiap kali digambar tanpa menumpuk. */
+function snyKlik(id, pilih) {
+  const el = document.getElementById(id); if (!el) return;
+  el.onclick = e => {
+    const em = e.target.closest('.sny-em'), t = e.target.closest('[data-p]');
+    if (em) { if (em.dataset.kode !== active) setEmiten(em.dataset.kode); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (t && el.contains(t) && pilih) pilih(t.dataset.p);
+  };
+}
+/* Tabel yang panjang dibuka bertahap. */
+const SNY_PENUH = new Set();
+function snyTabel(id, kepala, baris, awal, kosong) {
+  const el = document.getElementById(id); if (!el) return;
+  const semua = SNY_PENUH.has(id) || baris.length <= awal + 3, kolom = (kepala.match(/<th/g) || []).length;
+  el.innerHTML = baris.length ? `<tr>${kepala}</tr>` + (semua ? baris : baris.slice(0, awal)).join('') : `<tr><td class="lt sny-kosong" colspan="${kolom}">${kosong}</td></tr>`;
+  const kaki = document.getElementById(id + 'Lagi'); if (!kaki) return;
+  kaki.innerHTML = semua ? '' : `<button type="button" class="sny-lagi">Tampilkan semua ${trNum(baris.length, 0)} baris</button>`;
+  kaki.onclick = () => { SNY_PENUH.add(id); snyTabel(id, kepala, baris, awal, kosong); };
+}
+/* Keterangan harga di sisi kanan grafik. Yang berdekatan digeser supaya tidak bertumpuk. */
+const snyLabelKanan = daftar => ({
+  id: 'snyLabelKanan',
+  afterDatasetsDraw(ch) {
+    const { ctx, chartArea: r, scales: { y } } = ch, T = 13, w = daftar().filter(x => x.v != null).map(x => ({ ...x, y: y.getPixelForValue(x.v) })).sort((a, b) => a.y - b.y);
+    if (!w.length) return;
+    for (let i = 1; i < w.length; i++) w[i].y = Math.max(w[i].y, w[i - 1].y + T);
+    const lebih = w[w.length - 1].y - (r.bottom - 4);
+    if (lebih > 0) { w[w.length - 1].y -= lebih; for (let i = w.length - 2; i >= 0; i--) w[i].y = Math.min(w[i].y, w[i + 1].y - T); }
+    ctx.save(); ctx.font = `600 ${window.innerWidth <= 768 ? 10 : 11}px Inter, system-ui, sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    w.forEach(x => { ctx.fillStyle = x.warna(); ctx.fillText(x.teks, r.right + 6, x.y); }); ctx.restore();
+  },
+});
+/* Angka sumbu harga yang bulat, empat sampai enam garis, tanpa memaksa sumbunya mulai dari nol. */
+function snySumbu(sumbu) {
+  const { min, max } = sumbu, kasar = (max - min) / 5, p = 10 ** Math.floor(Math.log10(kasar)), langkah = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= kasar);
+  const t = []; for (let v = Math.ceil(min / langkah) * langkah; v <= max; v += langkah) t.push({ value: +v.toPrecision(10) });
+  sumbu.ticks = t;
+}
+const snyWarna = k => () => getTerminalChartTheme()[k], snyAmber = () => temaTerang() ? '#8F600A' : '#E0A940';
+
+/* ---------- tab ---------- */
+const PAT = { charts: [], pilih: null, kode: null, saring: 'baru', cache: {} };
+const PAT_STATUS = { baru: ['Baru tembus', 'amb'], jalan: ['Berjalan', 'blu'], target: ['Kena target', 'grn'], gagal: ['Gagal', 'red'], habis: ['60 hari lewat', 'mut'], lewat: ['Terlewat', 'mut'] };
+function _patClear() { PAT.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); PAT.charts = []; }
 
 function renderPola() {
-  const warn = document.getElementById('paWarn'), body = document.getElementById('paBody');
-  if (!PAT.stats) {
-    if (body) body.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span>Memindai pola di seluruh emiten berdata asli…</div>';
-    if (PAT.busy) return;
-    PAT.busy = true;
-    setTimeout(() => {
-      try {
-        const sets = Object.keys(RISKDATA).filter(c => !RISKDATA[c].is_dummy).map(c => rdDeriv(RISKDATA[c]));
-        PAT.stats = patternStats(sets);
-        PAT.stats.universe = sets.length;
-        if (warn) warn.innerHTML = '';
-        if (body) body.style.display = '';
-        drawPola();
-      } catch (e) {
-        console.warn('POLA:', e);
-        if (warn) warn.innerHTML = '<div class="nodata">Pemindaian pola gagal<span>' + (e.message || e) + '</span></div>';
-      } finally { PAT.busy = false; }
-    }, 30);
+  const body = document.getElementById('paBody'), warn = document.getElementById('paWarn'), kode = active;
+  if (warn) warn.innerHTML = '';
+  if (body) body.style.display = '';
+  if (PAT.kode !== kode) { PAT.kode = kode; PAT.pilih = null; SNY_PENUH.delete('paList'); }
+  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[kode] : null;
+  let P = null;
+  if (D && !D.is_dummy && D.close && D.close.length) {
+    if (!PAT.cache[kode] || PAT.cache[kode].dari !== D.close) { const H = hargaSetara(D); PAT.cache[kode] = { dari: D.close, H, ...cariPola(H) }; }
+    P = PAT.cache[kode];
+  }
+  drawPola(kode, P);
+  drawPolaSemua();
+  if (!SINYAL.data) muatSinyal().then(() => { if (view === 'pola') { drawPola(active, PAT.cache[active] && active === PAT.kode ? PAT.cache[active] : null, true); drawPolaSemua(); } });
+}
+
+const patArah = d => d === 1 ? ['Naik', SNY.warna.grn] : ['Turun', SNY.warna.red];
+const patUji = type => SINYAL.data?.pola?.uji?.find(u => u.type === type && u.n);
+const patNilai = u => u.z == null ? ['Data kurang', SNY.warna.mut] : u.z >= POLA.KUAT ? ['Lebih baik dari acak', SNY.warna.grn] : u.z <= -POLA.KUAT ? ['Lebih buruk dari acak', SNY.warna.red] : ['Belum terbukti', SNY.warna.amb];
+
+/* Pola emiten yang dibuka: grafik, rincian, dan riwayatnya. tanpaGrafik: hanya angka ujinya yang baru datang. */
+function drawPola(kode, P, tanpaGrafik) {
+  const $ = id => document.getElementById(id) || createSafeDOMProxy(), { rp, pc, sel, warna: C } = SNY;
+  if (!P || P.H.close.length < 30) {
+    _patClear();
+    $('paChartHd').textContent = kode;
+    $('paDetail').innerHTML = `<p class="sny-kosong">${P ? `Baru ada ${P.H.close.length} hari bursa yang bisa dipakai, belum cukup untuk mencari pola.` : `Harga harian ${kode} belum ada.`} Pola emiten lain ada di daftar di bawah.</p>`;
+    $('paListHd').textContent = kode; snyTabel('paList', '<th></th>', [], 1, 'Belum ada.');
+    const w = document.getElementById('paChart')?.closest('.card'); if (w) w.style.display = 'none';
     return;
   }
-  if (body) body.style.display = '';
-  drawPola();
+  const w = document.getElementById('paChart')?.closest('.card'); if (w) w.style.display = '';
+  const { H, jadi, calon, piv } = P, n = H.close.length, kini = H.close[n - 1], tgl = i => trTgl(H.dates[i]);
+  const semua = [...calon.map((p, i) => ({ id: 'c' + i, p, calon: true })), ...jadi.map((p, i) => ({ id: 'j' + i, p, N: nasibPola(H, p) })).reverse()];
+  // yang dibuka lebih dulu: pola yang masih berjalan, lalu yang hampir tembus, lalu yang terakhir
+  const x = semua.find(s => s.id === PAT.pilih) || semua.find(s => s.N && ['baru', 'jalan'].includes(s.N.status)) || semua.find(s => s.calon && Math.abs(s.p.level / kini - 1) <= POLA.DEKAT) || semua.find(s => s.N) || semua[0] || null;
+  PAT.pilih = x ? x.id : null;
+  const dekatPivot = (t, atas) => piv.filter(v => v.t === t && n - v.i <= 250 && (atas ? v.p > kini : v.p < kini)).sort((a, b) => atas ? a.p - b.p : b.p - a.p)[0];
+  const tahan = dekatPivot('H', true), topang = dekatPivot('L', false);
+
+  /* ---------- rincian ---------- */
+  const baris = (k, v, c) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`, jarak = v => `${rp(v)} <i>${pc((v / kini - 1) * 100)}</i>`;
+  let isi = '';
+  if (x) {
+    const d = PAT_DEFS[x.p.type], [arah, wa] = patArah(d.dir), st = x.calon ? ['Belum tembus', 'amb'] : PAT_STATUS[x.N.status], u = patUji(x.p.type), berjalan = x.calon || ['baru', 'jalan'].includes(x.N.status);
+    const tulis = berjalan ? jarak : rp;
+    isi += `<div class="pa-nama"><b>${d.name}</b><span style="color:${wa}">${arah}</span><span style="color:${C[st[1]]}">${st[0]}</span></div><div class="pa-rinci">` +
+      baris(x.calon ? `Tembus kalau tutup di ${d.dir === 1 ? 'atas' : 'bawah'}` : `Tembus ${tgl(x.p.confirm)}`, tulis(x.p.level)) + baris('Target', tulis(x.p.target), C.grn) + baris('Batas gagal', tulis(x.p.batas), C.red) +
+      (!x.calon && x.N.masuk ? baris(`Harga ${tgl(x.p.confirm + 1)}`, rp(x.N.masuk)) + (['target', 'gagal'].includes(x.N.status) ? baris(st[0], tgl(x.N.i), C[st[1]]) : '') : '') + '</div>' +
+      (u ? `<p>Di semua emiten, ${trNum(u.kena, 0)}% dari ${trNum(u.n, 0)} ${d.name} sampai ke target sebelum gagal. Kalau harinya acak, ${trNum(u.acak, 0)}%.</p>` : '');
+  } else isi += `<div class="pa-nama"><b>Belum ada pola</b></div><p>Tidak ada pola yang memenuhi syarat di ${kode} sejak ${tgl(0)}.</p>`;
+  isi += `<div class="pa-rinci pa-dekat">` + baris('Harga terakhir', rp(kini)) + baris('Puncak terdekat di atas', tahan ? jarak(tahan.p) : 'tidak ada') + baris('Lembah terdekat di bawah', topang ? jarak(topang.p) : 'tidak ada') + '</div>';
+  $('paDetail').innerHTML = isi;
+
+  /* ---------- riwayat ---------- */
+  $('paListHd').textContent = `${kode} · ${tgl(0)} – ${tgl(n - 1)} · pencet baris untuk melihatnya di grafik`;
+  snyTabel('paList', '<th class="lt">Pola</th><th>Status</th><th>Level tembus</th><th>Target</th><th>Batas gagal</th><th>Return 20 hari</th>', semua.map(s => {
+    const d = PAT_DEFS[s.p.type], [arah, wa] = patArah(d.dir), st = s.calon ? ['Belum tembus', 'amb'] : PAT_STATUS[s.N.status], e = s.p.confirm + 1, r = !s.calon && e + 20 < n ? (H.close[e + 20] / H.close[e] - 1) * 100 : null;
+    return `<tr data-p="${s.id}" class="sny-baris${s.id === PAT.pilih ? ' on' : ''}"><td class="lt"><button type="button" class="sny-buka">${d.name}</button><span class="own-cls"><span style="color:${wa}">${arah}</span> · ${s.calon ? 'sedang terbentuk' : tgl(s.p.confirm)}</span></td>` +
+      sel(st[0] + (s.N && ['target', 'gagal'].includes(s.N.status) ? `<span class="own-cls">${tgl(s.N.i)}</span>` : ''), C[st[1]]) + sel(rp(s.p.level)) + sel(rp(s.p.target)) + sel(rp(s.p.batas)) + sel(s.calon ? '—' : r == null ? 'berjalan' : pc(r), r == null ? C.mut : r >= 0 ? C.grn : C.red) + '</tr>';
+  }), 8, `Tidak ada pola yang memenuhi syarat di ${kode} sejak ${tgl(0)}.`);
+  snyKlik('paList', id => { PAT.pilih = id; drawPola(kode, P); if (window.innerWidth < 1280) document.getElementById('paChart')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  $('paChartHd').textContent = x ? `${kode} · ${PAT_DEFS[x.p.type].name}` : `${kode} · 120 hari terakhir`;
+  if (tanpaGrafik && PAT.charts.length) return;
+
+  /* ---------- grafik ---------- */
+  _patClear();
+  const kanvas = document.getElementById('paChart'); if (typeof Chart === 'undefined' || !kanvas) return;
+  const hp = window.innerWidth <= 768, pts = x ? x.p.pts : piv.filter(v => n - v.i <= 120);
+  const sesudah = x && !x.calon ? Math.max(x.p.confirm + 25, (x.N.i ?? 0) + 10) : n - 1, akhir = n - 1 - sesudah < 40 ? n - 1 : sesudah;
+  const mulai = Math.max(0, x ? Math.min(pts[0].i - 12, akhir - 60) : n - 120), labels = H.dates.slice(mulai, akhir + 1), deret = f => labels.map((_, k) => f(mulai + k) ?? null);
+  const T = () => getTerminalChartTheme(), datar = (v, sejak, warna, dash = [5, 4]) => ({ type: 'line', data: deret(i => i >= sejak ? v : null), borderColor: warna, borderWidth: 1.3, borderDash: dash, pointRadius: 0, pointHoverRadius: 0, tooltip: false });
+  const titik = new Map(pts.map(v => [v.i, v.p])), setelah = x ? pts[pts.length - 1].i : mulai;
+  // segitiga simetris dan wedge ditembus di garis miringnya, jadi kedua garis itu yang digambar
+  const miring = x && ['symu', 'symd', 'fwedge', 'rwedge'].includes(x.p.type), ujung = x ? x.p.confirm ?? n - 1 : 0;
+  const lereng = (a, b) => ({ ...datar(null, 0, snyAmber), data: deret(i => i >= a.i && i <= ujung ? a.p + (b.p - a.p) * (i - a.i) / (b.i - a.i) : null) });
+  const garis = x
+    ? [...(miring ? [lereng(pts[0], pts[2]), lereng(pts[1], pts[3])] : [datar(x.p.level, pts[Math.min(1, pts.length - 1)].i, snyAmber)]), datar(x.p.target, setelah, snyWarna('up')), datar(x.p.batas, setelah, snyWarna('dn'))]
+    : [tahan && datar(tahan.p, mulai, snyWarna('dn')), topang && datar(topang.p, mulai, snyWarna('up'))].filter(Boolean);
+  const label = x ? [{ v: x.p.target, teks: 'Target ' + trNum(x.p.target, 0), warna: snyWarna('up') }, { v: x.p.level, teks: 'Tembus ' + trNum(x.p.level, 0), warna: snyAmber }, { v: x.p.batas, teks: 'Gagal ' + trNum(x.p.batas, 0), warna: snyWarna('dn') }]
+    : [tahan && { v: tahan.p, teks: 'Puncak ' + trNum(tahan.p, 0), warna: snyWarna('dn') }, topang && { v: topang.p, teks: 'Lembah ' + trNum(topang.p, 0), warna: snyWarna('up') }].filter(Boolean);
+  const isiY = [...labels.flatMap((_, k) => [H.low[mulai + k] ?? H.close[mulai + k], H.high[mulai + k] ?? H.close[mulai + k]]), ...label.map(l => l.v), ...pts.filter(v => v.i >= mulai).map(v => v.p)];
+  const bawahY = Math.min(...isiY), atasY = Math.max(...isiY), ruangY = (atasY - bawahY || atasY) * .06;
+  label.push({ v: H.close[akhir], teks: (akhir === n - 1 ? 'Kini ' : 'Tutup ') + trNum(H.close[akhir], 0), warna: snyWarna('text') });
+  try {
+    PAT.charts.push(new Chart(kanvas, {
+      type: 'bar',
+      data: { labels, datasets: [
+        { type: 'line', label: 'Tutup', data: deret(i => H.close[i]), borderColor: snyWarna('text'), backgroundColor: snyWarna('text'), borderWidth: hp ? 1.3 : 1.5, pointRadius: 0, pointHoverRadius: 3, tension: 0 },
+        { type: 'line', label: 'Pola', data: deret(i => titik.get(i)), borderColor: '#4d9fff', backgroundColor: '#4d9fff', borderWidth: hp ? 2 : 2.2, pointRadius: hp ? 3 : 3.5, pointHoverRadius: 4, spanGaps: true, tension: 0 },
+        ...(x && !x.calon ? [{ type: 'line', label: 'Tembus', data: deret(i => i === x.p.confirm ? H.close[i] : null), borderColor: snyAmber, backgroundColor: snyAmber, pointStyle: 'rectRot', pointRadius: hp ? 5 : 6, pointHoverRadius: 6, showLine: false }] : []),
+        ...garis,
+        { type: 'bar', label: 'Rentang', data: deret(i => H.high[i] != null && H.low[i] != null ? [H.low[i], H.high[i]] : null), backgroundColor: () => tintaGrafik(.22, .24), barPercentage: .5, categoryPercentage: 1, borderRadius: 0, borderSkipped: false },
+      ] },
+      plugins: [snyLabelKanan(() => label)],
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: hp ? 76 : 88, top: 6 } },
+        plugins: { legend: { display: false }, tooltip: { filter: c => c.raw != null && ['Tutup', 'Rentang'].includes(c.dataset.label), callbacks: { label: c => c.dataset.label === 'Tutup' ? ` Tutup: ${rp(c.raw)}` : ` Rentang: ${rp(c.raw[0])} – ${rp(c.raw[1])}` } } },
+        scales: { x: { ticks: { color: T().muted, maxTicksLimit: hp ? 4 : 8, maxRotation: 0 } }, y: { min: bawahY - ruangY, max: atasY + ruangY, afterBuildTicks: snySumbu, ticks: { autoSkip: false, color: T().muted, callback: v => trNum(v, 0) } } },
+      },
+    }));
+  } catch (e) { console.warn('paChart:', e); }
 }
 
-function drawPola() {
-  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
-  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: '#7a808c' };
-  const S = PAT.stats, H = S.horizons;
-  const pc = (v, d = 2) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + trNum(v, d) + '%';
-  const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : trNum(v, d);
-
-  /* ---------- tabel statistik lintas emiten ---------- */
-  if ($('paStats')) {
-    let t = '<tr><th class="lt">Pola</th><th>Arah</th><th>N</th>' +
-      H.map(h => `<th>Δ${h}h</th><th>t</th><th>Win</th>`).join('') + '</tr>';
-    S.rows.forEach(r => {
-      t += `<tr><td class="lt">${r.name}</td>` +
-        `<td class="v" style="color:${r.dir === 1 ? C.grn : C.red}">${r.dir === 1 ? 'Bullish' : 'Bearish'}</td>` +
-        `<td class="v">${r.n}</td>`;
-      H.forEach(hz => {
-        const x = r.h[hz];
-        if (!x) { t += '<td class="v">—</td><td class="v">—</td><td class="v">—</td>'; return; }
-        const sig = x.t != null && Math.abs(x.t) >= 2;
-        const col = sig ? (x.excess >= 0 ? C.grn : C.red) : 'var(--text-dim)';
-        t += `<td class="v" style="color:${col}">${pc(x.excess)}</td>` +
-          `<td class="v" style="color:${x.thin ? C.amb : col}">${x.thin ? '<span class="qt-warn">N kecil</span>' : nf(x.t) + (sig ? '*' : '')}</td>` +
-          `<td class="v" style="color:${x.win >= 50 ? C.grn : C.red}">${x.win.toLocaleString('id-ID', _D0)}%</td>`;
-      });
-      t += '</tr>';
-    });
-    t += `<tr class="qt-base"><td class="lt">Baseline (semua hari)</td><td class="v">—</td><td class="v">—</td>` +
-      H.map(h => {
-        const baseline = S.base[h];
-        return `<td class="v">${baseline ? pc(baseline.mean) : '—'}</td><td class="v">—</td><td class="v">${baseline ? baseline.win.toLocaleString('id-ID', _D0) + '%' : '—'}</td>`;
-      }).join('') + '</tr>';
-    $('paStats').innerHTML = t;
+/* Dua kartu lintas emiten: pola yang baru terbentuk, dan uji semua jenis pola. */
+function drawPolaSemua() {
+  const $ = id => document.getElementById(id) || createSafeDOMProxy(), { rp, pc, sel, warna: C } = SNY, S = SINYAL.data;
+  if (!S) {
+    const pesan = SINYAL.gagal || 'Mengambil daftar…';
+    ['paBaru', 'paStats'].forEach(id => snyTabel(id, '<th></th>', [], 1, pesan)); $('paBaruPil').innerHTML = ''; $('paBaruHd').textContent = 'semua emiten'; $('paSummary').innerHTML = '';
+    return;
   }
+  const { baru, calon, uji } = S.pola, pilih = PAT.saring, dir = p => PAT_DEFS[p.p].dir;
+  const PIL = [['baru', `Baru tembus (${baru.length})`], ['calon', `Hampir tembus (${calon.length})`], ['naik', `Naik (${[...baru, ...calon].filter(p => dir(p) === 1).length})`], ['turun', `Turun (${[...baru, ...calon].filter(p => dir(p) === -1).length})`]];
+  $('paBaruPil').innerHTML = SNY.pil(PIL, pilih); snyKlik('paBaruPil', k => { PAT.saring = k; SNY_PENUH.delete('paBaru'); drawPolaSemua(); });
+  $('paBaruHd').textContent = `sampai ${trTgl(S.terakhir)} · transaksi rata-rata di atas Rp1 B sehari`;
+  const daftar = pilih === 'baru' ? baru : pilih === 'calon' ? calon : [...baru, ...calon].filter(p => dir(p) === (pilih === 'naik' ? 1 : -1));
+  snyTabel('paBaru', '<th class="lt">Emiten</th><th>Status</th><th>Harga</th><th>Level tembus</th><th>Target</th><th>Batas gagal</th><th>Riwayat kena target</th>', daftar.map(p => {
+    const d = PAT_DEFS[p.p], [arah, wa] = patArah(d.dir), st = p.st ? PAT_STATUS[p.st] : ['Belum tembus', 'amb'], u = patUji(p.p), j = v => `<span class="own-cls">${pc((v / p.h - 1) * 100)}</span>`;
+    return `<tr>${SNY.emiten(p, `${d.name.replace(/ (Naik|Turun)$/, '')} · <span style="color:${wa}">${arah}</span>`)}` + sel(st[0] + (p.t ? `<span class="own-cls">${trTgl(p.t)}</span>` : ''), C[st[1]]) + sel(rp(p.h)) + sel(rp(p.lv) + j(p.lv)) + sel(rp(p.tg) + j(p.tg)) + sel(rp(p.bt) + j(p.bt)) + sel(u ? `${trNum(u.kena, 0)}%<span class="own-cls">acak ${trNum(u.acak, 0)}%</span>` : '—') + '</tr>';
+  }), 10, 'Tidak ada pola di pilihan ini.');
+  snyKlik('paBaru');
 
-  /* ---------- pola pada emiten aktif ---------- */
-  const D = RISKDATA[active] ? rdDeriv(RISKDATA[active]) : null;
-  if ($('paListHd')) $('paListHd').textContent = D
-    ? (D.is_dummy ? active + ' memakai data demo — pola tidak bermakna' : active + ' · ' + D.dates[0] + ' – ' + D.dates[D.dates.length - 1])
-    : active + ' tidak punya data harga';
-  if ($('paList')) {
-    if (!D) { $('paList').innerHTML = '<tr><td class="lt" colspan="7">Tidak ada data harga.</td></tr>'; }
-    else {
-      const found = detectPatterns(D).slice().reverse();
-      PAT.lastList = found;
-      if (!found.length) $('paList').innerHTML = '<tr><td class="lt" colspan="7">Tidak ada pola terdeteksi pada rentang ini.</td></tr>';
-      else {
-        let t = '<tr><th class="lt">Tanggal konfirmasi</th><th class="lt">Pola</th><th>Arah</th><th>Level tembus</th>' +
-          H.map(h => `<th>Hasil ${h}h</th>`).join('') + '</tr>';
-        found.slice(0, 25).forEach(p => {
-          const d = PAT_DEFS[p.type];
-          t += `<tr><td class="lt">${D.dates[p.confirm]}</td><td class="lt">${d.name}</td>` +
-            `<td class="v" style="color:${d.dir === 1 ? C.grn : C.red}">${d.dir === 1 ? 'Bullish' : 'Bearish'}</td>` +
-            `<td class="v">${Math.round(p.level).toLocaleString('id-ID')}</td>`;
-          H.forEach(hz => {
-            const i = p.confirm;
-            if (i + hz >= D.close.length) { t += '<td class="v" style="color:var(--text-dim)">berjalan</td>'; return; }
-            const r = (D.close[i + hz] / D.close[i] - 1) * 100;
-            const eff = d.dir === 1 ? r : -r;      // dinilai dari sisi posisi yang disarankan pola
-            t += `<td class="v" style="color:${eff >= 0 ? C.grn : C.red}">${pc(eff, 1)}</td>`;
-          });
-          t += '</tr>';
-        });
-        $('paList').innerHTML = t;
-        if ($('paListNote')) $('paListNote').textContent =
-          `${found.length} pola terdeteksi · menampilkan 25 terbaru · kolom hasil dinilai dari arah yang disarankan pola (bearish = posisi jual)`;
-      }
-    }
-  }
-
-  /* ---------- ringkasan ---------- */
-  if ($('paSummary')) {
-    const sig = [];
-    S.rows.forEach(r => H.forEach(hz => { const x = r.h[hz]; if (x && !x.thin && x.t != null && Math.abs(x.t) >= 2) sig.push({ ...r, hz, ...x }); }));
-    const best = S.rows.map(r => ({ r, x: r.h[H[0]] })).filter(o => o.x && !o.x.thin).sort((a, b) => b.x.t - a.x.t)[0];
-    const worst = S.rows.map(r => ({ r, x: r.h[H[0]] })).filter(o => o.x && !o.x.thin).sort((a, b) => a.x.t - b.x.t)[0];
-    const totN = S.rows.reduce((a, r) => a + r.n, 0);
-    let s = '';
-    if ($('paInfo')) $('paInfo').innerHTML = `<p><b>Cara ujinya</b>: pola dicari dari deret pivot zigzag dengan ambang mengikuti volatilitas emiten, lalu dicatat titik <b>konfirmasi</b> — bar saat harga menembus neckline atau resistensi. ` +
-      `Return dihitung setelah titik itu, jadi tidak ada informasi masa depan yang dipakai. Pola bearish dinilai dari sisi posisi jual, sehingga angka positif berarti pola bekerja.</p>`;
-    s += `<p><b>Hasil.</b> ${totN.toLocaleString('id-ID')} pola ditemukan pada ${S.universe} emiten berdata asli. ` +
-      (sig.length
-        ? `<b>${sig.length}</b> kombinasi pola×horizon mencapai |t| ≥ 2: ` + sig.slice(0, 3).map(x => `${x.name} ${x.hz} hari (${pc(x.excess)}, t=${nf(x.t)})`).join('; ') + '.'
-        : `<b>Tidak ada</b> yang mencapai |t| ≥ 2 terhadap baseline. Kelebihan return yang muncul masih dalam rentang yang bisa dihasilkan kebetulan.`) + '</p>';
-    if (best && worst) {
-      s += `<p><b>Yang paling menjanjikan</b> pada horizon ${H[0]} hari adalah <b>${best.r.name}</b> (${pc(best.x.excess)} di atas baseline, win rate ${best.x.win.toLocaleString('id-ID', _D0)}%, t=${nf(best.x.t)}) — ` +
-        `arahnya benar tetapi belum cukup kuat untuk dipakai sendirian. ` +
-        `Sebaliknya <b>${worst.r.name}</b> justru bergerak melawan arah yang dijanjikan (${pc(worst.x.excess)}, t=${nf(worst.x.t)}).</p>`;
-    }
-    s += `<div class="srcline">Ambang ayunan zigzag mengikuti volatilitas tiap emiten (3× deviasi harian, dibatasi 4%–18%), tiap kaki pola minimal 8 bar, rentang minimal 25 bar (H&S 40 bar), dan pola yang konfirmasinya berdekatan digabung agar satu gerakan tidak dihitung berkali-kali. Pola dengan N &lt; 10 tidak dihitung t-nya. ` +
-      `pola chart pada dasarnya subjektif, dan angka di atas berlaku untuk definisi ini saja. Return tumpang tindih, sehingga t memakai N efektif = N/horizon.</div>`;
-    $('paSummary').innerHTML = s;
-  }
+  const ada = uji.filter(u => u.n).sort((a, b) => (b.z ?? -99) - (a.z ?? -99)), bintang = ([m, z]) => sel(pc(m) + (z != null && Math.abs(z) >= POLA.KUAT ? '*' : ''), z != null && Math.abs(z) >= POLA.KUAT ? (m > 0 ? C.grn : C.red) : C.mut);
+  snyTabel('paStats', '<th class="lt">Pola</th><th>Kena target</th><th>Kalau acak</th><th>Penilaian</th><th>Gagal</th><th>Jumlah</th>' + POLA.HORIZON.map(h => `<th>${h} hari vs pasar</th>`).join(''), ada.map(u => {
+    const d = PAT_DEFS[u.type], [arah, wa] = patArah(d.dir), [nilai, wn] = patNilai(u);
+    return `<tr><td class="lt">${d.name}<span class="own-cls" style="color:${wa}">${arah}</span></td>` + sel(trNum(u.kena, 0) + '%') + sel(trNum(u.acak, 0) + '%', C.mut) + sel(nilai, wn) + sel(trNum(u.gagal, 0) + '%') + sel(trNum(u.n, 0)) + u.r.map(bintang).join('') + '</tr>';
+  }), 99, 'Belum ada.');
+  const kuat = ada.filter(u => u.z >= POLA.KUAT), lemah = ada.filter(u => u.z != null && Math.abs(u.z) < POLA.KUAT), nama = a => a.map(u => PAT_DEFS[u.type].name).join(', ');
+  $('paSummary').innerHTML = `<p><b>Hasil.</b> ${trNum(ada.reduce((a, u) => a + u.n, 0), 0)} pola di ${trNum(S.hitung.emiten, 0)} emiten sejak ${trBln(S.dari)}. ` +
+    (kuat.length ? `Yang sampai ke target lebih sering daripada hari acak: ${nama(kuat)}. ` : 'Tidak ada pola yang sampai ke target lebih sering daripada hari acak. ') +
+    (lemah.length ? `${lemah.length} pola lain selisihnya masih bisa karena kebetulan.` : '') + '</p>' +
+    `<p class="sny-catat">Pola turun hanya tanda waspada, karena short ritel di IDX tidak praktis. Belum termasuk biaya transaksi. Hasil masa lalu bukan jaminan dan bukan rekomendasi.</p>`;
 }
-
 
 /* ---------- filter rentang per kartu ----------
    Chart menyimpan salinan data penuh sekali, lalu tombol rentang cukup

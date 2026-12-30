@@ -115,7 +115,8 @@ class PrivateResearchAndTerminalTest extends TestCase
     {
         file_put_contents($this->temporary.'/app/terminal/avenir-terminal-data.js', 'window.test = true;');
         file_put_contents($this->temporary.'/app/terminal/terminal-data/TEST.json', '{}');
-        $paths = ['/api/terminal/assets/data.js', '/api/terminal/assets/engine.js', '/api/terminal/assets/ticker/TEST.json'];
+        file_put_contents($this->temporary.'/app/terminal/sinyal.json', '{}');
+        $paths = ['/api/terminal/assets/data.js', '/api/terminal/assets/engine.js', '/api/terminal/assets/sinyal.json', '/api/terminal/assets/ticker/TEST.json'];
         foreach ([...$paths, '/api/terminal/flow-sme/TEST'] as $path) {
             $this->getJson($path)->assertUnauthorized();
         }

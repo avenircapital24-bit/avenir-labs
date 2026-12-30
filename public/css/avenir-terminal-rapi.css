@@ -558,3 +558,49 @@ html[data-theme="light"] {
   --sk-tombol: #FFFFFF; --sk-wadah: #F1F5F9; --sk-aktif: #FFFFFF; --sk-aktif-teks: #0F172A; --sk-aktif-bayang: 0 1px 2px rgba(0, 0, 0, .08); --sk-jejak: #E2E8F0;
   --sk-tip: rgba(15, 23, 42, .95); --sk-lembar: #FFFFFF; --sk-lembar-tepi: #E2E8F0; --sk-lembar-tombol: #F8FAFC; --sk-layar: #FFFFFF;
 }
+
+/* ---------- Algo dan Pola: strategi yang dipilih, daftar semua emiten, rincian pola ---------- */
+.terminal-page-wrapper .shell .alg-tanpa .alg-em { display: none !important; }
+.terminal-page-wrapper .alg-pilih { grid-column: 1 / -1; min-width: 0; }
+.terminal-page-wrapper .alg-pilih .tg-sec { margin-bottom: 8px; }
+.terminal-page-wrapper .alg-pil-kiri { align-self: flex-start; margin: 0 0 10px !important; }
+.terminal-page-wrapper .sny-saring { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; min-width: 0; }
+.terminal-page-wrapper :is(#algPil, #algSemuaPil, #paBaruPil, #algSemuaArah, #algBulanPil, #algKurvaPil) button { flex: 0 0 auto; white-space: nowrap; }
+.terminal-page-wrapper :is(#v-algo, #v-pola) .qt-scroll { max-height: none; }
+.terminal-page-wrapper :is(#algPos, #algBoard, #algTrx, #algSemua, #paList, #paBaru, #paStats) td .own-cls { display: block; margin-top: 2px; color: var(--text-dim); font-weight: 400; }
+.terminal-page-wrapper .sny-baris { cursor: pointer; }
+.terminal-page-wrapper .sny-baris.on > td { background: color-mix(in srgb, var(--green) 9%, transparent) !important; }
+.terminal-page-wrapper :is(.sny-em, .sny-buka) { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
+.terminal-page-wrapper .sny-em { color: var(--green); }
+.terminal-page-wrapper :is(.sny-em, .sny-buka):hover { text-decoration: underline; }
+.terminal-page-wrapper .sny-lagi { width: 100%; height: 34px; margin-top: 8px; background: transparent; border: 1px solid var(--border); border-radius: var(--tr-r); color: var(--text-dim); font-size: 12.5px; cursor: pointer; }
+.terminal-page-wrapper .sny-lagi:hover { color: var(--text); }
+.terminal-page-wrapper td.sny-kosong, .terminal-page-wrapper .sny-kosong { white-space: normal !important; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.terminal-page-wrapper .alg-ringkas4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+.terminal-page-wrapper .alg-ringkas4 span { display: block; font-size: 11px; color: var(--text-dim); }
+.terminal-page-wrapper .alg-ringkas4 b { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.terminal-page-wrapper .alg-bulan { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+.terminal-page-wrapper .shell .alg-bulan :is(tr, th, td) { background: transparent !important; border: 0 !important; }
+.terminal-page-wrapper .shell .alg-bulan :is(th, td) { padding: 0 !important; }
+.terminal-page-wrapper .shell .alg-bulan :is(th, td) { font-size: 11.5px !important; letter-spacing: 0 !important; }
+.terminal-page-wrapper .shell .alg-bulan .alg-kotak { font-size: 11.5px !important; }
+.terminal-page-wrapper .shell #algBoard td .own-cls.alg-latih { color: var(--green); }
+.terminal-page-wrapper .shell p.sny-catat { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.terminal-page-wrapper .alg-bulan th { font-size: 11.5px; font-weight: 500; color: var(--text-dim); padding: 0 0 2px; text-align: center; }
+.terminal-page-wrapper .alg-bulan :is(th:first-child, td.lbl) { width: 38px; text-align: left; font-size: 11.5px; color: var(--text-dim); }
+.terminal-page-wrapper .alg-bulan td { padding: 0; }
+.terminal-page-wrapper .alg-kotak { height: 24px; line-height: 24px; border-radius: 3px; text-align: center; font-size: 11.5px; color: var(--text); overflow: hidden; }
+.terminal-page-wrapper .alg-kotak.tebal { font-weight: 700; }
+.terminal-page-wrapper .alg-bulan .jumlah td { padding-top: 4px; }
+.terminal-page-wrapper .pa-nama { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.terminal-page-wrapper .pa-nama b { font-size: 17px; font-weight: 700; color: var(--text); flex: 1 1 100%; }
+.terminal-page-wrapper .pa-rinci > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: 13px; }
+.terminal-page-wrapper .pa-rinci span { color: var(--text-dim); }
+.terminal-page-wrapper .pa-rinci b { font-weight: 600; color: var(--text); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.terminal-page-wrapper .pa-rinci i { display: inline-block; min-width: 52px; font-style: normal; font-weight: 400; color: var(--text-dim); }
+.terminal-page-wrapper .pa-dekat { margin-top: 4px; }
+.terminal-page-wrapper :is(#paDetail, #paSummary) p { margin: 10px 0; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+.terminal-page-wrapper :is(#paDetail, #paSummary) p b { color: var(--text); }
+.terminal-page-wrapper .shell .qt-table:has(td.sny-kosong) { width: 100% !important; min-width: 0 !important; }
+.terminal-page-wrapper :is(#algSemuaPil, #algSemuaArah, #paBaruPil, .sny-lagi):empty { display: none !important; }
+@media (max-width: 859px) { .terminal-page-wrapper .alg-pilih { margin: 0 0 10px; } .terminal-page-wrapper .alg-kotak { height: 27px; line-height: 27px; font-size: 12px; } .terminal-page-wrapper .rsk-cw.h360 { height: 300px !important; } }
