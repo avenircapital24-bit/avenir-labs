@@ -244,6 +244,30 @@ class LaporanKeuanganTest extends TestCase
         $this->assertSame('kini', $kas['penerimaan_bunga']['tahan'][0]);
     }
 
+    /** PTRO: "Pendapatan keuangan" di laporan 3M, "Pendapatan bunga" di laporan berikutnya, untuk akun yang sama. */
+    public function test_akun_yang_berganti_nama_dihitung_kuartalnya_kecuali_memang_dua_akun(): void
+    {
+        $isi = function (float $x, array $akun) {
+            $isi = $this->isiFile($x, 25 * $x);
+            array_splice($isi['1312000'], 4, 0, array_map(fn ($nama, $v) => [1, $nama, ...(array) $v], array_keys($akun), $akun));
+
+            return $isi;
+        };
+        $this->masukkan(2026, 'I', $isi(1, ['Pendapatan keuangan' => 502]));
+        $this->masukkan(2026, 'II', $isi(3, ['Pendapatan bunga' => 1734]));
+        [, $laba] = $this->baris('kuartalan', 'income');
+        $this->assertSame([1232e6, null], [$laba['pendapatan_bunga']['nilai'][0], $laba['pendapatan_keuangan']['nilai'][0]]);
+        $this->assertSame([null, 502e6], [$laba['pendapatan_bunga']['nilai'][1], $laba['pendapatan_keuangan']['nilai'][1]], 'laporan 3M tetap dengan nama aslinya');
+        $this->assertEmpty(array_filter(array_column($laba, 'tahan')));
+
+        // Pernah terisi keduanya di satu laporan: dua akun yang berbeda.
+        DB::table('fs_filings')->where('quarter', 'Q2')->update(['is_current_published' => false]);
+        $this->masukkan(2026, 'II', $isi(3, ['Pendapatan bunga' => [1734, 40], 'Pendapatan keuangan' => [null, 90]]));
+        [, $laba] = $this->baris('kuartalan', 'income');
+        $this->assertSame(['lalu', 'kini'], [$laba['pendapatan_bunga']['tahan'][0], $laba['pendapatan_keuangan']['tahan'][0]]);
+        $this->assertNull($laba['pendapatan_bunga']['nilai'][0]);
+    }
+
     public function test_akun_yang_hanya_bisa_bertambah_tidak_tampil_minus_saat_isinya_berubah(): void
     {
         $this->masukkan(2026, 'I', $this->isiFile(1));

@@ -23,6 +23,8 @@ class PembacaLaporan
     private const URUT = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4];
     private const BULAN = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     private const POS_LAINNYA = '/^(pendapatan|beban)( operasional| usaha)? lainnya/iu';
+    /** Dua nama yang dipakai bergantian untuk satu akun, lihat samakanNama(). */
+    private const PADANAN = [['pendapatan_bunga', 'pendapatan_keuangan']];
     private const MAKS = ['tahunan' => 10, 'kuartalan' => 20, 'kumulatif' => 20];
 
     public function ambil(string $kode, string $periode = 'tahunan', ?string $mataUang = null): array
@@ -35,7 +37,7 @@ class PembacaLaporan
         // Ringkasan mengisi periode yang xlsx-nya tidak ada, jadi simpanannya diperbarui juga kalau ringkasannya berubah.
         $ringkas = Schema::hasTable('emiten_financials') ? DB::table('emiten_financials')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first() : null;
 
-        return Cache::remember("laporan_keuangan_14_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_15_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -276,6 +278,9 @@ class PembacaLaporan
         [$baris, $tabel] = $this->gabung($jenis, $lembar, $ringkasan);
         [$kolom, $kosong] = $this->kolom($jenis, $tabel, $periode);
         $kolom = array_slice($kolom, 0, self::MAKS[$periode]);
+        if ($jenis === 'income') {
+            $this->samakanNama($lembar, $kolom, $tabel);
+        }
 
         $sejakAkhir = false;
         foreach ($baris as $k => &$r) {
@@ -428,6 +433,49 @@ class PembacaLaporan
         }
 
         return [$kolom, $kosong];
+    }
+
+    /**
+     * PTRO menulis "Pendapatan keuangan" di 3M dan 6M, lalu "Pendapatan bunga" di 9M dan 12M, untuk akun yang sama. Kuartalnya dihitung dengan nama di laporan
+     * terakhir kalau pergantiannya terjadi tepat di antara dua laporan itu dan angka sejak awal tahunnya tidak turun. Tidak berlaku untuk emiten yang pernah mengisi
+     * keduanya di satu laporan, atau yang angkanya untuk periode yang sama berbeda di bawah kedua nama itu, karena di sana keduanya akun yang berbeda.
+     */
+    private function samakanNama(array $lembar, array &$kolom, array &$tabel): void
+    {
+        foreach (self::PADANAN as $nama) {
+            $isi = [];
+            foreach ($lembar as $s) {
+                foreach (['b' => 0, 'c' => 1] as $n => $mundur) {
+                    $ada = array_filter(array_map(fn ($k) => $s['baris'][$k][$n] ?? null, array_combine($nama, $nama)));
+                    if (count($ada) > 1 || preg_match('/^[4568]/', (string) $s['lembar'])) {
+                        continue 3;
+                    }
+                    foreach ($ada as $k => $v) {
+                        $isi[($s['tahun'] - $mundur) * 4 + $s['q']][] = [$k, $v, $s['skala']];
+                    }
+                }
+            }
+            foreach ($isi as $x) {
+                if (count($x) > 1 && $x[0][0] !== $x[1][0] && abs($x[0][1] - $x[1][1]) > 2 * max($x[0][2], $x[1][2], 500)) {
+                    continue 2;
+                }
+            }
+            foreach ($kolom as &$p) {
+                if ($p['kurangi'] === null || self::ringkasan($p, $tabel)) {
+                    continue;
+                }
+                $kini = array_values(array_filter($nama, fn ($k) => ($tabel[$p['idx']]['baris'][$k]['v'] ?? 0) != 0));
+                $lalu = array_values(array_filter($nama, fn ($k) => ($tabel[$p['kurangi']]['baris'][$k]['v'] ?? 0) != 0));
+                if (count($kini) === 1 && count($lalu) === 1 && $kini !== $lalu && !self::menyusut($tabel[$p['idx']]['baris'][$kini[0]]['v'], $tabel[$p['kurangi']]['baris'][$lalu[0]]['v'])) {
+                    // Hanya untuk pengurang kolom ini. Laporan sebelumnya sendiri tetap tampil dengan nama aslinya.
+                    $salinan = $tabel[$p['kurangi']];
+                    $salinan['baris'][$kini[0]] = $salinan['baris'][$lalu[0]];
+                    unset($salinan['baris'][$lalu[0]]);
+                    $tabel[$p['kurangi'] = "{$p['kurangi']}:{$p['idx']}"] = $salinan;
+                }
+            }
+            unset($p);
+        }
     }
 
     /** Kolom yang angkanya, atau pengurangnya, dari ringkasan. */
