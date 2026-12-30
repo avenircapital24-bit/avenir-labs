@@ -174,13 +174,13 @@ class InvezgoApiService
                 $this->consecutive429Count++;
                 Log::warning("InvezgoApiService: Quota / Rate limit exceeded (429) for {$cleanSymbol}. Consecutive 429: {$this->consecutive429Count}");
             } else {
-                Log::error("InvezgoApiService error [{$response->status()}] for {$cleanSymbol}: " . $response->body());
+                Log::error("InvezgoApiService error [{$response->status()}] for {$cleanSymbol}: " . KunciApi::untukLog($response->body(), $this->apiKey));
             }
 
             return [];
 
         } catch (\Throwable $e) {
-            Log::error("InvezgoApiService exception for {$cleanSymbol}: " . $e->getMessage());
+            Log::error("InvezgoApiService exception for {$cleanSymbol}: " . KunciApi::untukLog($e->getMessage(), $this->apiKey));
             return [];
         }
     }

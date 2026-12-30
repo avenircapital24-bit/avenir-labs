@@ -37,6 +37,12 @@ class SectorsApiService
         return ['Authorization' => $key];
     }
 
+    /** Balasan Sectors bisa menyebut kunci yang dikirim. */
+    private function aman(?string $pesan): ?string
+    {
+        return KunciApi::untukLog($pesan, $this->apiKeys);
+    }
+
     protected function rotateKey(): bool
     {
         if ($this->currentKeyIndex < count($this->apiKeys) - 1) {
@@ -176,12 +182,12 @@ class SectorsApiService
                 } else {
                     Log::warning("SectorsApiService: failed to fetch index [{$code}]", [
                         'status' => $response?->status(),
-                        'body'   => $response?->body(),
+                        'body'   => $this->aman($response?->body()),
                     ]);
                 }
             }
         } catch (\Throwable $e) {
-            Log::error('SectorsApiService::fetchIndexSnapshots exception: ' . $e->getMessage());
+            Log::error('SectorsApiService::fetchIndexSnapshots exception: ' . $this->aman($e->getMessage()));
             $this->logSync('index_daily', 'failed', $creditsUsed, $startedAt, $e->getMessage());
             throw $e;
         }
@@ -256,12 +262,12 @@ class SectorsApiService
                 } else {
                     Log::warning("SectorsApiService: failed to fetch sector index [{$code}]", [
                         'status' => $response?->status(),
-                        'body'   => $response?->body(),
+                        'body'   => $this->aman($response?->body()),
                     ]);
                 }
             }
         } catch (\Throwable $e) {
-            Log::error('SectorsApiService::fetchSectorIndices exception: ' . $e->getMessage());
+            Log::error('SectorsApiService::fetchSectorIndices exception: ' . $this->aman($e->getMessage()));
             $this->logSync('sector_daily', 'failed', $creditsUsed, $startedAt, $e->getMessage());
             throw $e;
         }
@@ -318,7 +324,7 @@ class SectorsApiService
 
             $this->logSync('top_changes', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response');
         } catch (\Throwable $e) {
-            Log::error('SectorsApiService::fetchTopMovers exception: ' . $e->getMessage());
+            Log::error('SectorsApiService::fetchTopMovers exception: ' . $this->aman($e->getMessage()));
             $this->logSync('top_changes', 'failed', 1, $startedAt, $e->getMessage());
             throw $e;
         }
@@ -355,7 +361,7 @@ class SectorsApiService
 
             $this->logSync('most_traded', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response');
         } catch (\Throwable $e) {
-            Log::error('SectorsApiService::fetchMostTraded exception: ' . $e->getMessage());
+            Log::error('SectorsApiService::fetchMostTraded exception: ' . $this->aman($e->getMessage()));
             $this->logSync('most_traded', 'failed', 1, $startedAt, $e->getMessage());
             throw $e;
         }
@@ -391,7 +397,7 @@ class SectorsApiService
                 if (is_array($data)) return $data;
             }
         } catch (\Throwable $e) {
-            Log::error('fetchTopBrokers exception: ' . $e->getMessage());
+            Log::error('fetchTopBrokers exception: ' . $this->aman($e->getMessage()));
         }
         return [];
     }
@@ -420,7 +426,7 @@ class SectorsApiService
                 if (is_array($data) && count($data) > 0 && !isset($data['results'])) return $data;
             }
         } catch (\Throwable $e) {
-            Log::error('fetchCompaniesUniverse exception: ' . $e->getMessage());
+            Log::error('fetchCompaniesUniverse exception: ' . $this->aman($e->getMessage()));
         }
         return [];
     }
@@ -447,7 +453,7 @@ class SectorsApiService
 
             $this->logSync('company_report', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response / limit exceeded');
         } catch (\Throwable $e) {
-            Log::error("SectorsApiService::fetchCompanyReport exception for {$cleanSymbol}: " . $e->getMessage());
+            Log::error("SectorsApiService::fetchCompanyReport exception for {$cleanSymbol}: " . $this->aman($e->getMessage()));
             $this->logSync('company_report', 'failed', 1, $startedAt, $e->getMessage());
         }
 
@@ -478,7 +484,7 @@ class SectorsApiService
 
             $this->logSync('company_quarterly_financials', 'failed', 0, $startedAt, $response ? $response->body() : 'Null response / limit exceeded');
         } catch (\Throwable $e) {
-            Log::error("SectorsApiService::fetchCompanyQuarterlyFinancials exception for {$cleanSymbol}: " . $e->getMessage());
+            Log::error("SectorsApiService::fetchCompanyQuarterlyFinancials exception for {$cleanSymbol}: " . $this->aman($e->getMessage()));
             $this->logSync('company_quarterly_financials', 'failed', 1, $startedAt, $e->getMessage());
         }
 
@@ -756,7 +762,7 @@ class SectorsApiService
                     }
                 }
             } catch (\Throwable $e) {
-                Log::error("fetchYFinanceRealtimeChart exception for {$yahooSymbol}: " . $e->getMessage());
+                Log::error("fetchYFinanceRealtimeChart exception for {$yahooSymbol}: " . KunciApi::untukLog($e->getMessage(), $rapidKey));
             }
 
             return ['success' => false, 'symbol' => $yahooSymbol, 'candles' => []];
@@ -811,7 +817,7 @@ class SectorsApiService
                 });
 
                 if (!$response || !$response->successful()) {
-                    $errBody = $response ? $response->body() : 'no response';
+                    $errBody = $response ? $this->aman($response->body()) : 'no response';
                     Log::warning("fetchBrokerSummaryBySymbol [{$symbol}] {$chunkStart}→{$chunkEnd}: HTTP error — {$errBody}");
                     $this->logSync("broker-summary/{$symbol}", 'error', 1, $startedAt, $errBody);
                     continue;
@@ -846,7 +852,7 @@ class SectorsApiService
                 $this->logSync("broker-summary/{$symbol}", 'success', 1, $startedAt);
 
             } catch (\Throwable $e) {
-                Log::error("fetchBrokerSummaryBySymbol [{$symbol}] exception: " . $e->getMessage());
+                Log::error("fetchBrokerSummaryBySymbol [{$symbol}] exception: " . $this->aman($e->getMessage()));
                 $this->logSync("broker-summary/{$symbol}", 'error', 0, $startedAt, $e->getMessage());
             }
         }
@@ -872,10 +878,10 @@ class SectorsApiService
                 'credits_used'  => $credits,
                 'started_at'    => $startedAt,
                 'completed_at'  => now(),
-                'error_message' => $error,
+                'error_message' => $this->aman($error),
             ]);
         } catch (\Throwable $e) {
-            Log::error('SectorsApiService::logSync failed: ' . $e->getMessage());
+            Log::error('SectorsApiService::logSync failed: ' . $this->aman($e->getMessage()));
         }
     }
 }

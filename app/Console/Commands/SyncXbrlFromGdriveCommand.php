@@ -74,26 +74,25 @@ class SyncXbrlFromGdriveCommand extends Command
         ];
         if ($localDir !== '') {
             $cmd[] = '--local-dir=' . $localDir;
-        } else {
-            $cmd[] = '--api-key=' . $apiKey;
         }
         if (!empty($targetTickers)) {
             $cmd[] = '--tickers=' . implode(',', $targetTickers);
         }
 
         $this->info('Mengambil daftar & mengunduh file XBRL...');
-        $process = new Process($cmd);
+        // Lewat lingkungan, bukan argumen: baris perintah tampil di daftar proses dan ikut di pesan galat batas waktu
+        $process = new Process($cmd, null, $localDir === '' ? ['GOOGLE_DRIVE_API_KEY' => $apiKey] : null);
         $process->setTimeout(1800);
         $process->run();
 
         if (!$process->isSuccessful()) {
-            $this->error('Gagal menjalankan sync_xbrl_from_gdrive.py: ' . ($process->getErrorOutput() ?: $process->getOutput()));
+            $this->error('Gagal menjalankan sync_xbrl_from_gdrive.py: ' . \App\Services\KunciApi::untukLog($process->getErrorOutput() ?: $process->getOutput(), $apiKey));
             return self::FAILURE;
         }
 
         $payload = json_decode($process->getOutput(), true);
         if (!is_array($payload) || ($payload['status'] ?? '') !== 'ok') {
-            $this->error('Respon tidak valid: ' . ($payload['error'] ?? $process->getOutput()));
+            $this->error('Respon tidak valid: ' . \App\Services\KunciApi::untukLog((string) ($payload['error'] ?? $process->getOutput()), $apiKey));
             return self::FAILURE;
         }
 

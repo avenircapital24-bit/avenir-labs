@@ -76,7 +76,7 @@ class GeminiService
                 break;
             }
             $lastStatus = $response->status();
-            Log::warning('Gemini API error', ['model' => $model, 'status' => $lastStatus, 'body' => mb_substr($response->body(), 0, 300)]);
+            Log::warning('Gemini API error', ['model' => $model, 'status' => $lastStatus, 'body' => KunciApi::untukLog($response->body(), $this->apiKey, 300)]);
             if (!in_array($lastStatus, [429, 500, 503], true)) {
                 break;
             }

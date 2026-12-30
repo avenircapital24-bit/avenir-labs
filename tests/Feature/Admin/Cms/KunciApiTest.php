@@ -138,6 +138,68 @@ class KunciApiTest extends CmsTestCase
         }
     }
 
+    /** Layanan yang menolak sambil menyebut kuncinya: balasannya dicatat, kuncinya tidak. */
+    public function test_kunci_tidak_ikut_tercatat_saat_layanan_menyebutnya(): void
+    {
+        foreach (array_keys(KunciApi::LAYANAN) as $id) {
+            KunciApi::simpan($id, 'Rahasia/'.$id.'+0123456789==');
+        }
+        config(['services.datadunia.api_host' => 'https://datadunia.test/v1', 'services.makro.izin' => 'fmp']);
+        $log = [];
+        Log::listen(function ($m) use (&$log) { $log[] = $m->message.json_encode($m->context, JSON_UNESCAPED_SLASHES); });
+        // Kunci dikembalikan apa adanya, sebagai JSON (garis miringnya jadi \\/), dan terpotong tepat di batas 150 dan 300 karakter
+        $gema = function (Request $r) {
+            $k = collect($r->headers())->only(['Authorization', 'x-rapidapi-key', 'X-RapidAPI-Key', 'x-goog-api-key'])->flatten()->map(fn ($x) => str_replace('Bearer ', '', $x))->first() ?? '';
+
+            return Http::response('DITOLAK '.$k.' '.json_encode(['key' => $k]).str_repeat('.', 50).$k.str_repeat('.', 100).$k, 403);
+        };
+        $sectors = fn () => app(\App\Services\SectorsApiService::class);
+        foreach ([$gema, fn (Request $r) => throw new ConnectionException('gagal '.json_encode($r->headers()).$r->url())] as $jawaban) {
+            $this->jawab($jawaban);
+            foreach ([
+                fn () => $sectors()->fetchIndexSnapshots(), fn () => $sectors()->fetchSectorIndices(), fn () => $sectors()->fetchTopMovers(), fn () => $sectors()->fetchMostTraded(),
+                fn () => $sectors()->fetchTopBrokers(), fn () => $sectors()->fetchCompaniesUniverse(), fn () => $sectors()->fetchCompanyReport('BBCA'), fn () => $sectors()->fetchCompanyQuarterlyFinancials('BBCA'),
+                fn () => $sectors()->fetchBrokerSummaryBySymbol('BBCA', '2026-12-28', '2026-12-29'), fn () => $sectors()->fetchYFinanceRealtimeChart('BBCA'),
+                fn () => app(\App\Services\MarketDataService::class)->getHistoricalData('BBCA.JK'),
+                fn () => app(\App\Services\InvezgoApiService::class)->fetchBrokerSummary('BBCA', '2026-12-29', '2026-12-29'),
+                fn () => app(\App\Services\ChatGptService::class)->generateStructuredJson('a', 'b'),
+                fn () => app(\App\Services\GeminiService::class)->generateJson('a', [['role' => 'user', 'text' => 'b']], ['type' => 'object']),
+                fn () => app(\App\Services\DataduniaAiService::class)->generateJson('a', [['role' => 'user', 'text' => 'b']]),
+                fn () => \App\Services\Makro\SumberIndeks::tarik(),
+            ] as $f) {
+                try {
+                    $f();
+                } catch (\Throwable) {
+                    // Yang diperiksa cuma catatannya
+                }
+            }
+        }
+        $semua = implode("\n", $log);
+        $catatan = DB::table('api_sync_logs')->get()->toJson(JSON_UNESCAPED_SLASHES);
+        // Balasannya benar-benar dicatat, jadi tes ini nggak lulus karena kosong
+        foreach (['SectorsApiService: failed to fetch index', 'ChatGPT model', 'Gemini API error', 'Datadunia AI error', 'InvezgoApiService error'] as $x) {
+            $this->assertStringContainsString($x, $semua);
+        }
+        $this->assertStringContainsString('DITOLAK ***', $semua);
+        $this->assertStringContainsString('DITOLAK ***', $catatan);
+        // "Rahasia" saja sudah cukup jadi bukti bocor, termasuk kalau kuncinya terpotong
+        $this->assertStringNotContainsString('Rahasia', $semua);
+        $this->assertStringNotContainsString('Rahasia', $catatan);
+        foreach (array_keys(KunciApi::LAYANAN) as $id) {
+            $this->assertStringNotContainsString($id.'+0123456789', $semua.$catatan);
+        }
+    }
+
+    public function test_untuk_log_menyamarkan_dulu_baru_memotong(): void
+    {
+        $k = 'abc/DEF+123456789==';
+        $this->assertSame('salah *** x', KunciApi::untukLog("salah {$k} x", $k));
+        $this->assertStringNotContainsString('DEF', KunciApi::untukLog(json_encode(['k' => $k]), [$k, null, '']));
+        $this->assertSame('12345***', KunciApi::untukLog("12345{$k}", ['lain-kunci', $k], 10));
+        $this->assertNull(KunciApi::untukLog(null, $k));
+        $this->assertSame('tanpa kunci', KunciApi::untukLog('tanpa kunci', ''));
+    }
+
     public function test_kunci_openai_lama_tetap_dipakai_sampai_diganti(): void
     {
         config(['services.chatgpt.api_key' => 'dari-config-123']);

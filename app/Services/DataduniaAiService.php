@@ -83,7 +83,7 @@ class DataduniaAiService
             Log::warning('Datadunia AI error', [
                 'model' => $model,
                 'status' => $lastStatus,
-                'body' => mb_substr($response->body(), 0, 300),
+                'body' => KunciApi::untukLog($response->body(), $this->apiKey, 300),
             ]);
 
             if (!in_array($lastStatus, [400, 404, 429, 500, 502, 503, 504], true)) {
@@ -101,7 +101,7 @@ class DataduniaAiService
         $decoded = json_decode((string) $content, true);
 
         if (!is_array($decoded)) {
-            Log::warning('Datadunia AI invalid JSON', ['raw' => mb_substr((string) $content, 0, 400)]);
+            Log::warning('Datadunia AI invalid JSON', ['raw' => KunciApi::untukLog((string) $content, $this->apiKey, 400)]);
             throw new RuntimeException('Respon Datadunia AI tidak valid.');
         }
 

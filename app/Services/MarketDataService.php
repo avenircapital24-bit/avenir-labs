@@ -214,11 +214,11 @@ class MarketDataService
                         $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'warning', 1, "Data RapidAPI Yahoo Finance kosong untuk {$formattedSymbol}");
                     }
                 } else {
-                    $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'error', 0, "RapidAPI HTTP " . $rapidResponse->status() . ": " . substr($rapidResponse->body(), 0, 150));
+                    $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'error', 0, "RapidAPI HTTP " . $rapidResponse->status() . ": " . KunciApi::untukLog($rapidResponse->body(), $this->apiKey, 150));
                 }
             } catch (\Exception $e) {
-                Log::error("RapidAPI Yahoo Finance failed for $formattedSymbol: " . $e->getMessage());
-                $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'error', 0, "RapidAPI Exception: " . $e->getMessage());
+                Log::error("RapidAPI Yahoo Finance failed for $formattedSymbol: " . KunciApi::untukLog($e->getMessage(), $this->apiKey));
+                $this->logApiSync('rapidapi_yahoo', $formattedSymbol, 'error', 0, "RapidAPI Exception: " . KunciApi::untukLog($e->getMessage(), $this->apiKey));
             }
         }
 
@@ -246,7 +246,7 @@ class MarketDataService
                 'updated_at'    => now(),
             ]);
         } catch (\Throwable $e) {
-            Log::warning("Failed to write ApiSyncLog: " . $e->getMessage());
+            Log::warning("Failed to write ApiSyncLog: " . KunciApi::untukLog($e->getMessage(), $this->apiKey));
         }
     }
 

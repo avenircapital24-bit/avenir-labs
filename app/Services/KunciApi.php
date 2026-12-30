@@ -134,10 +134,26 @@ class KunciApi
     public static function samarkan(string $pesan, string ...$kunci): string
     {
         foreach (array_filter($kunci, fn ($k) => $k !== '') as $k) {
-            $pesan = str_replace([$k, rawurlencode($k), urlencode($k), rawurldecode($k)], '***', $pesan);
+            $pesan = str_replace([$k, rawurlencode($k), urlencode($k), rawurldecode($k), trim((string) json_encode($k), '"')], '***', $pesan);
         }
 
         return (string) preg_replace('/([?&;](?:api_?key|service_?key|key|token|access_token)=)[^&\s"\']+/i', '$1***', $pesan);
+    }
+
+    /**
+     * Satu pintu untuk balasan dan galat dari layanan luar sebelum masuk log, api_sync_logs, atau layar.
+     * Disamarkan dulu baru dipotong, supaya potongan kunci di ujung tidak lolos.
+     *
+     * @param  string|array<int, string|null>|null  $kunci  yang dipakai layanannya saat itu, termasuk cadangannya
+     */
+    public static function untukLog(?string $pesan, string|array|null $kunci, ?int $batas = null): ?string
+    {
+        if ($pesan === null) {
+            return null;
+        }
+        $pesan = self::samarkan($pesan, ...array_map('strval', array_values((array) $kunci)));
+
+        return $batas === null ? $pesan : mb_substr($pesan, 0, $batas);
     }
 
     /**

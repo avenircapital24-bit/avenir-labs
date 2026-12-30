@@ -40,7 +40,7 @@ class ChatGptService
             return $r;
         } catch (\Exception $e) {
             CatatanAi::tulis($options['fitur'] ?? 'riset', 'openai', $model, $mulai, [], CatatanAi::sebab($e instanceof ConnectionException ? 0 : ($e->getCode() ?: 500)));
-            Log::error("ChatGPT model ({$model}) failed: " . $e->getMessage());
+            Log::error("ChatGPT model ({$model}) failed: " . KunciApi::untukLog($e->getMessage(), $this->apiKey));
         }
 
         return null;
@@ -60,7 +60,7 @@ class ChatGptService
         ]);
 
         if ($response->failed()) {
-            throw new \Exception("ChatGPT API error: " . $response->body(), $response->status());
+            throw new \Exception("ChatGPT API error: " . KunciApi::untukLog($response->body(), $this->apiKey), $response->status());
         }
 
         $result = $response->json();
