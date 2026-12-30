@@ -236,6 +236,16 @@ class SatuanDanTtmTest extends TestCase
         }
     }
 
+    /** Emiten yang hanya melapor 2Q dan 4Q: laba per saham 4Q dikurangi 2Q adalah dua kuartal, jadi dikosongkan sama seperti labanya. */
+    public function test_laba_per_saham_kuartal_hanya_dari_laporan_yang_berurutan(): void
+    {
+        $baris = fn (string $q, float $laba) => ['year' => 2025, 'quarter' => $q, 'revenue' => $laba * 10, 'net_profit' => $laba, 'net_profit_parent' => $laba, 'eps' => $laba / 1e9, 'total_assets' => 900e9, 'total_liabilities' => 300e9, 'total_equity' => 600e9];
+        $h = $this->bangun('EPSX', [$baris('Q2', 20e9), $baris('Q4', 50e9)], 1000, 1e9);
+        $this->assertSame([null, null], [$h['25 Q4']['po'], $h['25 Q4']['eps_q']]);
+        $h = $this->bangun('EPSY', [$baris('Q1', 8e9), $baris('Q2', 20e9), $baris('Q3', 33e9), $baris('Q4', 50e9)], 1000, 1e9);
+        $this->assertSame([8.0, 12.0, 13.0, 17.0], array_column(array_slice($h, 0, 4), 'eps_q'));
+    }
+
     public function test_pendapatan_dari_baris_lain_dikosongkan_atau_diganti(): void
     {
         // TOSK: pendapatan bunga dan beban bunga terbaca sebagai pendapatan dan laba kotor.

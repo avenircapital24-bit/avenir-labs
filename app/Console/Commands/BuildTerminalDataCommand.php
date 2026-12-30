@@ -1726,7 +1726,9 @@ class BuildTerminalDataCommand extends Command
 
             // 2. Discrete EPS per kuartal (jika USD, selisihkan dalam USD mentah dulu lalu kalikan rate_avg kuartal tersebut)
             $rawFinCurr = $allFinancials[$k] ?? null;
-            $rawFinPrev = ($k > 0 && isset($allFinancials[$k - 1]) && ($allFinancials[$k - 1]->year ?? null) == ($fCurr->year ?? null)) ? $allFinancials[$k - 1] : null;
+            // Baris sebelumnya bisa dua kuartal di belakang (emiten yang hanya melapor 2Q dan 4Q), jadi kuartalnya ikut dicocokkan.
+            $berurutan = $k > 0 && isset($allFinConverted[$k - 1]) && (int) $allFinConverted[$k - 1]->year === (int) $fCurr->year && $getQuarterNum($allFinConverted[$k - 1]) === $qNum - 1;
+            $rawFinPrev = $berurutan ? $allFinancials[$k - 1] : null;
             $rawEpsUsdCurr = ($isOriginallyUsd && $rawFinCurr && isset($rawFinCurr->eps) && is_numeric($rawFinCurr->eps)) ? (float)$rawFinCurr->eps : null;
             if ($rawEpsUsdCurr !== null && !str_contains(strtolower((string)($rawFinCurr->currency ?? '')), 'usd')) {
                 $rawEpsUsdCurr = $rawEpsUsdCurr / 16000.0;
@@ -1749,7 +1751,7 @@ class BuildTerminalDataCommand extends Command
 
                 if ($rawEpsDiscrete !== null) {
                     $prevQuarterRawEps = null;
-                    if ($k > 0 && isset($allFinConverted[$k - 1]) && ($allFinConverted[$k - 1]->year ?? null) == ($fCurr->year ?? null)) {
+                    if ($berurutan) {
                         $prevItem = $allFinConverted[$k - 1];
                         if (isset($prevItem->eps) && $prevItem->eps !== null && is_numeric($prevItem->eps)) {
                             $pEps = (float)$prevItem->eps;
