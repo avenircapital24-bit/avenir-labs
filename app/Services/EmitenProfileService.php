@@ -331,22 +331,21 @@ class EmitenProfileService
     /** @return array{0: ?string, 1: array} satuan total aset dan daftar entitasnya, dalam rupiah */
     private function asetRupiah(?string $satuan, array $entities, array $per): array
     {
-        if (!preg_match('/US\$|USD/', (string) $satuan)) {
-            return [$satuan, $entities];
-        }
+        $dolar = (bool) preg_match('/US\$|USD/', (string) $satuan);
         $bulan = ['Mar' => '03', 'Jun' => '06', 'Sep' => '09', 'Des' => '12'];
         $tanggal = fn (?string $teks): ?string => preg_match('/(?:^|total aset )per \d+ (Mar|Jun|Sep|Des) (\d{4})/i', (string) $teks, $m) ? "{$m[2]}-{$bulan[$m[1]]}-30" : null;
-        $umum = $tanggal(strstr($satuan, 'per ') ?: null);
+        $umum = $tanggal(strstr((string) $satuan, 'per ') ?: null);
         $kurs = [];
+        // Satu baris bisa berdolar di daftar emiten rupiah, misalnya anak usaha di luar negeri.
         foreach ($entities as [, &$e]) {
-            if ($e['assets'] !== null) {
+            if ($e['assets'] !== null && ($dolar || str_contains((string) $e['note'], 'dalam US$'))) {
                 $d = $tanggal($e['note']) ?? $umum ?? $per[$e['source']];
                 $e['assets'] = round($e['assets'] * ($kurs[$d] ??= $this->kursPenutupan($d)), 2);
             }
         }
         unset($e);
 
-        return [preg_replace('/US\$|USD/', 'Rp', $satuan), $entities];
+        return [$dolar ? preg_replace('/US\$|USD/', 'Rp', $satuan) : $satuan, $entities];
     }
 
     private function isDate($v): bool

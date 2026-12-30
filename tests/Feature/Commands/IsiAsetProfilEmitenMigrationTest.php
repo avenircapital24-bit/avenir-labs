@@ -38,6 +38,12 @@ class IsiAsetProfilEmitenMigrationTest extends TestCase
         }
         $aset = array_column(app(EmitenProfileService::class)->detail('PTRO')['entities']['anak_usaha'], 'assets', 'name');
         $this->assertEqualsWithDelta(8975 * 18000, $aset['HBS Plant Hire Ltd.'], 1);
-        $this->assertEqualsWithDelta(51975 * 16000, $aset['HBS (PNG) Limited'], 1);
+        $this->assertEqualsWithDelta(51549 * 18000, $aset['HBS (PNG) Limited'], 1);
+        $this->assertEqualsWithDelta(50 * 18000, $aset['HBS (PNG) Pty. Limited'], 1);
+        $this->assertEqualsWithDelta(4 * 16000, $aset['HBS Solomon Island Limited'], 1);
+
+        // Emiten rupiah dengan satu anak usaha yang laporannya dalam dolar.
+        $aset = array_column(app(EmitenProfileService::class)->detail('COIN')['entities']['anak_usaha'], 'assets', 'name');
+        $this->assertEqualsWithDelta(67658750 * 16000, $aset['Delta One Limited'], 1);
     }
 }
