@@ -538,3 +538,8 @@ html[data-theme="light"] .terminal-page-wrapper.terminal-page-wrapper .fl-mtabs 
 .ta-sinyal td { white-space: normal; }
 .ta-sinyal td.l span { display: block; color: var(--text-dimmer); font-size: 11px; }
 .ta-sinyal td:last-child { width: 28px; }
+
+/* Nama pemegang saham di Profil membuka Ownership Intelligence */
+.terminal-page-wrapper .own-tautan { color: inherit; text-decoration: underline; text-decoration-color: var(--text-dimmer); text-underline-offset: 3px; }
+.terminal-page-wrapper .own-tautan:hover { color: var(--green); }
+.terminal-page-wrapper .own-tautan:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }

@@ -4777,6 +4777,9 @@ function renderOwnTable(pending){
     if(v>=1e3) return (v/1e3).toLocaleString('id-ID', _D1)+' K';
     return String(v); };
   const PAL=['#4d9fff','#e0a940','#b794f6','#22c98d','#4dd0e1','#f78fb3','#9aa5b1','#c98d22'];
+  const teks=v=>String(v??'').replace(/[&<>"']/g,k=>`&#${k.charCodeAt(0)};`);
+  // Membuka pemegang itu di Ownership Intelligence. Yang tidak punya aksesnya ditangani halaman tujuannya.
+  const tautan=n=>`<a class="own-tautan" href="/desk-brief/ownership-intelligence?${teks(new URLSearchParams({pemegang:n,emiten:code}))}">${teks(n)}</a>`;
 
   /* saham beredar diturunkan dari pemegang terbesar: s / (p/100) */
   let outstanding=null;
@@ -4796,18 +4799,18 @@ function renderOwnTable(pending){
     : list;
 
   if($('pfOwnBar')) $('pfOwnBar').innerHTML=rows.map(s=>
-    `<i style="width:${Math.max(s.p,0)}%;background:${s.col}" title="${s.n}: ${s.p}%"></i>`).join('')
+    `<i style="width:${Math.max(s.p,0)}%;background:${s.col}" title="${teks(s.n)}: ${s.p}%"></i>`).join('')
     + ((mode==='1' && O.public>0) ? `<i style="width:${O.public}%;background:#1b1f26" title="di luar ≥1%"></i>` : '');
 
   if($('pfOwnLegend')) $('pfOwnLegend').innerHTML=rows.slice(0,6).map(s=>
-    `<span><i style="background:${s.col}"></i>${s.n.length>26?s.n.slice(0,26)+'…':s.n} <b>${nf(s.p)}%</b></span>`).join('');
+    `<span><i style="background:${s.col}"></i>${teks(s.n.length>26?s.n.slice(0,26)+'…':s.n)} <b>${nf(s.p)}%</b></span>`).join('');
 
   let t='<tr><th class="lt">Nama</th><th>Saham</th><th>%</th></tr>';
   if(!rows.length) t+='<tr><td class="lt own-name" colspan="3">Tidak ada pemegang saham di ambang ini.</td></tr>';
   rows.forEach(x=>{
-    const tag=x.pub?'' : `<span class="own-cls">${x.c||'—'}${x.f?' · Asing':''}</span>`;
+    const tag=x.pub?'' : `<span class="own-cls">${teks(x.c||'—')}${x.f?' · Asing':''}</span>`;
     t+=`<tr${x.pub?' class="own-public"':''}>`+
-       `<td class="lt own-name">${x.n}${tag}</td>`+
+       `<td class="lt own-name">${x.pub?teks(x.n):tautan(x.n)}${tag}</td>`+
        `<td class="own-sh">${x.s==null?'—':shr(x.s)}</td>`+
        `<td class="own-pc">${nf(x.p)}%</td></tr>`;
   });

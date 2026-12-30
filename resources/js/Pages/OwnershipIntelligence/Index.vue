@@ -15,6 +15,7 @@ import {
   selectedKey,
   setSelected,
 } from '@/Composables/useOwnershipLogic';
+import { bacaAlamat, kunciPemegang } from '@/Composables/pemegangDariAlamat.mjs';
 import { OI_COLORS, fmtNum, fmtPct, parseDateSortable } from '@/Composables/useOwnershipV2Helpers';
 
 import SelectorPanel from './Components/SelectorPanel.vue';
@@ -482,11 +483,26 @@ function handleReset() {
   switchNavTab('shPane');
 }
 
+/* Dibuka dari nama pemegang di Profil Terminal. Kalau namanya tidak ketemu atau meragukan, yang dibuka daftar pemegang emiten itu. */
+function bukaDariAlamat() {
+  const { nama, emiten } = bacaAlamat(window.location.search);
+  const kunci = nama && kunciPemegang(rawOwnershipData.value || {}, nama, emiten);
+  if (kunci?.startsWith('E:')) {
+    selectSearchSuggestion({ kind: 'issuer', key: kunci, ticker: kunci.slice(2) });
+  } else if (kunci) {
+    selectSearchSuggestion({ kind: 'investor', key: kunci, title: entities.value[kunci]?.label || nama });
+  } else if (emiten && entities.value[`E:${emiten}`]) {
+    selectSearchSuggestion({ kind: 'issuer', key: `E:${emiten}`, ticker: emiten });
+    handleNavigateIssuer({ subTab: 'sh' });
+  }
+}
+
 watch(dataLoaded, (isLoaded) => {
   if (isLoaded) {
     loadProgress.value = 100;
     if (progressInterval) clearInterval(progressInterval);
     nextTick(observeOwnershipMasonry);
+    nextTick(bukaDariAlamat);
   }
 });
 
@@ -501,7 +517,10 @@ onMounted(() => {
   }
   window.addEventListener('keydown', handleMobileNavKeydown);
 
-  if (dataLoaded.value) nextTick(observeOwnershipMasonry);
+  if (dataLoaded.value) {
+    nextTick(observeOwnershipMasonry);
+    nextTick(bukaDariAlamat);
+  }
   loadOwnershipData(props.dataUrl, props.historyUrl, false, props.lbreUrl, props.eodUrl, props.kongloUrl);
 
   progressInterval = setInterval(() => {
