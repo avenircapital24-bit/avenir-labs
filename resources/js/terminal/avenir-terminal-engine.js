@@ -3083,7 +3083,7 @@ function wireGrp() {
 }
 
 /* ---------- PERSISTENSI GAMBAR CHART PER USER & SIMBOL ---------- */
-const CHDRAW = { cache: {}, ind: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, awal: {}, persist: false };
+const CHDRAW = { cache: {}, hidden: {}, loading: {}, failed: {}, timers: {}, retries: {}, rev: {}, awal: {}, persist: false };
 const drIso = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
 const drTfScale = tf => tf === 'W' ? 5 : (tf === 'M' ? 21 : 1);
 function drIsoDates(ds) { return Array.isArray(ds) && ds.length > 1 && drIso(ds[0]) && drIso(ds[ds.length - 1]); }
@@ -3145,22 +3145,12 @@ function chDrawLoad(sym) {
       if (!res || !res.success) throw new Error('Invalid response');
       CHDRAW.cache[sym] = Array.isArray(res.drawings) ? res.drawings : [];
       chGabungAwal(sym);
-      if (!CHDRAW.ind) CHDRAW.ind = {};
-      if (CHDRAW.ind[sym] === undefined) {
-        CHDRAW.ind[sym] = (res.indicators && typeof res.indicators === 'object' && Array.isArray(res.indicators.items))
-          ? res.indicators
-          : null;
-      }
       delete CHDRAW.failed[sym];
       chDrawSetStatus('ok');
-      if (typeof window !== 'undefined' && window.AvInd && typeof window.AvInd.onServerLoaded === 'function') {
-        window.AvInd.onServerLoaded(sym);
-      }
     })
     .catch(err => {
       console.warn('[chDrawLoad] Gagal memuat gambar ' + sym + ':', err);
       delete CHDRAW.cache[sym];
-      if (CHDRAW.ind) delete CHDRAW.ind[sym];
       CHDRAW.failed[sym] = Date.now();
       chDrawSetStatus('err', 'Gagal memuat gambar tersimpan — klik alat gambar untuk coba lagi');
     })
@@ -3185,11 +3175,7 @@ function chDrawFlush(sym, keepalive) {
     return;
   }
   const rev = (CHDRAW.rev[sym] = (CHDRAW.rev[sym] || 0) + 1);
-  const payload = { drawings: CHDRAW.cache[sym] || [] };
-  if (CHDRAW.ind && CHDRAW.ind[sym] && typeof CHDRAW.ind[sym] === 'object') {
-    payload.indicators = CHDRAW.ind[sym];
-  }
-  const body = JSON.stringify(payload);
+  const body = JSON.stringify({ drawings: CHDRAW.cache[sym] || [] });   // indikator milik akun, disimpan sendiri oleh avenir-indicators.js
   return fetch('/api/terminal/chart-drawings/' + encodeURIComponent(sym), {
     method: 'PUT',
     credentials: 'same-origin',
@@ -3391,7 +3377,7 @@ function loadChart(sym){
       onInds: inds => { if (window.AvInd) window.AvInd.onInds(inds); },
     });
     wireGrp();
-    if (window.AvInd) window.AvInd.bind({ getAVC: () => AVC, CH, CHDRAW, chDrawSave, chDrawLoad, chDrawFlushPending });
+    if (window.AvInd) window.AvInd.bind({ getAVC: () => AVC, CH, headers: drHeaders });
     else AVC.addInd('vol', {});
   }
   CH.sym=sym; CH.agg={};

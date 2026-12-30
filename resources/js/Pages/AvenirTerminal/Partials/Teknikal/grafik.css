@@ -16,7 +16,7 @@ html[data-theme=light] .terminal-page-wrapper .gt{--gt:#f5f8f6;--gt-k:rgba(16,25
 @media(hover:hover){.gt-atas button:hover:not(:disabled):not(.ket-ikon),.gt-alat button:hover,.gt-bawah button:hover,.gt-menu button:hover,.gt-lepas button:hover{background:var(--gt-k);color:var(--text)}}
 .gt button.on,.gt-pensil[aria-pressed=true]{color:var(--green)}.gt-seg button.on,.gt-rentang button.on,.gt-alat button.on{background:color-mix(in srgb,var(--green) 14%,transparent)}
 .gt button:disabled{opacity:.35;cursor:default}
-.gt-pensil.err{color:var(--red) !important}
+.gt-pensil.err,.gt-atas #avIndBtn.err{color:var(--red) !important}
 .gt-badan{display:flex;flex:none;min-height:0;height:clamp(480px,calc(100dvh - 250px),760px)}
 .gt-alat{display:flex;flex:none;flex-direction:column;align-items:center;gap:1px;width:44px;padding:6px 0;border-right:1px solid var(--border)}
 .gt-alat button{display:flex;align-items:center;justify-content:center;width:34px;height:34px}.gt-alat hr{width:24px;margin:5px 0;border:0;border-top:1px solid var(--border)}

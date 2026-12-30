@@ -235,36 +235,13 @@ test('failed GET blocks PUT overwrite, non-JSON PUT marks error, and 401/422 do 
   }
 });
 
-test('chDrawLoad and chDrawFlush handle indicators compatibly (omit when null/undefined, send object including empty items)', async () => {
-  const sentBodies = [];
-  const serverInd = { v: 1, items: [{ id: 'ma', params: { n: 20 }, on: true }] };
+test('saving drawings never sends indicators: they belong to the account, not to one symbol', async () => {
+  const sent = [];
   const h = createHarness(async (url, opts = {}) => {
-    const sym = url.split('/').pop();
-    if (opts.method === 'PUT') {
-      sentBodies.push({ sym, body: JSON.parse(opts.body) });
-      return { ok: true, status: 200, json: async () => ({ success: true, symbol: sym, count: 0 }) };
-    }
-    if (sym === 'COCO') {
-      return { ok: true, status: 200, json: async () => ({ success: true, symbol: sym, drawings: [], indicators: serverInd }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ success: true, symbol: sym, drawings: [] }) };
+    if (opts.method === 'PUT') sent.push(JSON.parse(opts.body));
+    return { ok: true, status: 200, json: async () => ({ success: true, drawings: [], indicators: { v: 1, items: [{ id: 'ma', params: { n: 20 }, on: true }] } }) };
   });
-
-  // Legacy response without indicators -> CHDRAW.ind[sym] = null, PUT omits indicators
-  await h.api.chDrawLoad('BBCA');
-  assert.equal(h.api.CHDRAW.ind.BBCA, null);
-  await h.api.chDrawFlush('BBCA', false);
-  assert.equal(Object.prototype.hasOwnProperty.call(sentBodies[0].body, 'indicators'), false);
-
-  // Response with indicators -> CHDRAW.ind[sym] stored and sent on PUT
   await h.api.chDrawLoad('COCO');
-  assert.deepEqual(h.api.CHDRAW.ind.COCO, serverInd);
   await h.api.chDrawFlush('COCO', false);
-  assert.deepEqual(sentBodies[1].body.indicators, serverInd);
-
-  // Explicitly disabled all indicators ({ v: 1, items: [] }) MUST be sent
-  const emptyInd = { v: 1, items: [] };
-  h.api.CHDRAW.ind.COCO = emptyInd;
-  await h.api.chDrawFlush('COCO', false);
-  assert.deepEqual(sentBodies[2].body.indicators, emptyInd);
+  assert.deepEqual(sent, [{ drawings: [] }]);
 });

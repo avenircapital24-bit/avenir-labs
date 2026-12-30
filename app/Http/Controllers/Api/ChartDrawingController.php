@@ -85,6 +85,9 @@ class ChartDrawingController extends Controller
         'sdev' => ['n' => ['min' => 2, 'max' => 200, 'int' => true]],
     ];
 
+    /** Baris set indikator milik akun. Tanda ini tidak bisa menjadi kode saham, lihat normalizeSymbol(). */
+    private const AKUN = '*';
+
     private function normalizeSymbol(string $symbol): string
     {
         $sym = strtoupper(trim($symbol));
@@ -130,14 +133,7 @@ class ChartDrawingController extends Controller
 
         $hasIndicatorsKey = array_key_exists('indicators', $request->all());
         if ($hasIndicatorsKey && $request->input('indicators') !== null) {
-            $rules['indicators'] = ['array'];
-            $rules['indicators.v'] = ['required', 'integer', 'in:1'];
-            $rules['indicators.items'] = ['present', 'array', 'max:20'];
-            $rules['indicators.items.*.id'] = ['required', 'string', Rule::in(array_keys(self::IND_SPECS))];
-            $rules['indicators.items.*.on'] = ['required', 'boolean'];
-            $rules['indicators.items.*.params'] = ['present', 'array'];
-            $rules['indicators.items.*.color'] = ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'];
-            $rules['indicators.items.*.w'] = ['nullable', 'numeric', 'between:1,6'];
+            $rules += $this->indicatorRules();
         }
 
         $data = $request->validate($rules);
@@ -190,6 +186,11 @@ class ChartDrawingController extends Controller
             ->where('symbol', $sym)
             ->first();
 
+        // Set akun yang masih diambil dari emiten terakhir dikunci dulu, supaya menggambar di emiten lain tidak menggantinya.
+        if (!$hasIndicatorsKey) {
+            $this->kunciIndikatorAkun($userId);
+        }
+
         $effectiveIndicators = $hasIndicatorsKey ? $cleanIndicators : $existing?->indicators;
 
         if ($clean === [] && $effectiveIndicators === null) {
@@ -220,6 +221,63 @@ class ChartDrawingController extends Controller
             'indicators' => $row->indicators,
             'updated_at' => $row->updated_at?->toIso8601String(),
         ]);
+    }
+
+    /** Set indikator grafik Technical milik akun, sama untuk semua emiten. `null` berarti belum pernah diatur. */
+    public function showIndicators(Request $request): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'indicators' => $this->indikatorAkun($request->user()->id),
+        ]);
+    }
+
+    public function updateIndicators(Request $request): JsonResponse
+    {
+        abort_if(strlen((string) $request->getContent()) > 65536, 413, 'Data indikator terlalu besar.');
+
+        $data = $request->validate(['indicators' => ['required', 'array']] + $this->indicatorRules());
+        $row = ChartDrawing::updateOrCreate(
+            ['user_id' => $request->user()->id, 'symbol' => self::AKUN],
+            ['drawings' => [], 'indicators' => ['v' => 1, 'items' => $this->sanitizeIndicators($data['indicators']['items'])]]
+        );
+
+        return response()->json(['success' => true, 'indicators' => $row->indicators]);
+    }
+
+    /** Akun yang belum punya set sendiri memakai simpanan emiten yang terakhir disimpan. Simpanan per emiten itu tidak diubah. */
+    private function indikatorAkun(string $userId): ?array
+    {
+        $milik = ChartDrawing::where('user_id', $userId)->whereNotNull('indicators');
+
+        return ((clone $milik)->where('symbol', self::AKUN)->first()
+            ?? $milik->orderByDesc('updated_at')->orderByDesc('id')->first())?->indicators;
+    }
+
+    private function kunciIndikatorAkun(string $userId): void
+    {
+        $lama = $this->indikatorAkun($userId);
+        if ($lama !== null) {
+            ChartDrawing::createOrFirst(
+                ['user_id' => $userId, 'symbol' => self::AKUN],
+                ['drawings' => [], 'indicators' => $lama]
+            );
+        }
+    }
+
+    /** @return array<string, array<int, mixed>> */
+    private function indicatorRules(): array
+    {
+        return [
+            'indicators' => ['array'],
+            'indicators.v' => ['required', 'integer', 'in:1'],
+            'indicators.items' => ['present', 'array', 'max:20'],
+            'indicators.items.*.id' => ['required', 'string', Rule::in(array_keys(self::IND_SPECS))],
+            'indicators.items.*.on' => ['required', 'boolean'],
+            'indicators.items.*.params' => ['present', 'array'],
+            'indicators.items.*.color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'indicators.items.*.w' => ['nullable', 'numeric', 'between:1,6'],
+        ];
     }
 
     /**

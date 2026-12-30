@@ -297,7 +297,7 @@
 
   /* ==========================================================================
      Fase 4 & 5: UI Modal Indikator (8 Indikator), Popover Gear Parameter,
-     Favorit localStorage, dan Persistensi State per Simbol via CHDRAW.
+     Favorit localStorage, dan satu set indikator per akun yang sama di semua emiten.
      ========================================================================== */
   const TARGET_IDS = [
     'ma', 'ema', 'wma', 'macross', 'vwap', 'bb', 'keltner', 'donch', 'ichi', 'supert',
@@ -374,8 +374,13 @@
   let gearIndId = null;
   let lastTrigger = null;
   let eventsWired = false;
-  const dirtySymbols = new Set();
-  const lastSavedSig = {};
+  /**
+   * Set indikator akun. `isi` set terakhir yang diketahui (undefined: belum dimuat, null: akun belum pernah mengatur),
+   * `awal` yang diatur sebelum simpanan itu datang, `ubah` ada perubahan yang belum sampai ke server, `kirim` penyimpanan yang sedang berjalan.
+   */
+  const AKUN = { isi: undefined, awal: null, sig: null, ubah: false, muat: null, kirim: null, jeda: null, gagal: 0, coba: 0, ulang: 0, pada: 0 };
+  const URL_AKUN = '/api/terminal/chart-indicators';
+  const BAWAAN = [{ id: 'vol', params: {}, on: true }];
 
   const favSet = new Set();
   function loadFavs() {
@@ -424,11 +429,6 @@
   function getChart() {
     if (ctx && typeof ctx.getAVC === 'function') return ctx.getAVC();
     return null;
-  }
-
-  function currentSym() {
-    if (!ctx || !ctx.CH || !ctx.CH.sym) return '';
-    return String(ctx.CH.sym).toUpperCase();
   }
 
   function getCategoryCounts() {
@@ -502,8 +502,7 @@
           chart.toggleInd(added.id);
         }
       });
-      const sym = currentSym();
-      if (sym) lastSavedSig[sym] = JSON.stringify(serialize());
+      AKUN.sig = JSON.stringify(serialize());
       if (typeof chart.mulaiRiwayat === 'function') chart.mulaiRiwayat();   // urungkan tidak boleh mundur ke emiten sebelumnya
     } finally {
       applying = false;
@@ -511,43 +510,110 @@
     syncUI();
   }
 
-  function onSymbol(sym) {
-    const s = String(sym || '').toUpperCase();
-    closeGear();
-    if (!s || !ctx || !ctx.CHDRAW) return;
-    if (ctx.CH && ctx.CH.show && ctx.CH.show !== 'emiten') {
-      syncUI();
-      return;
-    }
-    const saved = ctx.CHDRAW.ind ? ctx.CHDRAW.ind[s] : undefined;
-    if (saved && typeof saved === 'object' && Array.isArray(saved.items)) {
-      applyItems(saved.items);
-    } else if (saved === null) {
-      applyItems([{ id: 'vol', params: {}, on: true }]);
-    } else {
-      // Server state not yet loaded: show default Volume temporarily without saving
-      applyItems([{ id: 'vol', params: {}, on: true }]);
-      if (typeof ctx.chDrawLoad === 'function' && (!ctx.CHDRAW.failed || !ctx.CHDRAW.failed[s])) {
-        ctx.chDrawLoad(s);
-      }
-    }
+  /** Set akun dipasang ke grafik. Kalau sudah sama, grafiknya tidak disentuh. */
+  function pasang() {
+    const chart = getChart();
+    if (!chart || typeof chart.inds !== 'function') return;
+    const items = AKUN.isi && Array.isArray(AKUN.isi.items) ? AKUN.isi.items : BAWAAN;
+    const kini = JSON.stringify(serialize());
+    const sama = kini === JSON.stringify({ v: 1, items: items.filter(x => x && TARGET_SET.has(x.id)).slice(0, MAX_ITEMS).map(x => ({ id: x.id, params: clampParams(x.id, x.params, null), on: x.on !== false, ...(WARNA.test(x.color || '') ? { color: x.color } : {}), ...(x.w ? { w: x.w } : {}) })) });
+    if (!sama) { closeGear(); applyItems(items); return; }
+    AKUN.sig = kini;
+    if (typeof chart.mulaiRiwayat === 'function') chart.mulaiRiwayat();   // urungkan tidak boleh mundur ke emiten sebelumnya
+    syncUI();
   }
 
-  function onServerLoaded(sym) {
-    const s = String(sym || '').toUpperCase();
-    if (!s || !ctx || !ctx.CHDRAW) return;
-    if (dirtySymbols.has(s) && ctx.CHDRAW.ind && ctx.CHDRAW.ind[s]) {
-      // User already modified indicators before initial GET returned — persist safely now
-      if (typeof ctx.chDrawSave === 'function') ctx.chDrawSave(s);
-      return;
-    }
-    if (s !== currentSym()) return;
-    if (ctx.CH && ctx.CH.show && ctx.CH.show !== 'emiten') return;
-    const saved = ctx.CHDRAW.ind ? ctx.CHDRAW.ind[s] : null;
-    if (saved && typeof saved === 'object' && Array.isArray(saved.items)) {
-      applyItems(saved.items);
-    } else {
-      applyItems([{ id: 'vol', params: {}, on: true }]);
+  function status(teks) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const btn = document.getElementById('avIndBtn');
+    if (!btn) return;
+    btn.classList.toggle('err', !!teks);
+    btn.title = teks || 'Indikator';
+  }
+
+  function minta(opsi) {
+    const kepala = ctx && typeof ctx.headers === 'function' ? ctx.headers() : { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    return root.fetch(URL_AKUN, { credentials: 'same-origin', headers: kepala, ...opsi }).then(async r => {
+      let res = null;
+      try { res = await r.json(); } catch (_) { /* bukan JSON: dianggap gagal */ }
+      if (!r.ok || !res || res.success !== true) { const err = new Error('HTTP ' + r.status); err.status = r.status; throw err; }
+      return res;
+    });
+  }
+
+  const setDari = res => (res.indicators && Array.isArray(res.indicators.items) ? res.indicators : null);
+
+  /** Perubahan yang dibuat sebelum simpanan akun datang ditambahkan ke simpanan itu, bukan menimpanya. */
+  function gabung(simpanan) {
+    if (!simpanan) return AKUN.awal;
+    const kini = AKUN.awal.items, jenis = JSON.stringify, dasar = BAWAAN.map(x => x.id);
+    const baru = kini.filter(x => !dasar.includes(x.id) && !simpanan.items.some(y => y.id === x.id && jenis(y.params) === jenis(x.params)));
+    const dibuang = dasar.filter(id => !kini.some(x => x.id === id));
+    return { v: 1, items: simpanan.items.filter(x => !dibuang.includes(x.id)).concat(baru).slice(0, MAX_ITEMS) };
+  }
+
+  function muat() {
+    if (AKUN.muat) return AKUN.muat;
+    AKUN.muat = minta({ method: 'GET' }).then(res => {
+      AKUN.muat = null;
+      AKUN.gagal = 0;
+      AKUN.pada = Date.now();
+      status('');
+      if (AKUN.isi !== undefined && AKUN.ubah) return;   // yang di layar lebih baru
+      const awal = AKUN.isi === undefined && AKUN.ubah && !!AKUN.awal;
+      AKUN.isi = awal ? gabung(setDari(res)) : setDari(res);
+      pasang();
+      if (awal) simpan();
+    }).catch(err => {
+      AKUN.muat = null;
+      AKUN.gagal = Date.now();
+      console.warn('[indikator] Gagal memuat indikator akun:', err);
+      if (AKUN.isi !== undefined) return;
+      status('Indikator tersimpan belum termuat');
+      if (AKUN.ulang < 2 && ![401, 403, 419].includes(err && err.status)) { AKUN.ulang++; setTimeout(muat, 5000); }
+    });
+    return AKUN.muat;
+  }
+
+  function simpan() {
+    clearTimeout(AKUN.jeda);
+    AKUN.jeda = setTimeout(() => kirim(false), 600);
+  }
+
+  /** Satu penyimpanan pada satu waktu, supaya yang lama tidak datang belakangan dan menimpa yang baru. */
+  function kirim(keepalive) {
+    clearTimeout(AKUN.jeda);
+    AKUN.jeda = null;
+    if (!AKUN.ubah || AKUN.isi === undefined || (AKUN.kirim && !keepalive)) return AKUN.kirim;
+    const isi = AKUN.isi;
+    const jalan = minta({ method: 'PUT', body: JSON.stringify({ indicators: isi }), keepalive: !!keepalive }).then(() => {
+      if (AKUN.isi === isi) AKUN.ubah = false;
+      AKUN.coba = 0;
+      status('');
+      return true;
+    }).catch(err => {
+      const tetap = [401, 403, 413, 419, 422].includes(err && err.status);
+      console.warn('[indikator] Gagal menyimpan indikator akun:', err);
+      status(err && (err.status === 401 || err.status === 419) ? 'Sesi berakhir, muat ulang halaman' : 'Indikator belum tersimpan');
+      if (!tetap && !keepalive && AKUN.coba < 2) { AKUN.coba++; clearTimeout(AKUN.jeda); AKUN.jeda = setTimeout(() => kirim(false), 4000); }
+      return false;
+    }).then(ok => {
+      if (AKUN.kirim === jalan) AKUN.kirim = null;
+      if (ok && AKUN.ubah && !AKUN.jeda) simpan();   // berubah lagi selama dikirim
+    });
+    AKUN.kirim = jalan;
+    return jalan;
+  }
+
+  /** Dipanggil tiap grafik memuat emiten: set yang sama dipasang lagi. */
+  function onSymbol() {
+    if (!ctx) return;
+    pasang();
+    if (AKUN.isi === undefined) {
+      if (!AKUN.gagal || Date.now() - AKUN.gagal > 5000) muat();
+    } else if (AKUN.ubah && !AKUN.kirim && !AKUN.jeda) {
+      AKUN.coba = 0;
+      simpan();
     }
   }
 
@@ -557,24 +623,24 @@
       if (!chart || !chart.inds().some(x => x.id === gearIndId)) closeGear();
     }
     syncUI();
-    if (applying || !ctx || !ctx.CHDRAW) return;
-    if (ctx.CH && ctx.CH.show && ctx.CH.show !== 'emiten') return;
-    const sym = currentSym();
-    if (!sym) return;
+    if (applying || !ctx) return;
     const next = serialize();
     const sig = JSON.stringify(next);
-    if (lastSavedSig[sym] === undefined) {
-      lastSavedSig[sym] = sig;
+    if (AKUN.sig === null) {
+      AKUN.sig = sig;
       return;
     }
-    if (lastSavedSig[sym] === sig) return;
-    lastSavedSig[sym] = sig;
-    ctx.CHDRAW.ind = ctx.CHDRAW.ind || {};
-    ctx.CHDRAW.ind[sym] = next;
-    dirtySymbols.add(sym);
-    if (ctx.CHDRAW.cache && ctx.CHDRAW.cache[sym] !== undefined && typeof ctx.chDrawSave === 'function') {
-      ctx.chDrawSave(sym);
+    if (AKUN.sig === sig) return;
+    AKUN.sig = sig;
+    AKUN.ubah = true;
+    AKUN.coba = 0;
+    if (AKUN.isi === undefined) {   // simpanan akun belum datang: ditahan dulu, disatukan di muat()
+      AKUN.awal = next;
+      if (!AKUN.gagal || Date.now() - AKUN.gagal > 5000) muat();
+      return;
     }
+    AKUN.isi = next;
+    simpan();
   }
 
   function toggleType(type) {
@@ -953,6 +1019,13 @@
       }
     });
 
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { kirim(true); return; }
+      // set yang diubah di perangkat lain ikut terpasang saat halaman dibuka lagi
+      if (getChart() && AKUN.isi !== undefined && !AKUN.ubah && Date.now() - AKUN.pada > 60000 && !(gearEl && gearEl.classList.contains('is-open'))) muat();
+    });
+    if (typeof root.addEventListener === 'function') root.addEventListener('pagehide', () => kirim(true));
+
     document.addEventListener('mousedown', e => {
       if (gearEl && gearEl.classList.contains('is-open')) {
         if (!gearEl.contains(e.target) && !(e.target && e.target.id === 'gtKanvas')) {
@@ -994,7 +1067,6 @@
     openGear,
     closeGear,
     onSymbol,
-    onServerLoaded,
     onInds,
     serialize,
     applyItems,

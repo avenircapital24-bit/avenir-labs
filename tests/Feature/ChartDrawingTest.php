@@ -408,8 +408,8 @@ class ChartDrawingTest extends TestCase
     public function test_indicators_validation_rejects_invalid_ids_bounds_types_and_macd_order(): void
     {
         $invalidPayloads = [
-            // Unknown indicator id (non-target legacy indicator)
-            ['v' => 1, 'items' => [['id' => 'wma', 'params' => ['n' => 20], 'on' => true]]],
+            // Unknown indicator id
+            ['v' => 1, 'items' => [['id' => 'tidakada', 'params' => ['n' => 20], 'on' => true]]],
             // Wrong version
             ['v' => 2, 'items' => []],
             // Out of bounds integer param
@@ -437,6 +437,58 @@ class ChartDrawingTest extends TestCase
                     'indicators' => $payload,
                 ])
                 ->assertStatus(422);
+        }
+    }
+
+    public function test_account_indicators_follow_the_account_across_symbols(): void
+    {
+        $url = '/api/terminal/chart-indicators';
+        $set = fn (int $n) => ['v' => 1, 'items' => [['id' => 'ma', 'params' => ['n' => $n], 'on' => $n !== 50]]];
+
+        $this->getJson($url)->assertStatus(401);
+        $this->putJson($url, ['indicators' => $set(20)])->assertStatus(401);
+        $this->actingAs($this->userA)->getJson($url)->assertOk()->assertExactJson(['success' => true, 'indicators' => null]);
+
+        $this->actingAs($this->userA)->putJson($url, ['indicators' => $set(20)])->assertOk()->assertJson(['indicators' => $set(20)]);
+        $this->actingAs($this->userA)->putJson($url, ['indicators' => $set(50)])->assertOk();
+        $this->actingAs($this->userA)->getJson($url)->assertOk()->assertExactJson(['success' => true, 'indicators' => $set(50)]);
+        $this->assertSame(1, ChartDrawing::where('user_id', $this->userA->id)->count());
+        $this->actingAs($this->userB)->getJson($url)->assertOk()->assertJson(['indicators' => null]);
+
+        // Kosong yang disengaja tetap kosong, dan menyimpan gambar tidak mengubahnya
+        $this->actingAs($this->userA)->putJson($url, ['indicators' => ['v' => 1, 'items' => []]])->assertOk();
+        $this->actingAs($this->userA)->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [
+            ['type' => 'hline', 'pts' => [['t' => '2026-10-01', 'o' => 0, 'p' => 100]]],
+        ]])->assertOk();
+        $this->actingAs($this->userA)->getJson($url)->assertExactJson(['success' => true, 'indicators' => ['v' => 1, 'items' => []]]);
+
+        foreach ([[], ['indicators' => null], ['indicators' => ['v' => 1]], ['indicators' => ['v' => 2, 'items' => []]], ['indicators' => ['v' => 1, 'items' => [['id' => 'ma', 'params' => ['n' => 1], 'on' => true]]]]] as $salah) {
+            $this->actingAs($this->userA)->putJson($url, $salah)->assertStatus(422);
+        }
+        $this->actingAs($this->userA)->getJson('/api/terminal/chart-drawings/'.rawurlencode('*'))->assertStatus(422);
+    }
+
+    public function test_account_without_a_set_starts_from_the_symbol_saved_last_and_old_rows_stay(): void
+    {
+        $url = '/api/terminal/chart-indicators';
+        $set = fn (int $n) => ['v' => 1, 'items' => [['id' => 'ma', 'params' => ['n' => $n], 'on' => true]]];
+        foreach ([['BBCA', 20, 3], ['ADRO', 50, 1], ['TLKM', 100, 2]] as [$sym, $n, $hari]) {
+            ChartDrawing::create(['user_id' => $this->userA->id, 'symbol' => $sym, 'drawings' => [], 'indicators' => $set($n)]);
+            ChartDrawing::where('symbol', $sym)->update(['updated_at' => now()->subDays($hari)]);
+        }
+        ChartDrawing::create(['user_id' => $this->userA->id, 'symbol' => 'BMRI', 'drawings' => [], 'indicators' => null]);
+        $this->actingAs($this->userA)->getJson($url)->assertOk()->assertJson(['indicators' => $set(50)]);
+        $this->assertSame(4, ChartDrawing::count());
+
+        // Menggambar di emiten lain tidak mengganti set yang dipakai
+        $garis = [['type' => 'hline', 'pts' => [['t' => '2026-10-01', 'o' => 0, 'p' => 100]]]];
+        $this->actingAs($this->userA)->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => $garis])->assertOk();
+        $this->actingAs($this->userA)->getJson($url)->assertJson(['indicators' => $set(50)]);
+
+        $this->actingAs($this->userA)->putJson($url, ['indicators' => $set(9)])->assertOk();
+        $this->actingAs($this->userA)->getJson($url)->assertJson(['indicators' => $set(9)]);
+        foreach (['BBCA' => 20, 'ADRO' => 50, 'TLKM' => 100] as $sym => $n) {
+            $this->assertEquals($set($n), ChartDrawing::where('symbol', $sym)->first()->indicators);
         }
     }
 }
