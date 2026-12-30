@@ -51,7 +51,7 @@ class EnsureUserIsPremium
                 ], 403);
             }
 
-            return redirect()->route('langganan')->with('error', 'Maaf, paket langganan Anda belum mencakup fitur ini. Silakan pilih paket yang sesuai.');
+            return redirect()->route('langganan', CaptureUtmAttribution::parameterUtm($request))->with('error', 'Maaf, paket langganan Anda belum mencakup fitur ini. Silakan pilih paket yang sesuai.');
         }
 
         return $next($request);

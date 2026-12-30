@@ -99,4 +99,12 @@ class JejakIklanTest extends TestCase
             'bukti_transfer' => UploadedFile::fake()->image('bukti.jpg'),
         ])->assertSessionHasNoErrors();
     }
+
+    public function test_akun_tanpa_akses_dibawa_ke_halaman_paket_bersama_utm(): void
+    {
+        $tujuan = $this->actingAs(User::factory()->create())->get('/desk-brief/ownership-intelligence'.self::IKLAN)->headers->get('Location');
+
+        $this->assertSame('/langganan', parse_url($tujuan, PHP_URL_PATH));
+        $this->assertStringContainsString('utm_campaign=brids_ownership_202612', $tujuan);
+    }
 }
