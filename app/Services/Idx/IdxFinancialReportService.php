@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class IdxFinancialReportService
 {
@@ -151,8 +152,10 @@ class IdxFinancialReportService
                 $status = 'success';
                 $message = "Berhasil menemukan {$newCount} laporan keuangan baru dari BEI/IDX!";
 
+                $ingestResults = $this->autoIngestCreatedReports($this->lastCreatedReports);
+
                 // Kirim notifikasi Telegram otomatis ke grup AVENIR MONITORING
-                $this->sendTelegramNotification($this->lastCreatedReports);
+                $this->sendTelegramNotification($this->lastCreatedReports, false, $ingestResults);
             } else {
                 $status = 'info';
                 $latestReport = IdxFinancialReport::latestPublished()->first();
@@ -456,13 +459,51 @@ class IdxFinancialReportService
     }
 
     /**
+     * Unduh dan ingest otomatis file XLSX laporan baru ke DB dengan pengaman server.
+     *
+     * @return array<string, array{status: string, message: string}>
+     */
+    private function autoIngestCreatedReports(array $reports): array
+    {
+        if (! config('services.laporan_keuangan.auto_fetch_idx', true) || empty($reports)) {
+            return [];
+        }
+
+        $results = [];
+        try {
+            $fetcher = app(IdxXlsxFetcher::class);
+            foreach ($reports as $rep) {
+                $ticker = strtoupper((string) (is_object($rep) ? ($rep->ticker ?? '') : ($rep['ticker'] ?? '')));
+                $period = (string) (is_object($rep) ? ($rep->period ?? '') : ($rep['period'] ?? ''));
+                $year = (int) (is_object($rep) ? ($rep->year ?? 0) : ($rep['year'] ?? 0));
+                $xlsxUrl = is_object($rep) ? ($rep->xlsx_file_url ?? null) : ($rep['xlsx_file_url'] ?? null);
+                if ($ticker === '' || $year < 2000 || $period === '') {
+                    continue;
+                }
+
+                $res = $fetcher->fetchAndIngest($ticker, $year, $period, $xlsxUrl);
+                $results["{$ticker}|{$period}|{$year}"] = $res;
+
+                if (($res['status'] ?? '') === 'skipped_busy') {
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            Log::warning('Auto-ingest IDX XLSX gagal: ' . $e->getMessage());
+        }
+
+        return $results;
+    }
+
+    /**
      * Send notification to Telegram monitoring group.
      *
      * @param array $reports
      * @param bool $isTest
+     * @param array<string, array{status: string, message: string}> $ingestResults
      * @return bool
      */
-    public function sendTelegramNotification(array $reports, bool $isTest = false): bool
+    public function sendTelegramNotification(array $reports, bool $isTest = false, array $ingestResults = []): bool
     {
         $botToken = config('services.telegram.bot_token');
         $chatId = config('services.telegram.chat_id');
@@ -511,6 +552,11 @@ class IdxFinancialReportService
                 }
                 if ($pdfUrl) {
                     $message .= "📄 <b>File PDF:</b> <a href=\"{$pdfUrl}\">Download PDF</a>\n";
+                }
+                if (isset($ingestResults["{$ticker}|{$period}|{$year}"])) {
+                    $ing = $ingestResults["{$ticker}|{$period}|{$year}"];
+                    $icon = ($ing['status'] ?? '') === 'ok' ? '✅' : '⚠️';
+                    $message .= "⚙️ <b>Auto-Ingest Server:</b> {$icon} {$ing['message']}\n";
                 }
                 $message .= "━━━━━━━━━━━━━━━━━━━━━━━━\n";
             }
