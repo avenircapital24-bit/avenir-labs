@@ -2862,7 +2862,7 @@ function drawProfile(code){
 renderHero();
 
 
-/* ================= TERMINAL: EMITEN AKTIF · HERO · TRADINGVIEW ================= */
+/* ================= TERMINAL: EMITEN AKTIF · HERO ================= */
 let AVC=null;
 const CH = { tf:'D', range:'1Y', base:null, agg:{}, sym:null, show:'emiten' };
 
@@ -3356,7 +3356,6 @@ function loadChart(sym){
     if (window.AvInd) window.AvInd.bind({ getAVC: () => AVC, CH, CHDRAW, chDrawSave, chDrawLoad, chDrawFlushPending });
     else AVC.addInd('vol', {});
   }
-  wireTradingViewModalEvents();
   CH.sym=sym; CH.agg={};
   if(CH.show==='group'){
     const G=buildGroup();
@@ -3373,10 +3372,6 @@ function loadChart(sym){
   }
   chFillIdxSel();
   chApply();
-  const tvModal = document.getElementById('tvModalOverlay');
-  if (tvModal && tvModal.classList.contains('is-active')) {
-    initTradingViewWidget(sym);
-  }
   fetchAndApplyRealtime(sym);
 }
 
@@ -3459,169 +3454,6 @@ function fetchAndApplyRealtime(sym) {
     .catch(err => console.warn('Realtime fetch notice:', err));
 }
 
-/* ---------- TRADINGVIEW FULLSCREEN WIDGET INTEGRATION ---------- */
-let tvWidgetInstance = null;
-
-function resolveTradingViewSymbol(sym) {
-  const clean = String(sym || 'ADRO').trim().toUpperCase().replace(/\.JK$/, '');
-  if (clean === 'IHSG' || clean === 'JKSE' || clean === '^JKSE' || clean === 'COMPOSITE' || clean === 'IDX:COMPOSITE') {
-    return 'IDX:COMPOSITE';
-  }
-  return clean.includes(':') ? clean : ('IDX:' + clean);
-}
-
-function createFallbackTvIframe(container, sym) {
-  if (!container) return;
-  const config = {
-    autosize: true,
-    symbol: resolveTradingViewSymbol(sym),
-    interval: "D",
-    timezone: "Asia/Jakarta",
-    theme: "dark",
-    style: "1",
-    locale: "id",
-    allow_symbol_change: true,
-    calendar: false,
-    support_host: "https://www.tradingview.com"
-  };
-  const encodedConfig = encodeURIComponent(JSON.stringify(config));
-  container.innerHTML = `<iframe src="https://s.tradingview-widget.com/embed-widget/advanced-chart/?locale=id#${encodedConfig}" style="width:100%;height:100%;min-height:400px;border:none;" frameborder="0" allowtransparency="true" scrolling="no"></iframe>`;
-}
-
-function initTradingViewWidget(symbol) {
-  let sym = symbol;
-  if (!sym || sym === '—') {
-    if (typeof active !== 'undefined' && active) {
-      sym = active;
-    } else {
-      const tickerEl = document.getElementById('tlTicker');
-      if (tickerEl && tickerEl.innerText.trim() && tickerEl.innerText.trim() !== '—') {
-        sym = tickerEl.innerText.trim();
-      }
-    }
-  }
-  sym = (sym || 'ADRO').toUpperCase();
-
-  const modalSymbolEl = document.getElementById('tvModalSymbol');
-  if (modalSymbolEl) modalSymbolEl.textContent = sym;
-
-  const container = document.getElementById('tv_chart_container');
-  if (!container) return;
-
-  container.innerHTML = '';
-  
-  const widgetWrap = document.createElement('div');
-  widgetWrap.className = 'tradingview-widget-container';
-  widgetWrap.style.width = '100%';
-  widgetWrap.style.height = '100%';
-  widgetWrap.style.minHeight = '400px';
-
-  const widgetDiv = document.createElement('div');
-  widgetDiv.className = 'tradingview-widget-container__widget';
-  widgetDiv.style.width = '100%';
-  widgetDiv.style.height = '100%';
-  widgetWrap.appendChild(widgetDiv);
-
-  const script = document.createElement('script');
-  script.type = 'text/javascript';
-  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-  script.async = true;
-  script.innerHTML = JSON.stringify({
-    "autosize": true,
-    "symbol": resolveTradingViewSymbol(sym),
-    "interval": "D",
-    "timezone": "Asia/Jakarta",
-    "theme": "dark",
-    "style": "1",
-    "locale": "id",
-    "allow_symbol_change": true,
-    "calendar": false,
-    "support_host": "https://www.tradingview.com"
-  });
-
-  script.onerror = () => {
-    createFallbackTvIframe(container, sym);
-  };
-
-  widgetWrap.appendChild(script);
-  container.appendChild(widgetWrap);
-
-  setTimeout(() => {
-    if (!container.querySelector('iframe')) {
-      createFallbackTvIframe(container, sym);
-    }
-  }, 2200);
-}
-
-function openTradingViewModal(symbol) {
-  const modal = document.getElementById('tvModalOverlay');
-  if (!modal) return;
-
-  let targetSymbol = symbol;
-  if (!targetSymbol || targetSymbol === '—') {
-    if (typeof active !== 'undefined' && active) {
-      targetSymbol = active;
-    } else {
-      const tickerEl = document.getElementById('tlTicker');
-      if (tickerEl && tickerEl.innerText.trim() && tickerEl.innerText.trim() !== '—') {
-        targetSymbol = tickerEl.innerText.trim();
-      }
-    }
-  }
-  targetSymbol = (targetSymbol || 'ADRO').toUpperCase();
-
-  modal.style.display = 'flex';
-  modal.classList.add('is-active');
-  document.body.style.overflow = 'hidden';
-
-  const modalSymbolEl = document.getElementById('tvModalSymbol');
-  if (modalSymbolEl) modalSymbolEl.textContent = targetSymbol;
-
-  setTimeout(() => {
-    initTradingViewWidget(targetSymbol);
-  }, 60);
-}
-
-function closeTradingViewModal() {
-  const modal = document.getElementById('tvModalOverlay');
-  if (!modal) return;
-  modal.style.display = 'none';
-  modal.classList.remove('is-active');
-  document.body.style.overflow = '';
-}
-
-function wireTradingViewModalEvents() {
-  const btnOpen = document.getElementById('btnFullTv');
-  if (btnOpen && !btnOpen.dataset.wired) {
-    btnOpen.dataset.wired = '1';
-    btnOpen.addEventListener('click', () => {
-      openTradingViewModal(typeof active !== 'undefined' ? active : null);
-    });
-  }
-
-  const btnClose = document.getElementById('btnTvClose');
-  if (btnClose && !btnClose.dataset.wired) {
-    btnClose.dataset.wired = '1';
-    btnClose.addEventListener('click', closeTradingViewModal);
-  }
-
-  const overlay = document.getElementById('tvModalOverlay');
-  if (overlay && !overlay.dataset.wired) {
-    overlay.dataset.wired = '1';
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeTradingViewModal();
-    });
-  }
-
-  if (!window._tvEscKeyWired) {
-    window._tvEscKeyWired = true;
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeTradingViewModal();
-    });
-  }
-}
-
-
 /* Dipakai panel grafik di menu Technical. */
 window.avenirGrafik = {
   bagan: () => AVC,
@@ -3661,7 +3493,6 @@ function heroFor(code){
   const nf=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
   const $$$=id=>document.getElementById(id);
   if($$$('tlTicker')) $$$('tlTicker').textContent=code;
-  if($$$('tvModalSymbol')) $$$('tvModalSymbol').textContent=code;
   const dm=$$$('tlDemo');
   if(dm){
     dm.innerHTML = '';
@@ -14081,15 +13912,9 @@ function wireIntrinsic() {
 if (typeof window !== 'undefined') {
   window.setEmiten = setEmiten;
   window.go = go;
-  window.initTradingViewWidget = initTradingViewWidget;
-  window.openTradingViewModal = openTradingViewModal;
-  window.closeTradingViewModal = closeTradingViewModal;
   window.__terminalAPI = {
     setEmiten: setEmiten,
     go: go,
-    initTradingViewWidget: initTradingViewWidget,
-    openTradingViewModal: openTradingViewModal,
-    closeTradingViewModal: closeTradingViewModal,
     getActive: function() { return active; },
     EMLIST: EMLIST,
     refreshSelect2Options: refreshSelect2Options

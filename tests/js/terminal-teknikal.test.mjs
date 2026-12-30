@@ -76,5 +76,11 @@ test('kartu dikosongkan saat pindah emiten dan tetap diisi walau grafik Risk gag
   vm.runInContext(potong('function renderRisk(){', 'function drawTeknikal(') + ';renderRisk()', k);
   assert.deepEqual([isi.taVerdict, isi.taLevels], ['BBCA', '']);
   assert.match(potong('function setEmiten(', 'const renderActiveView'), /kosongkanRisk\(\)/);
-  assert.match(potong('function fetchAndApplyRealtime(', '/* ---------- TRADINGVIEW'), /view === 'risk'\) renderRisk\(\)/);
+  assert.match(potong('function fetchAndApplyRealtime(', '/* Dipakai panel grafik'), /view === 'risk'\) renderRisk\(\)/);
+});
+
+test('grafik tidak lagi punya tombol dan jendela TradingView', () => {
+  for (const f of ['js/terminal/avenir-terminal-engine.js', 'js/Pages/AvenirTerminal/Partials/TerminalHeader.vue', 'js/Pages/AvenirTerminal/Partials/Teknikal/PanelGrafik.vue']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(`../../resources/${f}`, import.meta.url), 'utf8'), /tradingview|btnFullTv|tvModal/i);
+  }
 });

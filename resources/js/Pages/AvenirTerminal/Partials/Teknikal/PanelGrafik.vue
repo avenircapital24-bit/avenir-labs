@@ -102,7 +102,6 @@ onBeforeUnmount(() => {
       <button v-if="!hp" type="button" class="gt-t" :disabled="!l.maju" title="Ulangi" aria-label="Ulangi" @click="bagan.redo()"><Ikon n="redo" /></button>
       <span class="gt-regang"></span>
       <button id="chDrawBtn" type="button" class="gt-t gt-pensil" title="Alat gambar (tersimpan otomatis)" aria-label="Alat gambar" :aria-pressed="bilahTampil" @click="tukarBilah"><Ikon n="brush" /></button>
-      <button v-if="!hp" id="btnFullTv" type="button" class="gt-t" title="Buka grafik di widget TradingView" aria-label="Buka grafik di widget TradingView"><Ikon n="luar" /><span>TradingView</span></button>
       <button v-if="!hp" type="button" class="gt-t" title="Pengaturan grafik" aria-label="Pengaturan grafik" aria-haspopup="dialog" @click="setelan.mulai()"><Ikon n="setelan" /></button>
       <button type="button" class="gt-t" :title="penuh ? 'Keluar layar penuh' : 'Layar penuh'" :aria-label="penuh ? 'Keluar layar penuh' : 'Layar penuh'" @click="layarPenuh()"><Ikon :n="penuh ? 'kecil' : 'penuh'" /></button>
       <Keterangan nama="Grafik">
@@ -146,7 +145,7 @@ onBeforeUnmount(() => {
 
     <div class="gt-bawah">
       <div class="gt-rentang" role="group" aria-label="Rentang"><button v-for="r in RENTANG" :key="r" type="button" :class="{ on: keadaan.range === r }" :aria-pressed="keadaan.range === r" @click="G()?.rentang(r)">{{ r }}</button></div>
-      <div v-if="hp" class="gt-skala gt-kiri"><button type="button" class="gt-t" :disabled="!l.mundur" title="Urungkan" aria-label="Urungkan" @click="bagan.undo()"><Ikon n="undo" /></button><button type="button" class="gt-t" :disabled="!l.maju" title="Ulangi" aria-label="Ulangi" @click="bagan.redo()"><Ikon n="redo" /></button><button id="btnFullTv" type="button" class="gt-t" title="Buka grafik di widget TradingView" aria-label="Buka grafik di widget TradingView"><Ikon n="luar" /><span>TradingView</span></button><button type="button" class="gt-t" title="Pengaturan grafik" aria-label="Pengaturan grafik" aria-haspopup="dialog" @click="setelan.mulai()"><Ikon n="setelan" /></button></div>
+      <div v-if="hp" class="gt-skala gt-kiri"><button type="button" class="gt-t" :disabled="!l.mundur" title="Urungkan" aria-label="Urungkan" @click="bagan.undo()"><Ikon n="undo" /></button><button type="button" class="gt-t" :disabled="!l.maju" title="Ulangi" aria-label="Ulangi" @click="bagan.redo()"><Ikon n="redo" /></button><button type="button" class="gt-t" title="Pengaturan grafik" aria-label="Pengaturan grafik" aria-haspopup="dialog" @click="setelan.mulai()"><Ikon n="setelan" /></button></div>
       <div class="gt-skala" role="group" aria-label="Skala harga"><button type="button" :class="{ on: skala.persen }" :aria-pressed="skala.persen" title="Skala persen dari bar pertama di layar" @click="tukar('persen')">%</button><button type="button" :class="{ on: skala.log }" :aria-pressed="skala.log" title="Skala logaritma" @click="tukar('log')">log</button><button type="button" :class="{ on: skala.otomatis }" :aria-pressed="skala.otomatis" title="Skala harga otomatis" @click="bagan?.setAuto()">auto</button></div>
     </div>
     <PengaturanGrafik v-if="dialog" :atur="setelan" :bagan="() => bagan" :ciri="ciri" :status="status" :gaya="gaya" />

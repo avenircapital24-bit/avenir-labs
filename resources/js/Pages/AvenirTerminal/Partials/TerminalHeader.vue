@@ -219,36 +219,6 @@ onUnmounted(() => {
   if (tabSwitchingHandler) window.removeEventListener('terminal-tab-switching', tabSwitchingHandler);
   if (tabSwitchedHandler) window.removeEventListener('terminal-tab-switched', tabSwitchedHandler);
 });
-
-function handleOpenTvModal() {
-  const code = (currentTicker.value && currentTicker.value !== '—')
-    ? currentTicker.value
-    : (typeof window !== 'undefined' ? window.active : null);
-
-  if (typeof window !== 'undefined' && typeof window.openTradingViewModal === 'function') {
-    window.openTradingViewModal(code);
-  } else {
-    const modal = document.getElementById('tvModalOverlay');
-    if (modal) {
-      modal.style.display = 'flex';
-      modal.classList.add('is-active');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-}
-
-function handleCloseTvModal() {
-  if (typeof window !== 'undefined' && typeof window.closeTradingViewModal === 'function') {
-    window.closeTradingViewModal();
-  } else {
-    const modal = document.getElementById('tvModalOverlay');
-    if (modal) {
-      modal.style.display = 'none';
-      modal.classList.remove('is-active');
-      document.body.style.overflow = '';
-    }
-  }
-}
 </script>
 
 <template>
@@ -319,33 +289,6 @@ function handleCloseTvModal() {
   <div class="mobile-ticker-search th-hp-cari">
     <div class="hero-em-wrapper w-full" v-once>
       <select id="emSelMobile" style="width:100%" aria-label="Ganti emiten"></select>
-    </div>
-  </div>
-
-  <!-- Fullscreen TradingView Modal Container -->
-  <div id="tvModalOverlay" class="tv-modal-overlay" style="display:none">
-    <div class="tv-modal-content">
-      <div class="tv-modal-header">
-        <div class="tv-modal-title flex items-center gap-3">
-          <div class="flex items-center gap-2">
-            <span id="tvModalSymbol" class="font-mono text-lg font-extrabold text-emerald-400">{{ currentTicker
-              }}</span>
-            <span
-              class="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded font-mono font-bold">IDX</span>
-          </div>
-          <span class="text-gray-400 text-xs sm:text-sm hidden sm:inline">• TradingView Interactive Chart</span>
-        </div>
-        <div class="flex items-center gap-3">
-          <button id="btnTvClose" @click="handleCloseTvModal" class="tv-modal-close" title="Tutup Modal (ESC)">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div class="tv-modal-body">
-        <div id="tv_chart_container" class="w-full h-full"></div>
-      </div>
     </div>
   </div>
 
