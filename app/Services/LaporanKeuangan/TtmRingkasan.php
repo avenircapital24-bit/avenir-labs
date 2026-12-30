@@ -8,8 +8,10 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Bahan TTM untuk emiten yang laporan setahun penuhnya belum ada di xlsx: setahun lalu (dari emiten_financials) + sejak awal tahun ini - periode sama tahun lalu.
  *
+ * Bahan satu kuartal juga disusun di sini (`kuartal`) kalau xlsx periode sebelumnya tidak ada: 9M26 dari xlsx - 6M26 dari ringkasan. Tidak ada kuartal yang ditaksir.
+ *
  * Ringkasan hanya menyimpan sebagian akun, jadi yang berdiri sendiri hanya akun yang terbukti: angkanya di ringkasan sama dengan xlsx di periode yang ada di keduanya.
- * Akun lain tampil dengan angka tahun ini saja (`sebagian`), dan bagian tahun lalunya (setahun - pembanding) digabung jadi satu pos sebesar sisa antara dua jumlah.
+ * Akun lain digabung jadi satu pos di antara dua jumlah, bernama "Pos lain (belum dirinci)", dan nama akunnya ada di `gabungan`.
  * Tidak ada yang dihitung nol, dan pendapatan tetap mengalir pas sampai laba bersih.
  *
  * Pendapatan setahun penuhnya dipakai kalau (1) ringkasan 9M25-nya terbukti sama dengan pembanding di xlsx, atau (2) ringkasan 9M25-nya kosong atau salah baris tapi
@@ -18,11 +20,16 @@ use Illuminate\Support\Facades\Schema;
  *
  * Pembanding tahun lalu yang disajikan ulang tidak dicampur dengan setahun penuh versi lama. Kolom pengurangnya ikut dari ringkasan, supaya kuartal penutupnya
  * dihitung dari dua laporan dengan penyajian yang sama. Itu pun hanya kalau ringkasan laporan terbarunya terbukti sama dengan xlsx.
+ * Kalau yang disajikan ulang hanya beberapa akun, misalnya biaya yang dipindah dari beban pokok ke beban umum, aturan yang sama dipakai per akun.
  */
 class TtmRingkasan
 {
     private const BRUTO = 'jumlah_laba_bruto', OPERASIONAL = 'jumlah_laba_operasional', PAJAK = 'jumlah_laba_rugi_sebelum_pajak_penghasilan', BERSIH = 'jumlah_laba_rugi';
     private const INDUK = 'laba_rugi_yang_dapat_diatribusikan_ke_entitas_induk', NONPENGENDALI = 'laba_rugi_yang_dapat_diatribusikan_ke_kepentingan_non_pengendali';
+    /** Laba usaha tidak ada barisnya di xlsx emiten umum. Barisnya dibuat di sini kalau hitungannya dari akun xlsx sama dengan ringkasan. */
+    private const USAHA = 'laba_usaha_ringkasan';
+    /** Sama dengan BUKAN_USAHA di arus-laba-rugi.mjs: pos di bawah laba usaha. */
+    private const BUKAN_USAHA = '/^(pendapatan (dividen|bunga|investasi|keuangan)|beban (bunga|pajak final)|bagian atas laba|keuntungan \(kerugian\) (selisih kurs|perubahan nilai wajar|dari transaksi perdagangan efek|atas instrumen))/i';
     private const JUMLAH = [self::BRUTO => 'gross_profit', self::OPERASIONAL => 'operating_profit', self::PAJAK => 'profit_before_tax', self::BERSIH => 'net_profit'];
     private const LABA = ['profit_before_tax', 'net_profit'];
     /** Sama dengan PENGURANG di arus-laba-rugi.mjs: akun yang mengurangi laba walaupun ditulis positif. */
@@ -49,11 +56,14 @@ class TtmRingkasan
 
     /** @var array<string, array> akun laba rugi xlsx, nilai: [kini, null, pembanding] */
     private array $akun = [];
-    /** @var list<object> ringkasan [kini, setahun, periode sama tahun lalu], angkanya sudah dalam satuan penuh */
+    private const BELUM = 'Pos lain (belum dirinci)';
+    /** Pembanding yang disajikan ulang dibagi angka lamanya. Di luar ini barisnya mungkin bukan akun yang sama. */
+    private const ULANG = [0.7, 1.4];
+
+    /** @var list<object> ringkasan [kini, setahun, periode sama tahun lalu], angkanya sudah dalam satuan penuh. Untuk satu kuartal: [kini, kosong, periode sebelumnya] */
     private array $ringkas = [];
     private bool $ulang = false;
-    /** Rentang di antara pembanding dan setahun penuh, misalnya 4Q25. */
-    private string $penutup = '';
+    private bool $kuartal = false;
 
     /**
      * @param array $income laporan laba rugi kumulatif dari PembacaLaporan, dalam mata uang laporannya
@@ -63,6 +73,40 @@ class TtmRingkasan
     public static function susun(string $kode, array $income, array $balance, string $mataUang): ?array
     {
         return (new self)->bangun($kode, $income, $balance, $mataUang);
+    }
+
+    /** Bahan satu kuartal terbaru. Null kalau xlsx sebelumnya ada (tidak perlu), atau ringkasannya tidak ada atau tidak terbukti. */
+    public static function kuartal(string $kode, array $income, array $balance, string $mataUang): ?array
+    {
+        return (new self)->bangunKuartal($kode, $income, $balance, $mataUang);
+    }
+
+    private function bangunKuartal(string $kode, array $income, array $balance, string $mataUang): ?array
+    {
+        [$tahun, $q] = array_map('intval', explode('-', $income['periode'][0]['kunci'] ?? '0-0'));
+        $lalu = "{$tahun}-" . ($q - 1);
+        if ($q < 2 || in_array($lalu, array_column($income['periode'], 'kunci'), true) || isset($income['periode'][0]['kurs']) || !Schema::hasTable('emiten_financials')) {
+            return null;
+        }
+        $this->kuartal = true;
+        foreach ($income['baris'] as $n => $b) {
+            $this->akun[$b['k']] = $b + ['n' => $n, 'x' => [0 => $b['nilai'][0], 2 => null]];
+        }
+        if (!isset($this->akun[self::PAJAK], $this->akun[self::BERSIH]) || !$this->muatRingkasan($kode, [[$tahun, $q], null, [$tahun, $q - 1]], $balance, $mataUang)
+            || !($pokok = $this->pokok((int) ($income['periode'][0]['lembar'][0] ?? 1)))) {
+            return null;
+        }
+        $v = $this->nilai($pokok[0], $pokok[1]['x']);
+        // Pendapatan yang tidak bertambah berarti salah satu barisnya keliru atau dikoreksi. Kuartalnya tidak ditampilkan daripada menyesatkan.
+        if (!$v || $v[2] <= 0 || $v[0] - $v[2] <= $v[0] * 0.005 || !($baris = $this->alirkan($pokok, $v))) {
+            return null;
+        }
+        $kini = $income['periode'][0];
+
+        return [
+            'periode' => [$kini, ['kunci' => $lalu, 'label' => [1 => '3M', 2 => '6M', 3 => '9M'][$q - 1] . " {$tahun} (ringkasan)", 'akhir' => $tahun . ['', '-03-31', '-06-30', '-09-30'][$q - 1], 'file' => null, 'lembar' => $kini['lembar'], 'kolom' => null, 'audit' => null, 'ringkasan' => true]],
+            'baris' => array_map(fn ($b) => ['nilai' => [$b['nilai'][0], $b['nilai'][2]], 'sel' => [$b['sel'][0], null]] + $b, $baris),
+        ];
     }
 
     private function bangun(string $kode, array $income, array $balance, string $mataUang): ?array
@@ -76,12 +120,9 @@ class TtmRingkasan
         foreach ($income['baris'] as $n => $b) {
             $this->akun[$b['k']] = $b + ['n' => $n, 'x' => [0 => $b['nilai'][0], 2 => $b['nilai'][$lalu]]];
         }
-        if (!isset($this->akun[self::PAJAK], $this->akun[self::BERSIH]) || !$this->muatRingkasan($kode, $tahun, $q, $balance, $mataUang)) {
+        if (!isset($this->akun[self::PAJAK], $this->akun[self::BERSIH]) || !$this->muatRingkasan($kode, [[$tahun, $q], [$tahun - 1, 4], [$tahun - 1, $q]], $balance, $mataUang)) {
             return null;
         }
-
-        $yy = substr((string) ($tahun - 1), 2);
-        $this->penutup = [1 => "2Q\u{2013}4Q{$yy}", 2 => "2H{$yy}", 3 => "4Q{$yy}"][$q];
 
         $pokok = $this->pokok((int) ($income['periode'][0]['lembar'][0] ?? 1));
         if (!$pokok) {
@@ -115,6 +156,30 @@ class TtmRingkasan
             return null;
         }
 
+        if (!$hasil = $this->alirkan($pokok, $this->nilai($kolomPokok, $barisPokok['x']))) {
+            return null;
+        }
+        $kini = $income['periode'][0];
+
+        return [
+            'periode' => [$kini, ['kunci' => ($tahun - 1) . '-4', 'label' => '12M ' . ($tahun - 1) . ' (ringkasan)', 'akhir' => ($tahun - 1) . '-12-31', 'file' => null, 'lembar' => $kini['lembar'], 'kolom' => null, 'audit' => null, 'ringkasan' => true],
+                ($this->ulang ? ['label' => $income['periode'][$lalu]['label'] . ' (sebelum disajikan ulang)', 'ringkasan' => true] : []) + $income['periode'][$lalu]],
+            'baris' => $hasil,
+            'disajikan_ulang' => $this->ulang,
+            'pendapatan_turun' => $setahun < $dasar * 0.999,
+        ];
+    }
+
+    /**
+     * Akun dari pendapatan sampai laba bersih, tiap kolomnya mengalir pas.
+     *
+     * @param array $pokok hasil pokok()
+     * @param array $pendapatan angkanya di tiga periode
+     * @return list<array>|null null kalau laba sebelum pajak atau laba bersihnya tidak terbukti
+     */
+    private function alirkan(array $pokok, array $pendapatan): ?array
+    {
+        [, $barisPokok, $anggota] = $pokok;
         $jumlah = [];
         foreach (self::JUMLAH as $k => $kolom) {
             if (isset($this->akun[$k]) && ($nilai = $this->nilai($kolom, $this->akun[$k]['x']))) {
@@ -125,14 +190,20 @@ class TtmRingkasan
             return null;
         }
 
-        $hasil = [$this->baris($barisPokok, $this->nilai($kolomPokok, $barisPokok['x']))];
+        if (!isset($jumlah[self::OPERASIONAL]) && ($usaha = $this->labaUsaha($pokok))) {
+            $jumlah[self::USAHA] = $usaha;
+        }
+
+        $hasil = [$this->baris($barisPokok, $pendapatan)];
         $mulai = $hasil[0]['nilai'];
-        $dari = -1;
-        foreach ([self::BRUTO, self::OPERASIONAL, self::PAJAK] as $batas) {
+        $terpakai = $anggota;
+        foreach ([self::BRUTO, self::OPERASIONAL, self::USAHA, self::PAJAK] as $batas) {
             if (!isset($jumlah[$batas])) {
                 continue; // tidak terbukti: jumlahnya tidak ditampilkan, akunnya masuk tahap berikutnya
             }
-            $isi = array_filter($this->akun, fn ($b, $k) => $b['n'] > $dari && $b['n'] < $this->akun[$batas]['n'] && $this->rincian($b) && !isset($anggota[$k]), ARRAY_FILTER_USE_BOTH);
+            $n = $this->akun[$batas === self::USAHA ? self::PAJAK : $batas]['n'];
+            $isi = array_filter($this->akun, fn ($b, $k) => $b['n'] < $n && $this->rincian($b) && !isset($terpakai[$k]) && !($batas === self::USAHA && preg_match(self::BUKAN_USAHA, $b['nama'])), ARRAY_FILTER_USE_BOTH);
+            $terpakai += $isi;
             $sisa = array_map(fn ($a, $b) => $a - $b, $jumlah[$batas], $mulai);
             foreach ($this->berdiri($isi) as $k => $b) {
                 $hasil[] = $b;
@@ -140,24 +211,42 @@ class TtmRingkasan
                 $isi = array_diff_key($isi, array_flip($b['anggota'] ?? [$k]));
             }
             array_push($hasil, ...$this->sisanya($isi, $sisa, $batas));
-            $hasil[] = $this->baris($this->akun[$batas], $jumlah[$batas]);
+            $hasil[] = $this->baris($this->akun[$batas] ?? ['k' => self::USAHA, 'nama' => 'Laba usaha', 'peran' => 'TOTAL'], $jumlah[$batas]);
             $mulai = $jumlah[$batas];
-            $dari = $this->akun[$batas]['n'];
         }
+        $dari = $this->akun[self::PAJAK]['n'];
         $bawah = array_filter($this->akun, fn ($b) => $b['n'] > $dari && $b['n'] < $this->akun[self::BERSIH]['n'] && $this->rincian($b));
         array_push($hasil, ...$this->sisanya($bawah, array_map(fn ($a, $b) => $a - $b, $jumlah[self::BERSIH], $mulai), self::BERSIH));
         $hasil[] = $this->baris($this->akun[self::BERSIH], $jumlah[self::BERSIH]);
         array_push($hasil, ...$this->pemilik($jumlah[self::BERSIH]));
 
-        $kini = $income['periode'][0];
+        return array_map(fn ($b) => array_diff_key($b, ['anggota' => 1]), $hasil);
+    }
 
-        return [
-            'periode' => [$kini, ['kunci' => ($tahun - 1) . '-4', 'label' => '12M ' . ($tahun - 1) . ' (ringkasan)', 'akhir' => ($tahun - 1) . '-12-31', 'file' => null, 'lembar' => $kini['lembar'], 'kolom' => null, 'audit' => null, 'ringkasan' => true],
-                ($this->ulang ? ['label' => $income['periode'][$lalu]['label'] . ' (sebelum disajikan ulang)', 'ringkasan' => true] : []) + $income['periode'][$lalu]],
-            'baris' => array_map(fn ($b) => array_diff_key($b, ['anggota' => 1]), $hasil),
-            'disajikan_ulang' => $this->ulang,
-            'pendapatan_turun' => $setahun < $dasar * 0.999,
-        ];
+    /** @return array{0: float, 1: float, 2: float}|null laba usaha emiten umum, dihitung dari akun xlsx lalu dibuktikan dengan ringkasan */
+    private function labaUsaha(array $pokok): ?array
+    {
+        [, $barisPokok, $anggota] = $pokok;
+        if (!preg_match('/^penjualan dan pendapatan usaha/i', $barisPokok['nama'])) {
+            return null;
+        }
+        // Ringkasan menghitungnya dari empat akun ini, dan yang kosong dilewati. Laporan yang isinya beda tidak bisa dikurangkan.
+        $ada = array_filter($this->ringkas, fn ($r) => isset($r->operating_profit));
+        foreach (['selling_expenses', 'general_admin_expenses', 'other_operating_income', 'other_operating_expenses'] as $c) {
+            if (count(array_unique(array_map(fn ($r) => isset($r->$c), $ada))) > 1) {
+                return null;
+            }
+        }
+        $x = $barisPokok['x'];
+        foreach ($this->akun as $k => $b) {
+            if (!isset($anggota[$k]) && $b['n'] < $this->akun[self::PAJAK]['n'] && $this->rincian($b) && !preg_match(self::BUKAN_USAHA, $b['nama'])) {
+                foreach ([0, 2] as $i) {
+                    $x[$i] += (preg_match(self::PENGURANG, $b['nama']) ? -1 : 1) * ($b['x'][$i] ?? 0);
+                }
+            }
+        }
+
+        return $this->nilai('operating_profit', $this->kuartal ? [0 => $x[0], 2 => null] : $x);
     }
 
     private function rincian(array $b): bool
@@ -165,8 +254,12 @@ class TtmRingkasan
         return $b['peran'] === 'DETAIL' && !preg_match('/komprehensif/i', $b['nama']) && !in_array($b['k'], array_column($this->akun, 'induk'), true) && (($b['x'][0] ?? 0) != 0 || ($b['x'][2] ?? 0) != 0);
     }
 
-    /** Ringkasan tiga periode dalam satuan penuh. Satuan setahun penuh dipastikan dari total aset akhir tahun di kolom pembanding neraca. */
-    private function muatRingkasan(string $kode, int $tahun, int $q, array $balance, string $mataUang): bool
+    /**
+     * Ringkasan tiga periode dalam satuan penuh. Satuan setahun penuh dipastikan dari total aset akhir tahun di kolom pembanding neraca.
+     *
+     * @param array $periode [kini, setahun, yang dikurangkan], masing-masing [tahun, kuartal] atau null
+     */
+    private function muatRingkasan(string $kode, array $periode, array $balance, string $mataUang): bool
     {
         $semua = DB::table('emiten_financials')->where('kode', $kode)->where('period_type', 'Quarterly')->whereNotNull('total_assets')->orderBy('id')->get();
         if ($mataUang === 'USD') {
@@ -175,18 +268,18 @@ class TtmRingkasan
         $cari = fn (int $t, int $k) => $semua->last(fn ($r) => (int) $r->year === $t && preg_match('/Q?' . $k . '$/', (string) $r->quarter) && ($r->data_source ?? 'excel') === 'excel' && MataUangLaporan::dolar($r) === ($mataUang === 'USD'));
         $aset = null;
         foreach ($balance['baris'] ?? [] as $b) {
-            $n = array_search(($tahun - 1) . '-4', array_column($balance['periode'], 'kunci'), true);
+            $n = array_search(($periode[0][0] - 1) . '-4', array_column($balance['periode'], 'kunci'), true);
             $aset = $b['k'] === 'jumlah_aset' && $n !== false ? $b['nilai'][$n] : $aset;
         }
-        foreach ([[$tahun, $q], [$tahun - 1, 4], [$tahun - 1, $q]] as $i => [$t, $k]) {
-            $r = $cari($t, $k);
+        foreach ($periode as $i => $p) {
+            $r = $p ? $cari(...$p) : null;
             $kali = null;
             foreach ($r && $aset > 0 ? [1, 1e3, 1e6, 1e9, 1e-3] : [] as $calon) {
                 $banding = $r->total_assets * $calon / $aset;
                 $kali ??= $banding > ($i === 1 ? 0.7 : 0.2) && $banding < ($i === 1 ? 1.5 : 5) ? $calon : null;
             }
             if ($kali === null) {
-                if ($i === 1) {
+                if ($i === ($this->kuartal ? 2 : 1)) {
                     return false;
                 }
                 $this->ringkas[$i] = (object) [];
@@ -229,7 +322,7 @@ class TtmRingkasan
     {
         $lama = $this->ringkas[2]->$kolom ?? null;
 
-        return $lama > 0 && isset($this->ringkas[2]->net_profit, $this->ringkas[2]->profit_before_tax) && $lama / $pokok['x'][2] > 0.7 && $lama / $pokok['x'][2] < 1.4
+        return $lama > 0 && isset($this->ringkas[2]->net_profit, $this->ringkas[2]->profit_before_tax) && $lama / $pokok['x'][2] > self::ULANG[0] && $lama / $pokok['x'][2] < self::ULANG[1]
             && $this->sama($kolom, $pokok['x'][0], 0) && $this->sama('net_profit', $this->akun[self::BERSIH]['x'][0], 0) && $this->sama('profit_before_tax', $this->akun[self::PAJAK]['x'][0], 0);
     }
 
@@ -254,11 +347,11 @@ class TtmRingkasan
             return null;
         }
         $b = $this->satukan($isi, [4 => 'Pendapatan bunga dan syariah'][$lembar] ?? 'Pendapatan usaha');
-        if (!($b['x'][0] > 0 && $b['x'][2] > 0)) {
+        if (!($b['x'][0] > 0 && ($this->kuartal || $b['x'][2] > 0))) {
             return null;
         }
         foreach (['revenue', 'finance_income'] as $kolom) {
-            if (($this->ringkas[1]->$kolom ?? 0) > 0 && ($this->sama($kolom, $b['x'][2], 2) || $this->sama($kolom, $b['x'][0], 0))) {
+            if (($this->ringkas[$this->kuartal ? 2 : 1]->$kolom ?? 0) > 0 && ($this->sama($kolom, $b['x'][2], 2) || $this->sama($kolom, $b['x'][0], 0))) {
                 return [$kolom, $b, array_flip(array_keys($isi))];
             }
         }
@@ -282,8 +375,25 @@ class TtmRingkasan
     /** @return array{0: float, 1: float, 2: float}|null angka [kini, setahun, periode sama tahun lalu], tandanya mengikuti xlsx. Null kalau ringkasannya tidak terbukti. */
     private function nilai(string $kolom, array $x, bool $mutlak = false): ?array
     {
-        $setahun = $this->ringkas[1]->$kolom ?? null;
         $lama = $this->ringkas[2]->$kolom ?? null;
+        if ($this->kuartal) {
+            // Akun yang kosong di salah satunya tidak diketahui, bukan nol. Yang dua-duanya kosong memang tidak ada.
+            if ($lama === null || !$x[0] || !$this->sama($kolom, $x[0], 0, $mutlak)) {
+                return null;
+            }
+            $tanda = $mutlak && $x[0] * $this->ringkas[0]->$kolom < 0 ? -1 : 1;
+
+            return [(float) $x[0], 0.0, $tanda * $lama];
+        }
+        $setahun = $this->ringkas[1]->$kolom ?? null;
+        // Hanya akun ini yang disajikan ulang: kuartal penutupnya dihitung dari penyajian lama, sama dengan setahun penuhnya.
+        $pindah = !$this->ulang && $x[0] && $x[2] && $lama && !$this->sama($kolom, $x[2], 2, $mutlak) && !in_array($kolom, self::LABA, true)
+            && $this->sama($kolom, $x[0], 0, $mutlak) && abs($lama / $x[2]) > self::ULANG[0] && abs($lama / $x[2]) < self::ULANG[1];
+        if ($pindah && $setahun !== null) {
+            $tanda = $mutlak && $x[0] * $this->ringkas[0]->$kolom < 0 ? -1 : 1;
+
+            return [(float) $x[0], $tanda * $setahun, $tanda * $lama];
+        }
         // Ringkasan 9M25 yang kosong tidak membantah apa pun: laba diterima apa adanya, akun lain harus terbukti dari laporan terbaru.
         $terbukti = match (true) {
             $this->ulang => $this->sama($kolom, $x[0], 0, $mutlak) && $x[0] && $lama !== null,
@@ -317,7 +427,7 @@ class TtmRingkasan
                     if (str_starts_with(mb_strtolower($b['nama']), 'hak pihak ketiga')) {
                         $v = array_map('abs', $v);
                     }
-                    if (preg_match('/^(beban|hak pihak|pendapatan)/i', $b['nama']) && (min($v) < 0 || $v[1] < $v[2] * 0.999)) {
+                    if (preg_match('/^(beban|hak pihak|pendapatan)/i', $b['nama']) && (min($v) < 0 || ($this->kuartal ? $v[0] : $v[1]) < $v[2] * 0.999)) {
                         continue;
                     }
                     $terpakai[$c] = true;
@@ -329,15 +439,15 @@ class TtmRingkasan
         return $hasil;
     }
 
-    /** @return list<array> akun yang setahun penuhnya tidak diketahui satu per satu, lalu satu pos untuk bagian tahun lalunya; kosong kalau sisanya hanya pembulatan */
+    /** @return list<array> satu pos untuk semua akun yang tidak diketahui satu per satu; kosong kalau sisanya hanya pembulatan */
     private function sisanya(array $isi, array $sisa, string $batas): array
     {
-        $kecil = max(1, abs($this->ringkas[1]->profit_before_tax) * 1e-5);
+        $kecil = max(1, abs($this->akun[self::PAJAK]['x'][0]) * 1e-5);
         if (!$isi && max(array_map('abs', $sisa)) <= $kecil) {
             return [];
         }
         if (count($isi) === 1) {
-            // Hanya satu akun yang tersisa, jadi sisa setahun penuhnya memang akun itu.
+            // Hanya satu akun yang tersisa, jadi sisanya memang akun itu.
             $b = reset($isi);
             $kurang = (bool) preg_match(self::PENGURANG, $b['nama']);
             $v = array_map(fn ($s) => $kurang ? -$s : $s, $sisa);
@@ -345,14 +455,8 @@ class TtmRingkasan
                 return [$this->baris($b, $v)];
             }
         }
-        $pos = fn (string $nama, array $nilai) => [['k' => "ttm_gabungan_{$batas}", 'nama' => $nama, 'en' => null, 'peran' => 'DETAIL', 'induk' => null, 'lvl' => 0, 'nilai' => $nilai, 'sel' => [null, null, null],
-            'gabungan' => array_values(array_column($isi, 'nama'))]];
-        if ($batas === self::BERSIH) {
-            return $pos($isi ? 'Pajak dan operasi yang dihentikan' : 'Pajak dan pos lain', array_values($sisa));
-        }
-        $hasil = array_map(fn ($b) => ['sebagian' => true] + (($b['kurang'] ?? false) ? ['kurang' => true] : []) + $this->baris($b, [$b['x'][0], null, null]), array_values(array_filter($isi, fn ($b) => ($b['x'][0] ?? 0) != 0)));
-
-        return abs($sisa[1] - $sisa[2]) > $kecil ? [...$hasil, ...$pos("Pos lain {$this->penutup}", [0.0, $sisa[1], $sisa[2]])] : $hasil;
+        return [['k' => "ttm_gabungan_{$batas}", 'nama' => $batas !== self::BERSIH ? self::BELUM : ($isi ? 'Pajak dan operasi yang dihentikan' : 'Pajak dan pos lain'), 'en' => null, 'peran' => 'DETAIL', 'induk' => null, 'lvl' => 0,
+            'nilai' => array_values($sisa), 'sel' => [null, null, null], 'gabungan' => array_values(array_column($isi, 'nama'))]];
     }
 
     /** Pembagian ke pemilik induk. Ringkasan lama mengisi laba induk dengan laba total kalau barisnya tidak ditemukan, jadi yang seperti itu tidak dipakai. */
@@ -361,7 +465,8 @@ class TtmRingkasan
         $induk = $this->akun[self::INDUK] ?? null;
         $v = $induk ? $this->nilai('net_profit_parent', $induk['x']) : null;
         $lain = $this->akun[self::NONPENGENDALI] ?? null;
-        if (!$v || $lain && ($lain['x'][0] || $lain['x'][2]) && $v[1] == $bersih[1]) {
+        $i = $this->kuartal ? 2 : 1;
+        if (!$v || $lain && ($lain['x'][0] || $lain['x'][2]) && $v[$i] == $bersih[$i]) {
             return [];
         }
 

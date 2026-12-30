@@ -394,22 +394,32 @@ test('ASII TTM di xlsx: lembar laporan sendiri, lalu kolom pembanding, lalu rinc
   assert.equal(lihat([bagi('2026-2', .7), bagi('2025-2', .6)], simpan('2025-2')).length, 2, '3Q tahun lalu dari pembanding, setahun penuh dari yang tersimpan'); assert.deepEqual(lihat([bagi('2026-2', .7)], simpan('2025-2')), []);
 });
 
-test('TTM dengan setahun penuh dari ringkasan: akun yang tidak dirinci diberi keterangan, sisanya satu pos, dan alirannya tetap pas', () => {
+test('TTM dengan setahun penuh dari ringkasan: akun yang tidak dirinci digabung di satu pos, laba usaha tetap tampil, dan alirannya tetap pas', () => {
   const b = (k, nama, nilai, x = {}) => ({ k, nama, peran: /^jumlah/.test(k) ? 'TOTAL' : 'DETAIL', induk: null, nilai, sel: [6, null, null], ...x });
   const p = (kunci, label) => ({ kunci, label, lembar: '1311000' });
   const income_ttm = { periode: [p('2026-3', '9M 2026'), p('2025-4', '12M 2025 (ringkasan)'), p('2025-3', '9M 2025')], baris: [
     b('penjualan_dan_pendapatan_usaha', 'Penjualan dan pendapatan usaha', [400, 420, 300]), b('beban_pokok', 'Beban pokok penjualan dan pendapatan', [250, 275, 200]), b('jumlah_laba_bruto', 'Jumlah laba bruto', [150, 145, 100]),
-    b('beban_penjualan', 'Beban penjualan', [20, 21, 15]), b('kurs', 'Keuntungan (kerugian) selisih kurs mata uang asing', [-6, null, null], { sebagian: true }), b('beban_lain', 'Beban lainnya', [9, null, null], { sebagian: true }),
-    b('ttm_gabungan', 'Pos lain 4Q25', [0, -44, -27], { gabungan: ['Keuntungan (kerugian) selisih kurs mata uang asing', 'Beban lainnya'] }), b('jumlah_laba_rugi_sebelum_pajak_penghasilan', 'Jumlah laba (rugi) sebelum pajak penghasilan', [115, 80, 58]),
+    b('beban_penjualan', 'Beban penjualan', [20, 21, 15]), 
+    b('ttm_gabungan', 'Pos lain (belum dirinci)', [-15, -44, -27], { gabungan: ['Keuntungan (kerugian) selisih kurs mata uang asing', 'Beban lainnya'] }), b('jumlah_laba_rugi_sebelum_pajak_penghasilan', 'Jumlah laba (rugi) sebelum pajak penghasilan', [115, 80, 58]),
     b('pajak', 'Pendapatan (beban) pajak', [-17, -17, -12]), b('jumlah_laba_rugi', 'Jumlah laba (rugi)', [98, 63, 46])] };
   for (const x of income_ttm.baris) x.nilai = x.nilai.map(v => v === null ? null : v * 1e9);
-  const income = { periode: [income_ttm.periode[0], income_ttm.periode[2]], baris: income_ttm.baris.filter(x => !x.gabungan).map(x => ({ ...x, nilai: [x.nilai[0], x.nilai[0] / 2] })) };
+  const income = { periode: [income_ttm.periode[0], income_ttm.periode[2]], baris: [...income_ttm.baris.filter(x => !x.gabungan).slice(0, 4), b('kurs', 'Keuntungan (kerugian) selisih kurs mata uang asing', [-6e9]), b('beban_lain', 'Beban lainnya', [9e9]), ...income_ttm.baris.filter(x => !x.gabungan).slice(4)].map(x => ({ ...x, nilai: [x.nilai[0], x.nilai[0] / 2] })) };
   const d = { ada_xlsx: true, mata_uang: 'IDR', laporan: { income, income_ttm } }, m = susunArus(d);
   assert.equal(m.per, 'TTM (4Q25–3Q26)'); assert.equal(m.akhir, '3Q26'); assert.equal(m.kuartal, 4);
   assert.ok(m.cek.every(c => c.pas) && !m.N.some(n => n.selisih), JSON.stringify(m.cek));
-  assert.deepEqual(['Pendapatan', 'Laba bruto', 'Laba sebelum pajak', 'Laba bersih', 'Rugi selisih kurs (9M26)', 'Beban lainnya (9M26)', 'Pos lain 4Q25'].map(l => m.N.find(n => n.l === l)?.v / 1e9), [520, 195, 137, 115, 6, 9, 17]);
-  assert.ok(!m.N.some(n => /^Laba usaha/.test(n.l)), 'subtotal yang akunnya tercampur tidak ditampilkan');
-  assert.ok(susunArus(d, { rinci: false }).N.some(n => n.l === 'Beban & pos lain'));
+  assert.deepEqual(['Pendapatan', 'Laba bruto', 'Laba sebelum pajak', 'Laba bersih', 'Laba usaha sebelum pos lain', 'Pos lain (belum dirinci)'].map(l => m.N.find(n => n.l === l)?.v / 1e9), [520, 195, 137, 115, 169, 32]);
+  assert.ok(!m.N.some(n => /\(9M26\)/.test(n.l)), 'tidak ada akun yang hanya berisi sebagian periodenya');
+  // Beban yang bukan "lainnya" belum dirinci: laba usaha sebelum pos lain akan kebesaran, jadi tidak ditampilkan
+  const tanpa = structuredClone(d); tanpa.laporan.income_ttm.baris.find(x => x.gabungan).gabungan.push('Beban umum dan administrasi');
+  assert.ok(!susunArus(tanpa).N.some(n => /^Laba usaha/.test(n.l)));
+  // Laba usaha yang sudah dibuktikan backend dipakai apa adanya
+  const terbukti = structuredClone(d), r = terbukti.laporan.income_ttm.baris, g = r.findIndex(x => x.gabungan);
+  r.splice(g, 1, b('g1', 'Pos lain (belum dirinci)', [-9e9, -34e9, -20e9], { gabungan: ['Beban lainnya'] }), b('laba_usaha_ringkasan', 'Laba usaha', [121e9, 90e9, 65e9], { peran: 'TOTAL' }), b('g2', 'Pos lain (belum dirinci)', [-6e9, -10e9, -7e9], { gabungan: ['Keuntungan (kerugian) selisih kurs mata uang asing'] }));
+  const u = susunArus(terbukti); assert.equal(u.N.find(n => n.l === 'Laba usaha')?.v / 1e9, 146); assert.ok(u.cek.every(c => c.pas) && u.N.filter(n => n.l === 'Pos lain (belum dirinci)').length === 2);
+  // Per kuartal: 9M26 dari xlsx - 6M26 dari ringkasan
+  const q = structuredClone(d); q.laporan.income_kuartal = { periode: [p('2026-3', '9M 2026'), { ...p('2026-2', '6M 2026 (ringkasan)'), ringkasan: true }], baris: income_ttm.baris.map(x => ({ ...x, nilai: [x.nilai[0], x.nilai[0] * .6] })) };
+  const k = susunArus(q, { basis: 'q' }); assert.equal(k.per, '3Q26 · kuartalan'); assert.equal(k.kuartal, 1); assert.ok(k.cek.every(c => c.pas)); assert.equal(Math.round(k.N.find(n => n.l === 'Pendapatan').v / 1e9), 160);
+  assert.ok(susunArus(d, { rinci: false }).N.some(n => n.l === 'Pos lain (belum dirinci)'));
   assert.match(susunArus(d, { basis: 'ytd' }).per, /^9M26/);
 });
 

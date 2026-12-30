@@ -71,15 +71,15 @@ class TtmRingkasanTest extends TestCase
         $this->assertSame(['2026-3', '2025-4', '2025-3'], array_column($t['periode'], 'kunci'));
         $h = $this->hasil($t);
         $this->assertEquals(['Penjualan dan pendapatan usaha' => 520, 'Beban pokok penjualan dan pendapatan' => 325, 'Jumlah laba bruto' => 195, 'Beban penjualan' => 26, 'Beban umum dan administrasi' => 39, 'Beban bunga dan keuangan' => 13,
-            'Keuntungan (kerugian) selisih kurs mata uang asing' => -6, 'Keuntungan (kerugian) lainnya' => 1, 'Pos lain 4Q25' => -5, 'Jumlah laba (rugi) sebelum pajak penghasilan' => 107, 'Pendapatan (beban) pajak' => -22, 'Jumlah laba (rugi)' => 85,
+            'Pos lain (belum dirinci)' => -10, 'Jumlah laba (rugi) sebelum pajak penghasilan' => 107, 'Pendapatan (beban) pajak' => -22, 'Jumlah laba (rugi)' => 85,
             'Laba (rugi) yang dapat diatribusikan ke entitas induk' => 75, 'Laba (rugi) yang dapat diatribusikan ke kepentingan non-pengendali' => 10], $h);
         // Tiap kolom sendiri juga harus mengalir pas.
         foreach ([0, 1, 2] as $i) {
             $v = array_combine(array_column($t['baris'], 'nama'), array_map(fn ($b) => $b['nilai'][$i] ?? 0, $t['baris']));
             $this->assertEqualsWithDelta($v['Jumlah laba (rugi) sebelum pajak penghasilan'], $v['Penjualan dan pendapatan usaha'] - $v['Beban pokok penjualan dan pendapatan'] - $v['Beban penjualan'] - $v['Beban umum dan administrasi'] - $v['Beban bunga dan keuangan']
-                + $v['Keuntungan (kerugian) selisih kurs mata uang asing'] + $v['Keuntungan (kerugian) lainnya'] + $v['Pos lain 4Q25'], 1);
+                + $v['Pos lain (belum dirinci)'], 1);
         }
-        $this->assertSame(['Keuntungan (kerugian) selisih kurs mata uang asing', 'Keuntungan (kerugian) lainnya'], $t['baris'][8]['gabungan']);
+        $this->assertSame(['Keuntungan (kerugian) selisih kurs mata uang asing', 'Keuntungan (kerugian) lainnya'], $t['baris'][6]['gabungan']);
     }
 
     public function test_akun_yang_kosong_atau_beda_di_ringkasan_masuk_gabungan(): void
@@ -87,9 +87,11 @@ class TtmRingkasanTest extends TestCase
         $this->ringkasan(['selling_expenses' => null] + self::SETAHUN, ['general_admin_expenses' => 99] + self::LAMA);
         $t = $this->ttm();
         $h = $this->hasil($t);
-        // Yang tampil hanya 9M26-nya, dan 4Q25-nya di pos gabungan: -(21-15) - (34-25) - 5
-        $this->assertEquals([20, 30, 107, -20], [$h['Beban penjualan'], $h['Beban umum dan administrasi'], $h['Jumlah laba (rugi) sebelum pajak penghasilan'], $h['Pos lain 4Q25']]);
-        $this->assertSame(['Beban penjualan', 'Beban umum dan administrasi'], array_column(array_filter($t['baris'], fn ($b) => ($b['sebagian'] ?? false) && str_starts_with($b['nama'], 'Beban')), 'nama'));
+        // Akun yang setahun penuhnya tidak diketahui tidak ditampilkan separuh: seluruhnya masuk satu pos, dan namanya disebut.
+        $this->assertEquals([107, -75], [$h['Jumlah laba (rugi) sebelum pajak penghasilan'], $h['Pos lain (belum dirinci)']]);
+        $gabungan = array_column(array_filter($t['baris'], fn ($b) => isset($b['gabungan'])), 'gabungan');
+        $this->assertSame([['Beban penjualan', 'Beban umum dan administrasi', 'Keuntungan (kerugian) selisih kurs mata uang asing', 'Keuntungan (kerugian) lainnya']], $gabungan);
+        $this->assertArrayNotHasKey('Beban penjualan', $h);
     }
 
     public function test_satuan_setahun_penuh_dipastikan_dari_neraca(): void
@@ -153,8 +155,9 @@ class TtmRingkasanTest extends TestCase
         $h = $this->hasil($this->ttm($this->income($isat, '1321000')));
         $this->assertEqualsWithDelta(59618.141, $h['Penjualan dan pendapatan usaha'], 0.001);
         $this->assertEqualsWithDelta(4701.287, $h['Beban bunga dan keuangan'], 0.001);
-        $this->assertEquals([12000, 2600, 19000], [$h['Beban penyusutan'], $h['Beban manfaat karyawan'], $h['Beban operasional lainnya']]);
-        $this->assertEqualsWithDelta(8884.647, $h['Penjualan dan pendapatan usaha'] - $h['Beban bunga dan keuangan'] - 33600 + $h['Pos lain 4Q25'], 0.001);
+        $this->assertEqualsWithDelta(13585.934, $h['Laba usaha'], 0.001); // 11.400 + 11.485,934 - 9.300
+        $this->assertEqualsWithDelta($h['Laba usaha'], $h['Penjualan dan pendapatan usaha'] + $h['Pos lain (belum dirinci)'], 0.001);
+        $this->assertEqualsWithDelta(8884.647, $h['Laba usaha'] - $h['Beban bunga dan keuangan'], 0.001);
     }
 
     public function test_keadaan_di_live_yang_dulu_ditolak(): void
@@ -194,5 +197,36 @@ class TtmRingkasanTest extends TestCase
         $this->assertArrayNotHasKey('Jumlah laba bruto', $h);
         DB::table('emiten_financials')->where('quarter', 'Q4')->update(['rev_segments' => $segmen(['Barang' => 420e3, 'Lokal' => 300e3, 'Ekspor' => 120e3])]);
         $this->assertNull($this->ttm());
+    }
+
+    public function test_satu_kuartal_adalah_selisih_dua_laporan_bukan_sepertiga_sembilan_bulan(): void
+    {
+        $kuartal = fn (?array $income = null) => TtmRingkasan::kuartal('UJIX', $income ?? $this->income(self::UMUM), self::NERACA, 'IDR');
+        $hasil = fn (array $t) => array_combine(array_column($t['baris'], 'nama'), array_map(fn ($b) => round(($b['nilai'][0] - $b['nilai'][1]) / 1e9, 6), $t['baris']));
+        $this->ringkasan();
+        $this->assertNull($kuartal()); // 6M26 tidak ada di mana pun: tidak ditaksir
+        $enam = ['revenue' => 250, 'gross_profit' => 95, 'profit_before_tax' => 52, 'net_profit' => 41, 'net_profit_parent' => 36, 'selling_expenses' => 13, 'general_admin_expenses' => null, 'total_assets' => 850];
+        DB::table('emiten_financials')->insert(['kode' => 'UJIX', 'period_type' => 'Quarterly', 'period' => '2026-Q2', 'year' => '2026', 'quarter' => 'Q2', 'currency' => 'IDR', 'unit' => 'full', 'data_source' => 'excel'] + array_map(fn ($v) => $v === null ? null : $v * 1e3, $enam));
+        $t = $kuartal();
+        $this->assertSame(['2026-3', '2026-2'], array_column($t['periode'], 'kunci'));
+        $this->assertEquals(['Penjualan dan pendapatan usaha' => 150, 'Beban pokok penjualan dan pendapatan' => 95, 'Jumlah laba bruto' => 55, 'Beban penjualan' => 7, 'Pos lain (belum dirinci)' => -15, 'Jumlah laba (rugi) sebelum pajak penghasilan' => 33,
+            'Pendapatan (beban) pajak' => -6, 'Jumlah laba (rugi)' => 27, 'Laba (rugi) yang dapat diatribusikan ke entitas induk' => 24, 'Laba (rugi) yang dapat diatribusikan ke kepentingan non-pengendali' => 3], $hasil($t));
+        $this->assertNull($kuartal($this->income(self::UMUM, kunci: ['2026-3', '2025-3', '2026-2']))); // xlsx 6M26 ada, jadi itu yang dipakai
+        DB::table('emiten_financials')->where('quarter', 'Q2')->update(['revenue' => 400e3]); // pendapatan tidak bertambah
+        $this->assertNull($kuartal());
+    }
+
+    public function test_biaya_yang_dipindah_antarakun_tidak_menghilangkan_laba_bruto(): void
+    {
+        // KLBF: 9M25 disajikan ulang, 4 miliar pindah dari beban umum ke beban pokok. Pendapatan dan labanya tetap.
+        $ulang = self::UMUM;
+        $ulang[1][2] = 204;
+        $ulang[2][2] = 96;
+        $ulang[4][2] = 21;
+        $this->ringkasan();
+        $t = $this->ttm($this->income($ulang));
+        $h = $this->hasil($t);
+        $this->assertFalse($t['disajikan_ulang']);
+        $this->assertEquals([520, 325, 195, 39], [$h['Penjualan dan pendapatan usaha'], $h['Beban pokok penjualan dan pendapatan'], $h['Jumlah laba bruto'], $h['Beban umum dan administrasi']]);
     }
 }

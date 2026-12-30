@@ -1298,6 +1298,30 @@ class BuildTerminalDataCommand extends Command
             return null;
         };
 
+        // Satu kuartal hanya pasti kalau laporan kumulatif periode itu dan periode sebelumnya sama-sama punya angkanya. Selain itu hasilnya taksiran (lihat di atas) dan
+        // tidak dipakai diagram Arus Laba Rugi: 9M26 dibagi tiga bukan 3Q26.
+        $adaDiLaporan = function (int $tahun, int $q, string $kolom) use ($qByYear, $annByYear): bool {
+            $punya = fn (int $k, string $c) => isset($qByYear[$tahun][$k]->$c) || $k === 4 && isset($annByYear[$tahun]->$c);
+            $satuKuartal = $q === 1 || ($qByYear[$tahun][$q]->data_source ?? '') === 'yfinance_tv';
+            if ($kolom === 'operating_profit' && !$satuKuartal) {
+                // Laba usaha dihitung dari akunnya, jadi dua laporan yang akunnya beda tidak bisa dikurangkan.
+                foreach (['selling_expenses', 'general_admin_expenses', 'other_operating_income', 'other_operating_expenses'] as $c) {
+                    if ($punya($q, $c) !== $punya($q - 1, $c)) {
+                        return false;
+                    }
+                }
+            }
+
+            if (!$punya($q, $kolom) || !$satuKuartal && !$punya($q - 1, $kolom)) {
+                return false;
+            }
+            // Selisih yang mustahil diganti rata-rata kuartal lain di atas, jadi itu juga taksiran.
+            $angka = fn (int $k) => (float) ($qByYear[$tahun][$k]->$kolom ?? $annByYear[$tahun]->$kolom ?? 0);
+
+            return $satuKuartal || !($kolom === 'revenue' && $angka($q) <= $angka($q - 1) || $kolom === 'gross_profit' && $q === 4 && $angka(4) < $angka(3));
+        };
+        $taksiran = [];
+
         $isBank = strtolower(trim((string)($stock->sub_industry ?? ''))) === 'banks';
         $arusKasBebas = \App\Services\LaporanKeuangan\ArusKasBebas::untuk($code, $items);
         $kasYtd = array_fill_keys(['cfo', 'cfi', 'cff', 'capex', 'fcf'], []);
@@ -1413,6 +1437,9 @@ class BuildTerminalDataCommand extends Command
                 $standaloneMap[$f->year][$qNum]['ebitda'] = $ebitdaVal;
             }
 
+            // Akun rinci: angka laporan (nol juga angka) atau null kalau tidak diketahui
+            $pasti = fn (string $kolom, float $v) => $adaDiLaporan((int) $f->year, $getQuarterNum($f), $kolom) ? round($v, 2) : null;
+            $taksiran[] = array_values(array_filter(['revenue', 'gross_profit', 'operating_profit', 'profit_before_tax', 'net_profit', 'net_profit_parent'], fn ($k) => $getStandaloneVal($f, $k) !== null && !$adaDiLaporan((int) $f->year, $getQuarterNum($f), $k)));
             $sellEx = abs((float)($getStandaloneVal($f, 'selling_expenses') ?? 0));
             $gaEx = abs((float)($getStandaloneVal($f, 'general_admin_expenses') ?? 0));
             $otherOpIncVal = abs((float)($getStandaloneVal($f, 'other_operating_income') ?? 0));
@@ -1468,17 +1495,17 @@ class BuildTerminalDataCommand extends Command
             $currAssets[] = (isset($f->current_assets) && $f->current_assets !== null) ? (float)$f->current_assets : null;
             $nonCurrAssets[] = (isset($f->non_current_assets) && $f->non_current_assets !== null) ? (float)$f->non_current_assets : null;
             $lb[] = $lbVal;
-            $selling_expenses[] = $sellEx > 0 ? $sellEx : null;
-            $general_admin_expenses[] = $gaEx > 0 ? $gaEx : null;
-            $other_operating_income[] = $otherOpIncVal > 0 ? round($otherOpIncVal, 2) : null;
-            $other_operating_expenses[] = $otherOpExpVal > 0 ? round($otherOpExpVal, 2) : null;
-            $interest_expense[] = $interestExpense > 0 ? $interestExpense : null;
-            $share_profit_associate[] = abs($assocVal) > 0 ? round($assocVal, 2) : null;
-            $share_profit_jv[] = abs($jvVal) > 0 ? round($jvVal, 2) : null;
-            $finance_income[] = $finIncVal > 0 ? round($finIncVal, 2) : null;
-            $other_non_operating_income[] = $nonOpIncVal > 0 ? round($nonOpIncVal, 2) : null;
-            $other_non_operating_expense[] = $nonOpExpVal > 0 ? round($nonOpExpVal, 2) : null;
-            $final_tax_expense[] = $finalTaxVal > 0 ? round($finalTaxVal, 2) : null;
+            $selling_expenses[] = $pasti('selling_expenses', $sellEx);
+            $general_admin_expenses[] = $pasti('general_admin_expenses', $gaEx);
+            $other_operating_income[] = $pasti('other_operating_income', $otherOpIncVal);
+            $other_operating_expenses[] = $pasti('other_operating_expenses', $otherOpExpVal);
+            $interest_expense[] = $pasti('interest_expense', $interestExpense) ?? ($isBank && $adaDiLaporan((int) $f->year, $getQuarterNum($f), 'gross_profit') && $interestExpense > 0 ? $interestExpense : null);
+            $share_profit_associate[] = $pasti('share_profit_associate', $assocVal);
+            $share_profit_jv[] = $pasti('share_profit_jv', $jvVal);
+            $finance_income[] = $isBank ? null : $pasti('finance_income', $finIncVal);
+            $other_non_operating_income[] = $pasti('other_non_operating_income', $nonOpIncVal);
+            $other_non_operating_expense[] = $pasti('other_non_operating_expense', $nonOpExpVal);
+            $final_tax_expense[] = $pasti('final_tax_expense', $finalTaxVal);
             $depreciation[] = $depreciationVal;
             $rawSegs = !empty($f->rev_segments)
                 ? (is_string($f->rev_segments) ? json_decode($f->rev_segments, true) : (array)$f->rev_segments)
@@ -1826,6 +1853,7 @@ class BuildTerminalDataCommand extends Command
             'other_non_operating_income' => array_values($other_non_operating_income),
             'other_non_operating_expense' => array_values($other_non_operating_expense),
             'final_tax_expense' => array_values($final_tax_expense),
+            'taksiran' => array_values($taksiran),
             'depreciation' => array_values($depreciation),
             'rev_segments' => array_values($rev_segments),
             'rev_lapor' => $isOriginallyUsd ? $rev_lapor : [],

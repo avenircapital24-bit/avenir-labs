@@ -11837,7 +11837,7 @@ function _skAmbilLaporan(code) {
   fetch(`/api/terminal/laporan-keuangan/${encodeURIComponent(code)}?periode=kumulatif`, { headers: { Accept: 'application/json' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     // Neraca dan arus kas tidak dipakai di sini, jadi tidak ikut disimpan
-    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income, income_ttm: d.laporan?.income_ttm } } : null, masuk: !!d.sedang_dimasukkan }))
+    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income, income_ttm: d.laporan?.income_ttm, income_kuartal: d.laporan?.income_kuartal } } : null, masuk: !!d.sedang_dimasukkan }))
     .catch(() => selesai({ gagal: Date.now() }));
   return isi;
 }
@@ -11866,11 +11866,12 @@ function _skBuildDariLaporan(code, data, isDetailed) {
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
   const ttmRingkasan = FCH.snkB === 'ttm' && data.laporan.income_ttm;
-  if (ttmRingkasan) m.kabar = `Sebagian akun ${m.per.match(/\((\d)Q(\d\d)/)?.[1] === '4' ? '4Q' + m.per.match(/\(\dQ(\d\d)/)[1] : 'tahun lalu'} digabung karena ringkasannya tidak merinci.`;
-  m.bolong = _skLaporanBolong(data.laporan.income.periode, m);
+  const kuartalRingkasan = FCH.snkB === 'q' && data.laporan.income_kuartal, belum = m.N.some(n => n.gabungan);
+  if ((ttmRingkasan || kuartalRingkasan) && belum) m.kabar = `Rincian sebagian akun ${(ttmRingkasan || kuartalRingkasan).periode.filter(p => p.ringkasan && p.kunci !== data.laporan.income.periode[0].kunci).map(p => p.label.replace(/ \(.*/, '').replace(/^12M 20/, 'FY').replace(/M 20/, 'M'))[0]} belum ada, jadi digabung di satu pos.`;
+  m.bolong = kuartalRingkasan ? null : _skLaporanBolong(data.laporan.income.periode, m);
   const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd', segmen });
   m.bukaYtd = !!(segmenYtd && segmenYtd.rincian);
-  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (ttmRingkasan ? 'Setahun penuhnya dari ringkasan. Akun yang tidak dirinci di sana memakai angka tahun ini saja, dan bagian tahun lalunya digabung jadi satu pos. ' + (ttmRingkasan.disajikan_ulang ? 'Angka tahun lalunya sudah disajikan ulang, jadi kuartal penutupnya dihitung dari penyajian lama. ' : '') + (ttmRingkasan.pendapatan_turun ? 'Pendapatan setahun penuhnya lebih kecil daripada angka sejak awal tahunnya, biasanya karena koreksi atau retur. ' : '') : '') + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata di CMS, Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian ? 'Kolom paling kiri adalah segmen pendapatan dari lembar rincian di xlsx.'
+  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (ttmRingkasan ? 'Setahun penuhnya dari ringkasan. Akun yang tidak dirinci di sana digabung jadi satu pos. ' + (ttmRingkasan.disajikan_ulang ? 'Angka tahun lalunya sudah disajikan ulang, jadi kuartal penutupnya dihitung dari penyajian lama. ' : '') + (ttmRingkasan.pendapatan_turun ? 'Pendapatan setahun penuhnya lebih kecil daripada angka sejak awal tahunnya, biasanya karena koreksi atau retur. ' : '') : '') + (kuartalRingkasan ? 'Periode sebelumnya dari ringkasan. Akun yang tidak dirinci di sana digabung jadi satu pos. ' : '') + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata di CMS, Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian ? 'Kolom paling kiri adalah segmen pendapatan dari lembar rincian di xlsx.'
     : segmenYtd?.rincian ? 'Segmen pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : 'Lembar rincian pendapatan untuk periode ini belum ada atau jumlahnya tidak sama dengan pendapatan, jadi segmennya tidak ditampilkan.');
   return m;
 }
@@ -11919,11 +11920,18 @@ function _skBuildModel(code, modeOverride) {
   return _skBuildDariRingkasan(code, isDetailed, lap);
 }
 
+/* Sisa antara dua jumlah di laporan yang akunnya tidak ada di ringkasan. Bukan akun, jadi namanya mengatakan itu. */
+const _SK_BELUM = 'Pos lain (belum dirinci)';
 function _skBuildDariRingkasan(code, isDetailed, lap) {
   const padat = !isDetailed && _skHp(), keuangan = _skJenisKeuangan(code), bank = keuangan === 'bank', syariah = bank && _skSyariah(code), namaBunga = syariah ? 'Pendapatan syariah' : 'Pendapatan bunga', namaBebanBunga = syariah ? 'Bagi hasil' : 'Beban bunga';
   if (keuangan === 'lain') return { tunggu: true };
   if (satuanMeragukan(code)) return { ditahan: true };
-  const f = getOrBuildFinData(code);
+  let f = getOrBuildFinData(code);
+  // Kuartal yang hanya taksiran di ringkasan (laporan kumulatif sebelumnya tidak ada) dianggap kosong, bukan digambar
+  if (f?.taksiran?.some(x => x?.length)) {
+    const kosongkan = (deret, kolom) => deret?.map((v, j) => (f.taksiran[j]?.includes(kolom) ? null : v));
+    f = { ...f, rev_q: kosongkan(f.rev_q, 'revenue'), gp_q: kosongkan(f.gp_q || f.gp, 'gross_profit'), op_q: kosongkan(f.op_q || f.op, 'operating_profit'), ebt_q: kosongkan(f.ebt_q, 'profit_before_tax'), ni_q: kosongkan(f.ni_q, 'net_profit'), po_q: kosongkan(f.po_q, 'net_profit_parent') };
+  }
   if (f && !f.empty && !f.no_data && Array.isArray(f.labels) && f.labels.length) {
     // TTM memakai empat kuartal berurutan yang terakhir lengkap. Kalau belum ada, dipakai kuartal berurutan terakhir dan rentangnya disebut.
     // Bank memakai rincian terlengkap yang ada. Sebagian kuartal tidak punya pendapatan atau beban bunga, dan alurnya tidak perlu hilang karena itu.
@@ -11932,7 +11940,7 @@ function _skBuildDariRingkasan(code, isDetailed, lap) {
     const cocok = j => f.rev_q?.[j] > 0 && ada(f.interest_expense, j) && ada(f.gp_q, j) && Math.abs(f.rev_q[j] - Math.abs(f.interest_expense[j]) - f.gp_q[j]) <= f.rev_q[j] * 0.02;
     const pendapatanBunga = bank ? f.labels.map((_, j) => (cocok(j) ? f.rev_q[j] : f.finance_income?.[j] > 0 ? f.finance_income[j] : null)) : null;
     const bunga = j => pendapatanBunga[j] > 0, laba = j => ada(f.ebt_q, j) && ada(f.ni_q, j);
-    const tingkat = bank ? [j => bunga(j) && ada(f.interest_expense, j) && ada(f.op_q, j) && laba(j), j => bunga(j) && ada(f.interest_expense, j) && laba(j), j => bunga(j) && laba(j), laba] : [j => f.rev_q?.[j] > 0];
+    const tingkat = bank ? [j => bunga(j) && ada(f.interest_expense, j) && ada(f.op_q, j) && laba(j), j => bunga(j) && ada(f.interest_expense, j) && laba(j), j => bunga(j) && laba(j), laba] : [j => f.rev_q?.[j] > 0 && ada(f.ni_q, j)];
     const akhir = tingkat.map(t => f.labels.reduce((z, _, j) => t(j) ? j : z, -1)), baru = Math.max(...akhir), rinci = akhir.findIndex(j => j >= 0 && j >= baru - 2);
     const punya = tingkat[rinci] || (() => false), akhirQ = rinci < 0 ? -1 : akhir[rinci], dariLaba = bank && rinci === 3, pokok = bank ? (dariLaba ? f.ebt_q : pendapatanBunga) : f.rev_q;
     let qIdxs = akhirQ < 0 ? [] : [akhirQ];
@@ -11946,11 +11954,8 @@ function _skBuildDariRingkasan(code, isDetailed, lap) {
     if (qIdxs.length) {
       const sumField = (arr) => {
         if (!Array.isArray(arr)) return null;
-        let s = 0, has = false;
-        qIdxs.forEach(idx => {
-          if (arr[idx] != null && !isNaN(Number(arr[idx]))) { s += Number(arr[idx]); has = true; }
-        });
-        return has ? s * 1000 : null;
+        // Satu kuartal saja yang kosong membuat jumlahnya tidak diketahui
+        return qIdxs.every(idx => arr[idx] != null && !isNaN(Number(arr[idx]))) ? qIdxs.reduce((s, idx) => s + Number(arr[idx]), 0) * 1000 : null;
       };
       const rev = sumField(pokok) || 0;
       const gp = bank ? null : sumField(f.gp_q || f.gp);
@@ -12038,13 +12043,13 @@ function _skBuildDariRingkasan(code, isDetailed, lap) {
               // Selisih rekonsiliasi agar tidak ada double counting antara akun induk & turunan
               const rem = totalOpex - (usedCost - usedInc);
               if (rem > rev * 0.002) {
-                opCost.push([opCost.length ? "Beban operasional lainnya" : "Beban usaha", rem]);
+                opCost.push([opCost.length ? _SK_BELUM : "Beban usaha", rem]);
               } else if (rem < -rev * 0.002) {
-                opInc.push([opInc.length ? "Pendapatan operasional lainnya" : "Pendapatan usaha lainnya", Math.abs(rem)]);
+                opInc.push([_SK_BELUM, Math.abs(rem)]);
               }
             } else {
               if (totalOpex > rev * 0.002) opCost.push(["Beban usaha", totalOpex]);
-              else if (totalOpex < -rev * 0.002) opInc.push(["Pendapatan usaha lainnya", Math.abs(totalOpex)]);
+              else if (totalOpex < -rev * 0.002) opInc.push([_SK_BELUM, Math.abs(totalOpex)]);
             }
             if (opCost.length || opInc.length || op !== gp) {
               stages.push({ l: op >= 0 ? "Laba usaha" : "Rugi usaha", signed: op, cost: opCost, inc: opInc });
@@ -12095,8 +12100,8 @@ function _skBuildDariRingkasan(code, isDetailed, lap) {
             otherNet += finalTax;
           }
         }
-        if (otherNet < -rev * 0.001) ebtCost.push([ebtCost.length ? "Beban / rugi lainnya" : "Beban & lain-lain", Math.abs(otherNet)]);
-        else if (otherNet > rev * 0.001) ebtInc.push(["Pendapatan lain-lain", otherNet]);
+        if (otherNet < -rev * 0.001) ebtCost.push([_SK_BELUM, Math.abs(otherNet)]);
+        else if (otherNet > rev * 0.001) ebtInc.push([_SK_BELUM, otherNet]);
         if (!bank && ebtAda && (ebtCost.length || ebtInc.length || curV !== ebt)) {
           stages.push({ l: ebt >= 0 ? "Laba sebelum pajak" : "Rugi sebelum pajak", signed: ebt, cost: ebtCost, inc: ebtInc });
           curV = ebt;
@@ -13465,6 +13470,7 @@ function getFin(code) {
       other_non_operating_income: q.other_non_operating_income || [],
       other_non_operating_expense: q.other_non_operating_expense || [],
       final_tax_expense: q.final_tax_expense || [],
+      taksiran: q.taksiran || [],
       ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],

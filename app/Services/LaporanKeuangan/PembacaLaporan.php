@@ -66,6 +66,9 @@ class PembacaLaporan
         if ($periode === 'kumulatif' && !$mataUang && ($ttm = TtmRingkasan::susun($kode, $laporan['income'], $laporan['balance'], $asli))) {
             $laporan['income_ttm'] = $ttm;
         }
+        if ($periode === 'kumulatif' && !$mataUang && ($kuartal = TtmRingkasan::kuartal($kode, $laporan['income'], $laporan['balance'], $asli))) {
+            $laporan['income_kuartal'] = $kuartal;
+        }
 
         return [
             'kode' => $kode,
@@ -76,7 +79,7 @@ class PembacaLaporan
             'terakhir' => self::label($filing->first()->fiscal_year, self::URUT[$filing->first()->quarter]),
             'jumlah_file' => $filing->count(),
             'laporan' => $laporan,
-        ] + ($asli === 'USD' && $tujuan === 'USD' && $periode === 'kumulatif' ? ['kurs' => $this->kursRata([...$laporan['income']['periode'], ...($laporan['income_ttm']['periode'] ?? [])])] : []);
+        ] + ($asli === 'USD' && $tujuan === 'USD' && $periode === 'kumulatif' ? ['kurs' => $this->kursRata([...$laporan['income']['periode'], ...($laporan['income_ttm']['periode'] ?? []), ...($laporan['income_kuartal']['periode'] ?? [])])] : []);
     }
 
     /** Emiten yang belum punya xlsx satu pun: semua periodenya dari ringkasan. */
