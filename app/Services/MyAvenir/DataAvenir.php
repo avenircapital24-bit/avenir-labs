@@ -64,6 +64,18 @@ class DataAvenir
             ->orderByRaw('CASE WHEN code LIKE ? THEN 0 ELSE 1 END', ["$isi%"])->orderBy('code')->limit(8)->get(['code', 'name'])->map(fn ($x) => ['kode' => $x->code, 'nama' => $x->name ?: $x->code])->all();
     }
 
+    /** Kode yang beda satu huruf dari yang ditulis atau terdengar, misalnya shido dan SIDO */
+    public function mirip(string $isi): array
+    {
+        $isi = strtoupper($isi);
+        if (! preg_match('/^[A-Z]{3,5}$/', $isi)) {
+            return [];
+        }
+
+        return DB::table('master_stocks')->whereRaw('LENGTH(code) = 4')->orderBy('code')->get(['code', 'name'])->filter(fn ($x) => levenshtein($isi, $x->code) === 1)
+            ->take(4)->map(fn ($x) => ['kode' => $x->code, 'nama' => $x->name ?: $x->code])->values()->all();
+    }
+
     /** Emiten yang dibuka pertama: misi yang berjalan, lalu watchlist, lalu bawaan */
     public function awal(array $misi, array $pantauan): string
     {

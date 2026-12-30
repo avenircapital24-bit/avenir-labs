@@ -428,7 +428,7 @@ class DataAvenirTest extends CmsTestCase
             'tidak dikenal' => ['Pantau ZZZZ', 'tidak menemukan emiten ZZZZ', null],
             'ajakan beli' => ['Beli SIDO sekarang?', 'tidak memberi ajakan beli atau jual', null],
             'riset kosong' => ['Ada riset SIDO?', 'Belum ada riset atau artikel Avenir', null],
-            'kata biasa yang juga kode' => ['harga hoki berapa', 'Maksudmu emiten HOKI?', null, 'SIDO'],
+            'kata biasa yang juga kode' => ['harga hoki berapa', 'Maksudmu emiten HOKI?', 'saran', 'SIDO'],
             'akhiran dipisah' => ['RSI nya berapa', 'RSI 14', 'teknikal', 'SIDO'],
             'kurs' => ['Kalau rupiah melemah, bagaimana kalau kurs naik buat SIDO?', 'belum ada di data yang tersambung', null],
             'rupiah di misi tetap misi' => ['Pantau SIDO, kabari kalau harga di bawah 450 rupiah', 'Ini rencanaku', 'misi'],
@@ -473,13 +473,14 @@ class DataAvenirTest extends CmsTestCase
     public static function emitenTidakJelas(): array
     {
         return [
-            ['harga klbb berapa', 'tidak menemukan emiten KLBB'],
+            ['harga klbb berapa', 'tidak menemukan emiten KLBB', ['harga KLBF berapa']],
+            ['harga shido berapa', 'tidak yakin emiten mana maksud "shido"', ['harga SIDO berapa']],
             ['zzzz gimana?', 'tidak menemukan emiten ZZZZ'],
             ['kabari kalau harga zzzz di bawah 1.000', 'tidak menemukan emiten ZZZZ'],
             ['harga telkom berapa', 'tidak yakin emiten mana maksud "telkom"'],
             ['kabari kalau farmasi di bawah 1.000', 'Yang mirip: KLBF (Farmasi Uji)', ['kabari kalau KLBF di bawah 1.000']],
-            ['pantau emas', 'Maksudmu emiten EMAS?'],
-            ['harga emas berapa', 'Maksudmu emiten EMAS?'],
+            ['pantau emas', 'Maksudmu emiten EMAS?', ['pantau EMAS']],
+            ['harga emas berapa', 'Maksudmu emiten EMAS?', ['harga EMAS berapa']],
         ];
     }
 

@@ -77,11 +77,12 @@ class AgenAvenir extends AgenContoh
     {
         $r->pesan('pengguna', $isi);
         if ($biasa) {
-            $r->pesan('agen', "Maksudmu emiten $biasa? Tulis kodenya dengan huruf besar, supaya tidak kubaca sebagai kata biasa.");
+            $r->pesan('agen', "Maksudmu emiten $biasa? Tulis kodenya dengan huruf besar, supaya tidak kubaca sebagai kata biasa.",
+                ['jenis' => 'saran', 'isi' => [preg_replace('/\b'.$biasa.'\b/iu', $biasa, $isi)]]);
 
             return;
         }
-        $mirip = array_slice($this->asli->cari($asing), 0, 4);
+        $mirip = array_slice($this->asli->cari($asing) ?: $this->asli->mirip($asing), 0, 4);
         $r->pesan('agen', (mb_strlen($asing) === 4 ? 'Aku tidak menemukan emiten '.mb_strtoupper($asing).' di daftar Avenir. Coba cek lagi kodenya.' : "Aku tidak yakin emiten mana maksud \"$asing\". Tulis kode empat hurufnya, misalnya SIDO.")
             .($mirip ? ' Yang mirip: '.implode(', ', array_map(fn ($x) => "{$x['kode']} ({$x['nama']})", $mirip)).'.' : ''),
             $mirip ? ['jenis' => 'saran', 'isi' => array_map(fn ($x) => preg_replace('/\b'.preg_quote($asing, '/').'\b/iu', $x['kode'], $isi), $mirip)] : null);
