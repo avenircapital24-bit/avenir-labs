@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\LaporanKeuangan\PembacaLaporan;
 use App\Services\LaporanKeuangan\PengisiLaporan;
+use App\Services\LaporanKeuangan\RincianPendapatan;
 use App\Services\LaporanKeuangan\SegmenOperasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,10 @@ class LaporanKeuanganController extends Controller
             }
         } elseif ($data['periode'] === 'kumulatif' && ($segmen = SegmenOperasi::untuk($kode))) {
             $data['segmen_operasi'] = $segmen;
+        }
+
+        if ($data['ada_xlsx'] && $data['periode'] === 'kumulatif' && ($jenis = RincianPendapatan::untuk($kode))) {
+            $data['jenis_pendapatan'] = $jenis;
         }
 
         // Tanpa xlsx, segmennya tetap dikirim supaya bisa ikut diagram dari ringkasan kuartalan.

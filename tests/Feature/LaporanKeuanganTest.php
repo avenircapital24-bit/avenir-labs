@@ -20,7 +20,7 @@ class LaporanKeuanganTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['2026_11_17_090000_create_dynamic_financial_statement_tables', '2026_12_26_120000_create_fs_fill_items_table', '2026_12_26_130000_drop_unused_fs_indexes'] as $m) {
+        foreach (['2026_11_17_090000_create_dynamic_financial_statement_tables', '2026_12_26_120000_create_fs_fill_items_table', '2026_12_26_130000_drop_unused_fs_indexes', '2026_12_30_070000_create_fs_notes_table'] as $m) {
             (require database_path("migrations/{$m}.php"))->up();
         }
         Storage::fake('local');
@@ -339,6 +339,20 @@ class LaporanKeuanganTest extends TestCase
         $hasil = app(PengisiLaporan::class)->kerjakan(20);
         $this->assertSame([5, 4], [$hasil['gagal'], $hasil['sisa']]);
         $this->assertStringContainsString('berturut-turut gagal', $hasil['berhenti']);
+    }
+
+    public function test_laporan_lama_dilengkapi_catatannya_tanpa_menyentuh_akunnya(): void
+    {
+        config(['services.laporan_keuangan.folder_drive' => '', 'filesystems.disks.s3.key' => null, 'services.laporan_keuangan.sisa_disk_gb' => 0]);
+        $this->masukkan(2026, 'I', $this->isiFile(1));
+        $this->assertSame('tidak ada lembarnya', DB::table('fs_notes')->value('hasil'));
+        DB::table('fs_notes')->delete();
+        $baris = DB::table('fs_source_lines')->pluck('id')->all();
+        $pengisi = app(PengisiLaporan::class);
+        $this->assertSame(['catatan' => 1], $pengisi->daftar(null, 'catatan'));
+        $this->assertSame(['ok' => 0, 'exists' => 1, 'gagal' => 0, 'sisa' => 0], $pengisi->kerjakan(20));
+        $this->assertSame([1, $baris], [DB::table('fs_notes')->count(), DB::table('fs_source_lines')->pluck('id')->all()]);
+        $this->assertSame(['catatan' => 0], $pengisi->daftar(null, 'catatan'));
     }
 
     public function test_arsip_rusak_tidak_menghentikan_antrean(): void

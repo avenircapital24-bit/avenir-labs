@@ -25,7 +25,7 @@ const rinci = ref(null);
 const layarHp = window.matchMedia('(max-width: 767px)'), hp = ref(layarHp.matches), gantiLayar = e => { hp.value = e.matches; };
 const utuh = ref(null); // di HP: akun yang namanya sedang ditampilkan lengkap
 const simpanan = new Map();
-let giliran = 0, bagan = null, pengamat = null;
+let giliran = 0, bagan = null, pengamat = null, dialihkan = null;
 
 const laporan = computed(() => data.value?.laporan?.[jenis.value] ?? { periode: [], baris: [], grafik: {}, kosong: [], tidak_seimbang: [] });
 const kolom = computed(() => laporan.value.periode);
@@ -34,7 +34,10 @@ const konversi = computed(() => !!data.value?.mata_uang_asli && data.value.mata_
 
 async function muat(tk = kode.value) {
   if (!tk || tk === '—') return;
-  if (tk !== kode.value) { mataUang.value = 'IDR'; cari.value = ''; data.value = null; }
+  if (tk !== kode.value) {
+    mataUang.value = 'IDR'; cari.value = ''; data.value = null;
+    if (dialihkan) { dialihkan = null; if (periode.value === 'kumulatif') { kode.value = tk; periode.value = 'tahunan'; return; } }
+  }
   kode.value = tk;
   rinci.value = null;
   gagal.value = false;
@@ -56,6 +59,12 @@ async function muat(tk = kode.value) {
 }
 function pasang(isi) {
   data.value = isi;
+  // Laporan setahun penuhnya belum masuk: buka di Kumulatif, yang selalu berisi semua laporan yang ada. Sesudah itu pilihan pengguna yang diikuti.
+  if (isi.ada_xlsx && periode.value === 'tahunan' && dialihkan !== kode.value && !Object.values(isi.laporan).some(l => l.periode.length)) {
+    dialihkan = kode.value;
+    periode.value = 'kumulatif';
+    return;
+  }
   gambar();
 }
 

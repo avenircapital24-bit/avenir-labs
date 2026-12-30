@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\LaporanKeuangan\RincianPendapatan;
 use App\Services\LaporanKeuangan\SusunanBaris;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,13 +43,8 @@ class DynamicFinancialStatementService
             ];
         }
 
-        $rawOut = shell_exec('python3 ' . escapeshellarg(base_path('scripts/parse_dynamic_fs_xlsx.py')) . ' ' . escapeshellarg($filePath));
-        if (!$rawOut) {
-            return ['status' => 'error', 'message' => 'Parser XLSX mengembalikan output kosong.'];
-        }
-
-        $parsed = json_decode($rawOut, true);
-        if (!$parsed || ($parsed['status'] ?? '') !== 'ok') {
+        $parsed = $this->baca($filePath);
+        if ($parsed['status'] !== 'ok') {
             return ['status' => 'error', 'message' => $parsed['message'] ?? 'Gagal mem-parsing XLSX.'];
         }
         if (!array_filter(array_column($parsed['statements'], 'chosen'))) {
@@ -147,6 +143,8 @@ class DynamicFinancialStatementService
                 }
             }
 
+            $this->simpanCatatan($filingId, $parsed);
+
             DB::table('fs_review_events')->insert([
                 'object_type' => 'fs_filings',
                 'object_id' => $filingId,
@@ -166,6 +164,57 @@ class DynamicFinancialStatementService
                 'filing_status' => $status,
             ];
         });
+    }
+
+    private function baca(string $filePath): array
+    {
+        $keluar = shell_exec('python3 ' . escapeshellarg(base_path('scripts/parse_dynamic_fs_xlsx.py')) . ' ' . escapeshellarg($filePath));
+        if (!$keluar) {
+            return ['status' => 'error', 'message' => 'Parser XLSX mengembalikan output kosong.'];
+        }
+        $isi = json_decode($keluar, true);
+
+        return is_array($isi) && isset($isi['status']) ? $isi : ['status' => 'error', 'message' => 'Gagal mem-parsing XLSX.'];
+    }
+
+    private function simpanCatatan(int $filingId, array $parsed): void
+    {
+        $labaRugi = [];
+        foreach ($parsed['statements']['income']['chosen']['lines'] ?? [] as $l) {
+            foreach ($l['facts'] as $f) {
+                if (!$f['is_comparative'] && $f['raw_numeric'] !== null) {
+                    $labaRugi[SusunanBaris::kunci($l['original_label_id'])] ??= (float) $f['raw_numeric'];
+                }
+            }
+        }
+        $r = RincianPendapatan::susun($parsed['notes'] ?? [], $labaRugi);
+        $json = fn ($x) => json_encode($x, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        DB::table('fs_notes')->updateOrInsert(['filing_id' => $filingId], [
+            'isi' => $json((object) ($parsed['notes'] ?? [])),
+            'daftar_lembar' => $json($parsed['sheet_names'] ?? []),
+            'hasil' => $r['hasil'],
+            'lembar_rincian' => $r['lembar'],
+            'jumlah_jenis' => count($r['jenis']),
+            'rincian' => $json($r['jenis']),
+            'total' => $r['total'],
+            'pendapatan' => $r['pendapatan'],
+            'dibaca_pada' => now(),
+        ]);
+    }
+
+    /** Ambil catatannya saja dari file laporan yang sudah tersimpan. Neraca, laba rugi, dan arus kasnya tidak disentuh. */
+    public function lengkapiCatatan(int $filingId, string $filePath): array
+    {
+        $sha = DB::table('fs_filings as f')->join('fs_source_documents as d', 'd.id', '=', 'f.source_document_id')->where('f.id', $filingId)->value('d.sha256');
+        if (!$sha || $sha !== hash_file('sha256', $filePath)) {
+            return ['status' => 'error', 'message' => 'File ini bukan file laporan yang tersimpan.'];
+        }
+        $isi = $this->baca($filePath);
+        if ($isi['status'] === 'ok') {
+            $this->simpanCatatan($filingId, $isi);
+        }
+
+        return $isi['status'] === 'ok' ? ['status' => 'exists', 'message' => 'Catatan dilengkapi.'] : ['status' => 'error', 'message' => $isi['message'] ?? 'Gagal mem-parsing XLSX.'];
     }
 
     private function perluDibacaUlang(int $filingId): bool

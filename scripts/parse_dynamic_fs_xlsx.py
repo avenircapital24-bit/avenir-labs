@@ -26,6 +26,17 @@ STATEMENT_PATTERNS = {
     "cashflow": re.compile(r"^[1-8]5\d{5}$"),
 }
 
+# Catatan laporan keuangan yang ikut disimpan, dikenali dari judul lembarnya karena nomornya berbeda antar taksonomi (1617000, 3617000, 4631100, dst.)
+NOTE_SHEET = re.compile(r"^[1-8]6\d{5}[a-z]?$")
+NOTE_TITLES = {
+    "pendapatan_jenis": re.compile(r"revenue by type", re.I),
+    "pendapatan_sumber": re.compile(r"revenue by source", re.I),
+    "pendapatan_pihak": re.compile(r"revenue by part(y|ies)", re.I),
+    "beban_pokok": re.compile(r"cost of goods? sold", re.I),
+    "pendapatan_bunga": re.compile(r"interest and sharia income", re.I),
+    "beban_bunga": re.compile(r"interest and sharia expense", re.I),
+}
+
 ERROR_TOKENS = {"#NAME?", "#VALUE!", "#REF!", "#DIV/0!", "#N/A", "#NUM!", "#NULL!"}
 
 
@@ -356,6 +367,63 @@ def extract_statement_lines(
     return lines, numeric_count
 
 
+def sheet_title(zf: zipfile.ZipFile, target: str, shared_strings: List[str]) -> str:
+    """Judul di sel A1, dibaca dari awal lembar saja supaya lembar panjang yang tidak dipakai tidak ikut diurai."""
+    if target not in zf.namelist():
+        return ""
+    with zf.open(target) as f:
+        head = f.read(8192).decode("utf-8", "ignore")
+    m = re.search(r'<c [^>]*r="A1"[^>]*>(.*?)</c>', head, re.S)
+    if not m:
+        return ""
+    v = re.search(r"<v>(.*?)</v>", m.group(1), re.S)
+    if 't="s"' in m.group(0).split(">")[0] and v and v.group(1).isdigit() and int(v.group(1)) < len(shared_strings):
+        return shared_strings[int(v.group(1))]
+    return "".join(re.findall(r"<t[^>]*>(.*?)</t>", m.group(1), re.S)) or (v.group(1) if v else "")
+
+
+def extract_note(rows: List[Tuple[int, Dict[str, Tuple[str, str]]]]) -> Dict[str, List[List[Any]]]:
+    """
+    Baris catatan yang berisi angka: [nomor baris, label, nama yang diisi emiten atau null, angka seperti tertulis].
+    Lembar rincian menaruh nama di B dan angka di C, lalu tahun lalu di F dan G. Lembar biasa menaruh angka di B dan tahun lalu di C.
+    """
+    teks = lambda cells, col: cells[col][0].strip() if col in cells and cells[col][1] == "string" else None
+    angka = lambda cells, col: parse_numeric_cell(*cells[col])[0] if col in cells and cells[col][1] != "string" else None
+    rinci = any(angka(c, "G") is not None or teks(c, "E") and teks(c, "F") for _, c in rows) or any(teks(c, "B") and angka(c, "C") is not None for _, c in rows)
+    out: Dict[str, List[List[Any]]] = {"berjalan": [], "pembanding": []}
+    for no, c in rows:
+        if no <= 4:
+            continue
+        for sisi, label, nama, nilai in ([("berjalan", "A", "B", "C"), ("pembanding", "E", "F", "G")] if rinci else [("berjalan", "A", None, "B"), ("pembanding", "A", None, "C")]):
+            v = angka(c, nilai)
+            if v and teks(c, label):
+                out[sisi].append([no, teks(c, label), teks(c, nama) if nama else None, v])
+    return out
+
+
+def extract_notes(zf: zipfile.ZipFile, sheets: List[Dict[str, str]], shared_strings: List[str]) -> Dict[str, Any]:
+    """Lembar yang ada tapi kosong ikut dicatat, supaya bedanya dengan lembar yang tidak ada kelihatan. "lain" = judul mirip yang belum dikenal."""
+    notes: Dict[str, Any] = {}
+    lain: Dict[str, str] = {}
+    for s in sheets:
+        if not NOTE_SHEET.match(s["name"]):
+            continue
+        title = sheet_title(zf, s["target"], shared_strings)
+        if re.search(r"disclosure of", title, re.I):
+            continue
+        jenis = next((k for k, p in NOTE_TITLES.items() if p.search(title)), None)
+        if not jenis:
+            if re.search(r"revenue|segment|premium|sales|income", title, re.I):
+                lain[s["name"]] = title[:160]
+            continue
+        isi = extract_note(read_sheet_rows(zf, s["target"], shared_strings))
+        if jenis not in notes or len(isi["berjalan"]) + len(isi["pembanding"]) > sum(len(notes.get(jenis, {}).get(k, [])) for k in ("berjalan", "pembanding")):
+            notes[jenis] = {"lembar": s["name"], **isi}
+    if lain:
+        notes["lain"] = lain
+    return notes
+
+
 def parse_xlsx(file_path: Path) -> Dict[str, Any]:
     sha256 = compute_sha256(file_path)
     with zipfile.ZipFile(file_path, "r") as zf:
@@ -414,6 +482,8 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
             "file_size": file_path.stat().st_size,
             "metadata": meta,
             "statements": statements,
+            "notes": extract_notes(zf, sheets, shared_strings),
+            "sheet_names": [s["name"] for s in sheets],
         }
 
 

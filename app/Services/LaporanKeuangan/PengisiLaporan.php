@@ -44,7 +44,7 @@ class PengisiLaporan
 
     public function tersedia(): bool
     {
-        return Schema::hasTable('fs_fill_items') && Schema::hasTable('fs_source_documents');
+        return Schema::hasTable('fs_fill_items') && Schema::hasTable('fs_source_documents') && Schema::hasTable('fs_notes');
     }
 
     public function sisa(): int
@@ -61,7 +61,7 @@ class PengisiLaporan
             ->where(fn ($q) => $q->where(fn ($q) => $q->where('status', 'selesai')->where(fn ($q) => $q->whereNull('pesan')->orWhere('pesan', 'not like', '%masuk antrean%')))
                 ->orWhere(fn ($q) => $q->where('status', 'gagal')->where('pesan', 'like', 'Ruang disk tidak cukup%')))
             ->update(['status' => 'menunggu', 'percobaan' => 0, 'updated_at' => now()]);
-        foreach (['dokumen' => 'dariDokumen', 'unggahan' => 'dariUnggahan', 'r2' => 'dariR2', 'drive' => 'dariDrive'] as $sumber => $cara) {
+        foreach (['dokumen' => 'dariDokumen', 'unggahan' => 'dariUnggahan', 'r2' => 'dariR2', 'drive' => 'dariDrive', 'catatan' => 'dariCatatan'] as $sumber => $cara) {
             if ($hanya && $hanya !== $sumber) {
                 continue;
             }
@@ -212,12 +212,12 @@ class PengisiLaporan
 
     /**
      * Baris antrean berikutnya: daftar isi arsip dulu, lalu laporan terbaru lebih dulu untuk semua emiten. Di periode yang sama, emiten dengan
-     * kapitalisasi terbesar didahulukan. Satu periode diurutkan sekali, lalu dikerjakan sampai habis.
+     * kapitalisasi terbesar didahulukan. Laporan yang sudah masuk dan tinggal catatannya dikerjakan paling akhir. Satu periode diurutkan sekali, lalu dikerjakan sampai habis.
      */
     private function berikutnya(?string $kode): ?object
     {
         if (!$this->giliran) {
-            $kelompok = "case sumber when 'r2' then 0 when 'drive' then 2 else 1 end";
+            $kelompok = "case sumber when 'r2' then 0 when 'drive' then 2 when 'catatan' then 3 else 1 end";
             $antre = fn () => DB::table('fs_fill_items')->where('status', 'menunggu')->when($kode, fn ($q) => $q->where(fn ($q) => $q->where('kode', $kode)->orWhere('sumber', 'r2')));
             $depan = $antre()->selectRaw("{$kelompok} as kelompok, urutan")->orderByRaw($kelompok)->orderByDesc('urutan')->first();
             if (!$depan) {
@@ -266,8 +266,38 @@ class PengisiLaporan
         if ($item->sumber === 'arsip') {
             return $this->dariArsip($item, $masuk);
         }
+        if ($item->sumber === 'catatan') {
+            $uri = (string) DB::table('fs_filings as f')->join('fs_source_documents as d', 'd.id', '=', 'f.source_document_id')->where('f.id', $item->kunci)->value('d.storage_uri');
+
+            return $this->denganFile($uri, fn (string $jalur) => $this->layanan->lengkapiCatatan((int) $item->kunci, $jalur));
+        }
 
         return $this->daftarArsip($item->kunci);
+    }
+
+    /** File asli sebuah laporan yang sudah tersimpan, di mana pun letaknya. */
+    private function denganFile(string $uri, callable $lalu): array
+    {
+        if (str_starts_with($uri, 'https://')) {
+            return $this->unduh($uri, $lalu);
+        }
+        if (!str_starts_with($uri, 'r2:')) {
+            return $uri !== '' && Storage::disk('local')->exists($uri) ? $lalu(Storage::disk('local')->path($uri)) : ['status' => 'error', 'message' => 'Salinan file tidak ada di server.'];
+        }
+        [$jalurR2, $nama] = explode('#', substr($uri, 3), 2) + [1 => ''];
+        [$arsip, $isi] = $this->arsip($jalurR2);
+        $letak = array_values(array_filter($isi, fn ($k) => basename((string) $k) === $nama, ARRAY_FILTER_USE_KEY))[0] ?? null;
+        if (!$letak) {
+            return ['status' => 'error', 'message' => 'File tidak ada lagi di arsipnya.'];
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'fs_isi_');
+        try {
+            file_put_contents($tmp, $arsip->ambil($letak));
+
+            return $lalu($tmp);
+        } finally {
+            @unlink($tmp);
+        }
     }
 
     private function jalurLokal(string $jalur): ?string
@@ -371,7 +401,7 @@ class PengisiLaporan
             $baris = [];
             foreach ($potong as [$kunci, $nama]) {
                 $cocok = preg_match($sumber === 'arsip' ? self::NAMA_LONGGAR : self::NAMA, $nama, $m);
-                if (!$cocok && !in_array($sumber, ['r2', 'dokumen', 'arsip'], true) || strlen($kunci) > 191) {
+                if (!$cocok && !in_array($sumber, ['r2', 'dokumen', 'arsip', 'catatan'], true) || strlen($kunci) > 191) {
                     continue;
                 }
                 $baris[] = ['sumber' => $sumber, 'kunci' => $kunci, 'nama_file' => $cocok && $sumber !== 'arsip' ? $m[0] : mb_substr($nama, 0, 255), 'kode' => $cocok ? strtoupper($m[3]) : null,
@@ -389,6 +419,14 @@ class PengisiLaporan
         return $this->catat('dokumen', DB::table('fs_source_documents as d')->join('fs_filings as f', 'f.source_document_id', '=', 'd.id')
             ->whereExists(fn ($q) => $q->from('fs_filing_sheets as s')->whereColumn('s.filing_id', 'f.id')->where('s.parse_status', '!=', DynamicFinancialStatementService::PARSER))
             ->get(['d.id', 'd.original_filename'])->map(fn ($d) => [(string) $d->id, $d->original_filename]));
+    }
+
+    /** Laporan yang masuk sebelum catatannya ikut disimpan. */
+    private function dariCatatan(): int
+    {
+        return $this->catat('catatan', DB::table('fs_source_documents as d')->join('fs_filings as f', 'f.source_document_id', '=', 'd.id')->where('f.is_current_published', true)
+            ->whereNotExists(fn ($q) => $q->from('fs_notes as n')->whereColumn('n.filing_id', 'f.id'))
+            ->get(['f.id', 'd.original_filename'])->map(fn ($d) => [(string) $d->id, $d->original_filename]));
     }
 
     private function dariUnggahan(): int

@@ -161,5 +161,5 @@ Schedule::command('fs:isi --detik=200')
     ->everyFiveMinutes()
     ->when(fn () => config('services.laporan_keuangan.isi_otomatis'))
     ->skip(fn () => now()->between('18:25', '20:00'))
-    ->withoutOverlapping(120)
+    ->withoutOverlapping(20)
     ->runInBackground();
