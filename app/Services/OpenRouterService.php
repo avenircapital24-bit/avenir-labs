@@ -7,6 +7,8 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use App\Models\Setting;
+use App\Services\Ai\FiturAi;
+use Illuminate\Database\QueryException;
 
 class OpenRouterService
 {
@@ -17,14 +19,34 @@ class OpenRouterService
     public function __construct()
     {
         $this->apiKey = self::bersihkan(Setting::where('key', 'openrouter_api_key')->value('value')) ?: self::bersihkan(config('services.openrouter.api_key'));
-        $this->defaultModel = Setting::getValue('openrouter_default_model') ?: config('services.openrouter.default_model', 'anthropic/claude-3.5-sonnet-20241022');
-        $this->fallbackModel = Setting::getValue('openrouter_fallback_model') ?: config('services.openrouter.fallback_model', 'openai/gpt-4o');
+        $this->defaultModel = FiturAi::bawaan('utama');
+        $this->fallbackModel = FiturAi::bawaan('cadangan');
     }
 
     /** Kunci dibaca langsung dari tabelnya, bukan dari cache, supaya yang baru disimpan langsung dipakai. Spasi, tanda kutip, dan kata Bearer yang ikut tertempel dibuang. */
     public static function bersihkan(?string $x): string
     {
         return preg_replace(['/^\W*bearer\s+/i', '/[^\x21-\x7E]|["\']/'], '', (string) $x);
+    }
+
+    /** Bentuk kunci yang benar, sesudah dibersihkan */
+    public static function bentukBenar(string $x): bool
+    {
+        return preg_match('/^sk-or-[A-Za-z0-9_-]{20,200}$/D', $x) === 1;
+    }
+
+    /** false kalau database-nya menolak. Pesan aslinya tidak diteruskan ke mana pun, karena memuat nilai yang disimpan. */
+    public static function simpanKunci(string $x): bool
+    {
+        try {
+            Setting::setValue('openrouter_api_key', $x);
+
+            return true;
+        } catch (QueryException $e) {
+            Log::error('Setelan AI gagal disimpan', ['kode' => (string) $e->getCode()]);
+
+            return false;
+        }
     }
 
     /**

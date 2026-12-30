@@ -55,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['openrouter_api_key']);
         // Alamat yang dipanggil dari dashboard dan editor admin, dan dari workspace mitra. Penolakannya harus sampai sebagai JSON supaya pesannya bisa ditampilkan.
         $cms = fn (Request $request) => $request->is('admin/cms/*', 'admin/articles/upload-*', 'mitra/cms/*');
 

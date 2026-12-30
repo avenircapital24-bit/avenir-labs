@@ -57,10 +57,12 @@ class ModelAi extends Modul
     public function kunci(Request $r): void
     {
         $x = OpenRouterService::bersihkan(is_string($r->input('isi')) ? $r->input('isi') : '');
-        if (! preg_match('/^sk-or-[A-Za-z0-9_-]{20,200}$/D', $x)) {
+        if (! OpenRouterService::bentukBenar($x)) {
             throw new Tolak($x === '' ? 'Kuncinya belum diisi.' : 'Itu bukan kunci OpenRouter. Kuncinya diawali sk-or-, salin utuh dari openrouter.ai.');
         }
-        Setting::setValue(self::KUNCI, $x);
+        if (! OpenRouterService::simpanKunci($x)) {
+            throw new Tolak('Kuncinya belum tersimpan, database-nya sedang sibuk. Coba lagi.');
+        }
         $this->sasaran[] = self::KUNCI;
     }
 

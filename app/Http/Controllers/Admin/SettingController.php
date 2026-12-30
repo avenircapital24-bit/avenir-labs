@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\OpenRouterService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class SettingController extends Controller
@@ -17,6 +19,10 @@ class SettingController extends Controller
     {
         // Pluck key-value settings to make it easier to work with on the frontend
         $settings = Setting::all()->pluck('value', 'key');
+        // Kunci layanan tidak pernah dikirim ke browser, cuma terisi atau belum
+        $kunciTerisi = filled($settings['openrouter_api_key'] ?? null);
+        $settings = $settings->reject(fn ($v, $k) => preg_match('/api_key|secret|token|password/i', $k));
+        $settings['openrouter_api_key_terisi'] = $kunciTerisi;
         
         // We'll also append the full URL of the site logo if it exists
         if (!empty($settings['site_logo'])) {
@@ -69,6 +75,12 @@ class SettingController extends Controller
             'maint_sector_rotation'=> 'nullable|boolean',
         ]);
 
+        // Kosong berarti kunci lama tidak berubah. Menghapusnya di dashboard baru, Web Settings, Model AI.
+        $kunci = OpenRouterService::bersihkan($validatedData['openrouter_api_key'] ?? '');
+        if ($kunci !== '' && (! OpenRouterService::bentukBenar($kunci) || ! OpenRouterService::simpanKunci($kunci))) {
+            throw ValidationException::withMessages(['openrouter_api_key' => OpenRouterService::bentukBenar($kunci) ? 'Kuncinya belum tersimpan, coba lagi.' : 'Itu bukan kunci OpenRouter. Kuncinya diawali sk-or-.']);
+        }
+
         // Process site logo file upload
         if ($request->hasFile('site_logo')) {
             $oldLogoSetting = Setting::where('key', 'site_logo')->first();
@@ -96,7 +108,6 @@ class SettingController extends Controller
         Setting::setValue('trial_riset_limit',   (string) ($validatedData['trial_riset_limit']   ?? 3), 'number');
 
         // AI Configuration
-        Setting::setValue('openrouter_api_key', $validatedData['openrouter_api_key'] ?? '', 'text');
         Setting::setValue('openrouter_default_model', $validatedData['openrouter_default_model'] ?? 'anthropic/claude-3.5-sonnet-20241022', 'text');
         Setting::setValue('openrouter_fallback_model', $validatedData['openrouter_fallback_model'] ?? 'openai/gpt-4o', 'text');
 

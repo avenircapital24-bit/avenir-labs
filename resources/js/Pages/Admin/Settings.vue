@@ -21,7 +21,7 @@ const form = useForm({
   bank_account_info: props.settings.bank_account_info || '',
   trial_artikel_limit: parseInt(props.settings.trial_artikel_limit ?? 3),
   trial_riset_limit:   parseInt(props.settings.trial_riset_limit   ?? 3),
-  openrouter_api_key: props.settings.openrouter_api_key || '',
+  openrouter_api_key: '',
   openrouter_default_model: props.settings.openrouter_default_model || 'anthropic/claude-3.5-sonnet-20241022',
   openrouter_fallback_model: props.settings.openrouter_fallback_model || 'openai/gpt-4o',
   maint_home: props.settings.maint_home === '1' || props.settings.maint_home === true,
@@ -72,6 +72,7 @@ const submit = () => {
     forceFormData: true,
     preserveScroll: true,
     onSuccess: () => {
+      form.openrouter_api_key = '';
       form.site_logo = null;
     }
   });
@@ -474,7 +475,8 @@ const submit = () => {
                   v-model="form.openrouter_api_key"
                   type="password" 
                   class="w-full bg-[#090b0a] border border-emerald-950/40 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-550 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all duration-250"
-                  placeholder="sk-or-v1-..."
+                  autocomplete="new-password"
+                  :placeholder="settings.openrouter_api_key_terisi ? 'Tersimpan. Isi cuma kalau mau diganti' : 'sk-or-v1-...'"
                 />
                 <div v-if="form.errors.openrouter_api_key" class="text-xs text-rose-500 font-semibold mt-1">
                   {{ form.errors.openrouter_api_key }}

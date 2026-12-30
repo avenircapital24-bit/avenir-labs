@@ -26,8 +26,17 @@ class DaftarModel
     {
         $x = json_decode((string) rescue(fn () => Storage::disk('local')->get(self::BERKAS), null, false), true);
 
-        return is_array($x['model'] ?? null) && $x['model'] ? $x : ['waktu' => null, 'model' => collect(config('proyeksi.model'))
+        // Baris yang rusak dilewati. Yang masih utuh tetap dipakai sampai daftarnya bisa diambil lagi.
+        $utuh = array_filter(is_array($x['model'] ?? null) ? $x['model'] : [], self::utuh(...));
+
+        return $utuh ? ['waktu' => count($utuh) === count($x['model']) && is_string($x['waktu'] ?? null) && strtotime($x['waktu']) ? $x['waktu'] : null, 'model' => $utuh] : ['waktu' => null, 'model' => collect(config('proyeksi.model'))
             ->map(fn ($m) => ['nama' => $m['nama'], 'masuk' => (float) $m['masuk'], 'keluar' => (float) $m['keluar'], 'konteks' => 0, 'alat' => true, 'json' => true, 'data' => false, 'nalar' => true])->all()];
+    }
+
+    private static function utuh(mixed $m): bool
+    {
+        return is_array($m) && is_string($m['nama'] ?? null) && is_numeric($m['masuk'] ?? null) && is_numeric($m['keluar'] ?? null) && is_int($m['konteks'] ?? null)
+            && ! array_filter(['alat', 'json', 'data', 'nalar'], fn ($k) => ! is_bool($m[$k] ?? null));
     }
 
     public static function cari(string $id): ?array
@@ -70,7 +79,8 @@ class DaftarModel
     private static function susun(array $model, array $aman): array
     {
         $harga = fn ($p) => [(float) ($p['prompt'] ?? -1) * 1e6, (float) ($p['completion'] ?? -1) * 1e6];
-        $aman = collect($aman)->groupBy('model_id');
+        // model_id di daftar ini sama dengan id modelnya. Menurut dokumentasinya bisa juga canonical_slug yang bertanggal, jadi keduanya dicocokkan.
+        $aman = collect($aman)->groupBy(fn ($p) => (string) ($p['model_id'] ?? ''));
         $isi = [];
         foreach ($model as $m) {
             [$masuk, $keluar] = $harga($m['pricing'] ?? []);
@@ -82,10 +92,12 @@ class DaftarModel
             $bisa = $m['supported_parameters'] ?? [];
             $nalar = in_array('reasoning', $bisa, true);
             $perlu = [...self::DIPAKAI, ...($nalar ? ['reasoning'] : [])];
+            $slug = (string) ($m['canonical_slug'] ?? '');
+            $penyedia = $aman[$id] ?? (str_contains($id, ':') ? null : $aman[$slug] ?? null) ?? collect();
             $isi[$id] = ['nama' => trim(preg_replace('/^[^:]{1,40}:\s*/', '', (string) ($m['name'] ?? $id))), 'masuk' => round($masuk, 4), 'keluar' => round($keluar, 4), 'konteks' => (int) ($m['context_length'] ?? 0),
                 'alat' => in_array('tools', $bisa, true), 'json' => in_array('response_format', $bisa, true), 'nalar' => $nalar,
                 // Model yang wajib berpikir panjang menghabiskan jatah jawaban My Avenir sebelum menjawab
-                'data' => ! ($m['reasoning']['mandatory'] ?? false) && ($aman[$id] ?? collect())->contains(function ($p) use ($perlu, $harga, $masuk, $keluar) {
+                'data' => ! ($m['reasoning']['mandatory'] ?? false) && $penyedia->contains(function ($p) use ($perlu, $harga, $masuk, $keluar) {
                     [$a, $b] = $harga($p['pricing'] ?? []);
 
                     return ! array_diff($perlu, $p['supported_parameters'] ?? []) && $a >= 0 && $a <= $masuk * 2 && $b <= $keluar * 2;
