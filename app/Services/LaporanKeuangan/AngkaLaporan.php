@@ -238,16 +238,38 @@ class AngkaLaporan
                 || !$sendiri && $k < $awal && ($tercatat && sprintf('%d-%02d-31', $tahun, $q * 3) < $tercatat || array_diff(range($k - $q + 1, $k), $calon, $ada) && ($q === 4 || !in_array($k + 1, $ada, true)))) {
                 continue;
             }
-            $posisi = ($sendiri ? $this->posisi[$k] ?? [] : []) + ($this->posisiLalu[$k] ?? []);
-            $r = array_diff_key($isi, ['dolar' => 1]) + $posisi;
-            $r['finance_cost'] = $r['interest_expense'] ?? null;
-            $r['operating_profit'] = self::labaUsaha($r);
-            $hasil[$k] = (object) ($r + ['id' => -$k, 'year' => $tahun, 'quarter' => "Q{$q}", 'period' => null, 'period_type' => 'Quarterly', 'currency' => $isi['dolar'] ? 'USD' : 'IDR', 'unit' => 'full',
-                'data_source' => 'xlsx', 'satuan_pasti' => true, 'dari_xlsx' => $sendiri, 'dari_pembanding' => !$sendiri] + array_fill_keys(array_keys($kolom), null));
+            $hasil[$k] = $this->barisPeriode($k, $sendiri, $kolom);
         }
         ksort($hasil);
 
         return $hasil;
+    }
+
+    /**
+     * Periode yang tidak ditampilkan (sebelum tercatat di bursa) tapi dibutuhkan untuk menghitung kuartal sesudahnya: 4Q24 AADI adalah setahun 2024 dikurangi 9M24,
+     * dua-duanya ada di kolom pembanding.
+     */
+    public function bantuan(int $tahun, int $q, bool $dolar, array $kolom): ?object
+    {
+        $k = $tahun * 4 + $q;
+        foreach (['kini', 'lalu'] as $sumber) {
+            if (($this->$sumber[$k]['dolar'] ?? null) === $dolar) {
+                return $this->barisPeriode($k, $sumber === 'kini', $kolom);
+            }
+        }
+
+        return null;
+    }
+
+    private function barisPeriode(int $k, bool $sendiri, array $kolom): object
+    {
+        $isi = $sendiri ? $this->kini[$k] : $this->lalu[$k];
+        $r = array_diff_key($isi, ['dolar' => 1]) + ($sendiri ? $this->posisi[$k] ?? [] : []) + ($this->posisiLalu[$k] ?? []);
+        $r['finance_cost'] = $r['interest_expense'] ?? null;
+        $r['operating_profit'] = self::labaUsaha($r);
+
+        return (object) ($r + ['id' => -$k, 'year' => intdiv($k - 1, 4), 'quarter' => 'Q' . (($k - 1) % 4 + 1), 'period' => null, 'period_type' => 'Quarterly', 'currency' => $isi['dolar'] ? 'USD' : 'IDR', 'unit' => 'full',
+            'data_source' => 'xlsx', 'satuan_pasti' => true, 'dari_xlsx' => $sendiri, 'dari_pembanding' => !$sendiri] + array_fill_keys(array_keys($kolom), null));
     }
 
     /**

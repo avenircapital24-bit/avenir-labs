@@ -206,6 +206,36 @@ class SatuanDanTtmTest extends TestCase
         $this->assertSame([null, 950.0], [$isi['25 Q2']['as'], $isi['26 Q2']['as']], 'neraca kuartalan tidak ada di kolom pembanding');
     }
 
+    /** Tercatat di tengah tahun: kuartal sebelum tercatat tidak ditampilkan, tapi tetap dipakai menghitung selisih dan YoY (AADI 4Q24, ACRO 4Q23). */
+    public function test_kuartal_pertama_sesudah_tercatat_dihitung_dari_kolom_pembanding(): void
+    {
+        $dagang = ['dates' => ['2024-12-05', '2026-12-29'], 'close' => [1000, 1000]];
+        foreach (['IDR' => 1, 'USD' => 1 / 16000] as $mataUang => $kali) {
+            $kode = "TCT{$mataUang}";
+            $laporan = [[2025, 'Q1', [90e9, 80e9], [9e9, 8e9]], [2025, 'Q2', [180e9, 160e9], [18e9, 16e9]], [2025, 'Q3', [270e9, 240e9], [27e9, 24e9]], [2025, 'FY', [378e9, 340e9], [38e9, 34e9]]];
+            foreach ($laporan as [$tahun, $q, $jual, $laba]) {
+                $this->laporan($kode, $tahun, $q, 900e9 * $kali, ['penjualan' => [$jual[0] * $kali, $jual[1] * $kali], 'laba' => [$laba[0] * $kali, $laba[1] * $kali], 'induk' => [$laba[0] * $kali, $laba[1] * $kali]], $mataUang);
+            }
+            $baris = fn (int $tahun, string $q, float $jual, float $laba) => ['year' => $tahun, 'quarter' => $q, 'currency' => $mataUang, 'revenue' => $jual * $kali, 'net_profit' => $laba * $kali, 'net_profit_parent' => $laba * $kali, 'total_assets' => 900e9 * $kali, 'total_liabilities' => 300e9 * $kali, 'total_equity' => 600e9 * $kali];
+            $ringkasan = [$baris(2025, 'Q1', 90e9, 9e9), $baris(2025, 'Q2', 180e9, 18e9), $baris(2025, 'Q3', 270e9, 27e9), $baris(2025, 'Q4', 378e9, 38e9)];
+
+            // Barisnya hanya ada di kolom pembanding, jadi 4Q24 ditambahkan dan 4Q25 punya pembanding setahun lalu
+            $h = $this->bangun($kode, $ringkasan, 1000, 1e9, [], $dagang);
+            $this->assertSame(['24 Q4', '25 Q1', '25 Q2', '25 Q3', '25 Q4'], $h['_']['labels'], $mataUang);
+            $this->assertNotNull($h['24 Q4']['rev'], $mataUang);
+            $this->assertNotNull($h['24 Q4']['po'], $mataUang);
+            $this->assertNotContains('24 Q4', array_column($h['_']['kosong'], 0), $mataUang);
+            if ($mataUang === 'IDR') {
+                $this->assertSame([100.0, 10.0, 108.0], [$h['24 Q4']['rev'], $h['24 Q4']['po'], $h['25 Q4']['rev']]);
+            }
+
+            // Barisnya sendiri ada di ringkasan, kuartal sebelumnya hanya di kolom pembanding
+            $h = $this->bangun($kode, [$baris(2024, 'Q4', 340e9, 34e9), ...$ringkasan], 1000, 1e9, [], $dagang);
+            $this->assertSame('24 Q4', $h['_']['labels'][0], $mataUang);
+            $this->assertNotNull($h['24 Q4']['rev'], $mataUang);
+        }
+    }
+
     public function test_pendapatan_dari_baris_lain_dikosongkan_atau_diganti(): void
     {
         // TOSK: pendapatan bunga dan beban bunga terbaca sebagai pendapatan dan laba kotor.

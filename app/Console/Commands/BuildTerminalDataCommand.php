@@ -1138,6 +1138,18 @@ class BuildTerminalDataCommand extends Command
             $qByYear[$f->year][$qNum] = $f;
         }
 
+        // Kuartal sebelum tercatat di bursa tidak ditampilkan, tapi tetap dipakai menghitung selisih: 4Q24 AADI butuh 9M24.
+        $bantuan = [];
+        foreach (array_keys($qByYear) as $tahun) {
+            foreach ([1, 2, 3] as $q) {
+                if (!isset($qByYear[$tahun][$q]) && isset($qByYear[$tahun][$q + 1]) && ($r = $angka->bantuan((int) $tahun, $q, $isOriginallyUsd, (array) $allFinancials->first()))) {
+                    $bantuan[$tahun][$q] = $r;
+                    $skalaLaporan[spl_object_id($r)] = ['skala' => $isOriginallyUsd ? 1.0 : 1e9, 'ragu' => false];
+                    $qByYear[$tahun][$q] = \App\Services\FinancialScalingService::convertRecord($populateOperatingProfit(clone $r), null, $expectedCapOrEquity, $isOriginallyUsd ? 1.0 : 1e9);
+                }
+            }
+        }
+
         $annByYear = [];
         foreach ($annualItemsForCode as $aItem) {
             $annByYear[$aItem->year] = $convertRecordFields($aItem);
@@ -1162,6 +1174,12 @@ class BuildTerminalDataCommand extends Command
                 $qNum = $getQuarterNum($fRaw);
                 $qByYearRaw[$fRaw->year][$qNum] = $populateOperatingProfit(clone $fRaw);
                 $qByYearRaw[$fRaw->year][$qNum]->skala_laporan = $skalaLaporan[spl_object_id($fRaw)]['skala'] ?? null; // sama dengan neracanya
+            }
+            foreach ($bantuan as $tahun => $isi) {
+                foreach ($isi as $q => $r) {
+                    $qByYearRaw[$tahun][$q] = $populateOperatingProfit(clone $r);
+                    $qByYearRaw[$tahun][$q]->skala_laporan = 1.0;
+                }
             }
             $annByYearRaw = [];
             foreach ($annualItemsForCode as $aRaw) {
