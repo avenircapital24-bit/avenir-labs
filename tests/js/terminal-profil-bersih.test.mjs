@@ -101,3 +101,10 @@ test('daftar pengurus yang belum lengkap disebut di judulnya', () => {
   assert.match(M.el.pfDirectors.textContent, /Budi Direksi/);
   assert.doesNotMatch(M.el.pfDirectors.textContent + M.el.pfCoDesc.textContent + M.el.pfCommissioners.textContent, /Sumber|LBRE|2026|Efektif/);
 });
+
+test('satu emiten satu jenis persen: judulnya "Kepemilikan efektif" hanya kalau persennya sudah dihitung sampai ke emitennya', () => {
+  const data = JSON.parse(baca('database/data/profil-emiten.json')).emiten;
+  const judul = k => { const { el, renderCompanyProfile } = mesin(); renderCompanyProfile(k, null, detail(data[k])); return [...new Set(Object.values(el).flatMap(x => x.cari('th')).map(x => x.textContent).filter(t => t.startsWith('Kepemilikan')))]; };
+  for (const k of ['EMTK', 'NIRO', 'BRPT', 'SMDR', 'TOBA', 'BUMI']) assert.deepEqual(judul(k), ['Kepemilikan efektif'], k);
+  for (const k of ['CUAN', 'PTRO', 'TPIA', 'LPKR', 'JPFA', 'BUVA', 'ITMG', 'BBCA', 'LSIP']) assert.deepEqual(judul(k), ['Kepemilikan'], k);
+});

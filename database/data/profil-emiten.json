@@ -23335,12 +23335,12 @@
      "kegiatan": "Petrokimia",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 45.0,
+     "persen": 17.35,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": null
+     "catatan": "Persen efektif; di laporannya dicetak 45%. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -23349,12 +23349,12 @@
      "kegiatan": "Pengolahan air",
      "kedudukan": "Cilegon",
      "mulai_komersial": null,
-     "persen": 49.0,
+     "persen": 18.89,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": null
+     "catatan": "Persen efektif; di laporannya dicetak 49%. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -23363,12 +23363,12 @@
      "kegiatan": "Pembangkit listrik",
      "kedudukan": "Cilegon",
      "mulai_komersial": null,
-     "persen": 45.0,
+     "persen": 17.35,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": null
+     "catatan": "Persen efektif; di laporannya dicetak 45%. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -23377,12 +23377,12 @@
      "kegiatan": "Perdagangan besar",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 30.0,
+     "persen": 11.56,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": "Nilai investasinya sudah diturunkan penuh"
+     "catatan": "Persen efektif; di laporannya dicetak 30%. Nilai investasinya sudah diturunkan penuh. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -23391,12 +23391,12 @@
      "kegiatan": "Pergudangan dan penyimpanan",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 51.0,
+     "persen": 19.66,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": "Hak suara 45%, jadi dicatat sebagai asosiasi"
+     "catatan": "Persen efektif; di laporannya dicetak 51%. Hak suara 45%, jadi dicatat sebagai asosiasi. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -23405,12 +23405,12 @@
      "kegiatan": "Konsultansi manajemen perkapalan",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 60.0,
+     "persen": 23.13,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": "Tanpa kendali, jadi dicatat sebagai asosiasi"
+     "catatan": "Persen efektif; di laporannya dicetak 60%. Tanpa kendali, jadi dicatat sebagai asosiasi. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -23419,12 +23419,12 @@
      "kegiatan": "Penjualan bahan bakar minyak",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 50.0,
+     "persen": 19.28,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 10, hlm 101",
      "status": "aktif",
-     "catatan": null
+     "catatan": "Persen efektif; di laporannya dicetak 50%. Lewat PT Chandra Asri Pacific Tbk"
     },
     {
      "jenis": "asosiasi",
@@ -29654,7 +29654,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1d, hlm E/7",
      "status": "aktif",
-     "catatan": "Persen efektif, lewat PT Bukit Bali Permai"
+     "catatan": "Kepemilikan efektif, lewat PT Bukit Bali Permai"
     },
     {
      "jenis": "asosiasi",
@@ -29668,7 +29668,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1d, hlm E/7",
      "status": "aktif",
-     "catatan": "Persen efektif"
+     "catatan": "Kepemilikan efektif"
     },
     {
      "jenis": "asosiasi",
@@ -29682,7 +29682,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1d, hlm E/7",
      "status": "aktif",
-     "catatan": "Persen efektif"
+     "catatan": "Kepemilikan efektif"
     },
     {
      "jenis": "asosiasi",
@@ -29696,7 +29696,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1d, hlm E/7",
      "status": "aktif",
-     "catatan": "Persen efektif, asosiasi PT Dialog Mitra Sukses"
+     "catatan": "Kepemilikan efektif, asosiasi PT Dialog Mitra Sukses"
     },
     {
      "jenis": "asosiasi",
@@ -37607,12 +37607,12 @@
      "kegiatan": "Investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 46.71,
+     "persen": 100,
      "total_aset": 3,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37621,12 +37621,12 @@
      "kegiatan": "Pertanian, pengolahan, dan pertambangan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2021",
-     "persen": 46.71,
+     "persen": 99.99,
      "total_aset": 867,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37635,12 +37635,12 @@
      "kegiatan": "Pengelolaan pelabuhan khusus",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2015",
-     "persen": 46.62,
+     "persen": 99.8,
      "total_aset": 2098,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,8%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37649,12 +37649,12 @@
      "kegiatan": "Jasa rekayasa",
      "kedudukan": "Kalimantan Timur",
      "mulai_komersial": "2022",
-     "persen": 46.66,
+     "persen": 99.9,
      "total_aset": 469,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37663,12 +37663,12 @@
      "kegiatan": "Jasa penunjang pertambangan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2018",
-     "persen": 46.71,
+     "persen": 99.99,
      "total_aset": 43853,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37677,12 +37677,12 @@
      "kegiatan": "Operasi pelabuhan, pengangkutan, dan kontraktor",
      "kedudukan": "Jakarta",
      "mulai_komersial": "1995",
-     "persen": 44.37,
+     "persen": 95,
      "total_aset": 12194,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 95%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37691,12 +37691,12 @@
      "kegiatan": "Jasa geologi, pertambangan, dan rekayasa",
      "kedudukan": "Australia",
      "mulai_komersial": "2021",
-     "persen": 46.71,
+     "persen": 100,
      "total_aset": 567,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37705,12 +37705,12 @@
      "kegiatan": "Keuangan, asuransi, dan jasa profesional",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2024",
-     "persen": 46.71,
+     "persen": 99.99,
      "total_aset": 21424,
      "sumber": "LK2Q26",
      "hlm": "E/6",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37719,12 +37719,12 @@
      "kegiatan": "Keuangan, asuransi, dan jasa profesional",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 46.71,
+     "persen": 99.99,
      "total_aset": 37322,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37733,12 +37733,12 @@
      "kegiatan": "Perusahaan induk",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 23.82,
+     "persen": 100,
      "total_aset": 12078,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37747,12 +37747,12 @@
      "kegiatan": "Konstruksi, pertambangan, dan jasa",
      "kedudukan": "Papua Nugini",
      "mulai_komersial": "2025",
-     "persen": 46.71,
+     "persen": 100,
      "total_aset": 51975,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37761,12 +37761,12 @@
      "kegiatan": "Konstruksi dan rekayasa sipil",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 28.03,
+     "persen": 60,
      "total_aset": 12795,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 60%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37775,12 +37775,12 @@
      "kegiatan": "Jasa profesional, perdagangan, dan kesehatan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 46.66,
+     "persen": 99.9,
      "total_aset": 60,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37789,12 +37789,12 @@
      "kegiatan": "Pertambangan, industri, dan perdagangan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "1994",
-     "persen": 23.94,
+     "persen": 51.25,
      "total_aset": 1539,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51,25%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37803,12 +37803,12 @@
      "kegiatan": "Pertambangan dan jasa profesional",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2024",
-     "persen": 23.82,
+     "persen": 51,
      "total_aset": 5026,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37817,12 +37817,12 @@
      "kegiatan": "Konstruksi sipil dan instalasi listrik",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 23.82,
+     "persen": 51,
      "total_aset": 36434,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37831,12 +37831,12 @@
      "kegiatan": "Angkutan laut dalam dan luar negeri",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 23.82,
+     "persen": 51,
      "total_aset": 19937,
      "sumber": "LK2Q26",
      "hlm": "E/7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37845,12 +37845,12 @@
      "kegiatan": "Rekayasa, pengadaan, dan konstruksi",
      "kedudukan": "Karachi, Pakistan",
      "mulai_komersial": "2025",
-     "persen": 46.24,
+     "persen": 99,
      "total_aset": 13,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37859,12 +37859,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Jakarta Barat",
      "mulai_komersial": "2026",
-     "persen": 46.24,
+     "persen": 99,
      "total_aset": 1014,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99%. Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
+     "catatan": "Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
     },
     {
      "jenis": "anak_usaha",
@@ -37873,12 +37873,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Jakarta Barat",
      "mulai_komersial": "2026",
-     "persen": 46.24,
+     "persen": 99,
      "total_aset": 1291,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99%. Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
+     "catatan": "Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
     },
     {
      "jenis": "anak_usaha",
@@ -37887,12 +37887,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Jakarta Barat",
      "mulai_komersial": "2026",
-     "persen": 46.24,
+     "persen": 99,
      "total_aset": 120,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99%. Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
+     "catatan": "Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
     },
     {
      "jenis": "anak_usaha",
@@ -37901,12 +37901,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Jakarta Barat",
      "mulai_komersial": "2026",
-     "persen": 25.69,
+     "persen": 51,
      "total_aset": 1400,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51%. Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
+     "catatan": "Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
     },
     {
      "jenis": "anak_usaha",
@@ -37915,12 +37915,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Jakarta Barat",
      "mulai_komersial": "2026",
-     "persen": 25.69,
+     "persen": 51,
      "total_aset": 1642,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51%. Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
+     "catatan": "Belum ada di daftar per 31 Desember 2025. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
     },
     {
      "jenis": "anak_usaha",
@@ -37929,12 +37929,12 @@
      "kegiatan": "Jasa pertambangan",
      "kedudukan": "Papua Nugini",
      "mulai_komersial": "2025",
-     "persen": 23.82,
+     "persen": 51,
      "total_aset": 13509,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 51%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37943,12 +37943,12 @@
      "kegiatan": "Jasa pertambangan",
      "kedudukan": "Australia",
      "mulai_komersial": "2025",
-     "persen": 46.71,
+     "persen": 100,
      "total_aset": 32,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37957,12 +37957,12 @@
      "kegiatan": "Pengangkutan, pergudangan, dan komunikasi",
      "kedudukan": "Papua Nugini",
      "mulai_komersial": "2025",
-     "persen": 46.71,
+     "persen": 100,
      "total_aset": 8975,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
+     "catatan": "Total aset per 30 Jun 2026 (LK2Q26, Cat. 1e, E/8)"
     },
     {
      "jenis": "anak_usaha",
@@ -37971,12 +37971,12 @@
      "kegiatan": "Jasa pertambangan",
      "kedudukan": "Kepulauan Solomon",
      "mulai_komersial": "2025",
-     "persen": 46.71,
+     "persen": 100,
      "total_aset": 4,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -37985,12 +37985,12 @@
      "kegiatan": "Angkutan laut dalam dan luar negeri",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 23.82,
+     "persen": 99.99,
      "total_aset": 14215,
      "sumber": "LK2Q26",
      "hlm": "E/8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. 100% per 31 Desember 2025"
+     "catatan": "100% per 31 Desember 2025"
     },
     {
      "jenis": "anak_usaha",
@@ -38055,12 +38055,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2025",
-     "persen": 23.36,
+     "persen": 50,
      "total_aset": null,
      "sumber": "LK2Q26",
      "hlm": "Cat. 13, E/93",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 50%."
+     "catatan": null
     },
     {
      "jenis": "asosiasi",
@@ -38069,12 +38069,12 @@
      "kegiatan": "Perdagangan, pengangkutan, dan jasa profesional",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2021",
-     "persen": 18.68,
+     "persen": 40,
      "total_aset": null,
      "sumber": "LK2Q26",
      "hlm": "Cat. 13, E/93",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 40%."
+     "catatan": null
     }
    ],
    "kosong": [
@@ -48126,12 +48126,12 @@
      "kegiatan": "Perdagangan telepon seluler, aksesori, komputer, dan elektronik",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2005",
-     "persen": 99.99,
+     "persen": 99.81,
      "total_aset": 6639634610,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/2",
      "status": "aktif",
-     "catatan": "Lewat PT Erafone Artha Retailindo"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Erafone Artha Retailindo"
     },
     {
      "jenis": "anak_usaha",
@@ -48140,12 +48140,12 @@
      "kegiatan": "Perdagangan telepon seluler, aksesori, komputer, dan elektronik",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2004",
-     "persen": 99.99,
+     "persen": 99.81,
      "total_aset": 4453130047,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/2",
      "status": "aktif",
-     "catatan": "Lewat PT Erafone Artha Retailindo"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Erafone Artha Retailindo"
     },
     {
      "jenis": "anak_usaha",
@@ -48154,12 +48154,12 @@
      "kegiatan": "Perdagangan telepon seluler, aksesori, komputer, dan elektronik",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2017",
-     "persen": 99.99,
+     "persen": 99.81,
      "total_aset": 657032874,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/2",
      "status": "aktif",
-     "catatan": "Lewat PT Erafone Artha Retailindo"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Erafone Artha Retailindo"
     },
     {
      "jenis": "anak_usaha",
@@ -48182,12 +48182,12 @@
      "kegiatan": null,
      "kedudukan": "Jakarta",
      "mulai_komersial": "2011",
-     "persen": 99.99,
+     "persen": 99.81,
      "total_aset": null,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/2",
      "status": "aktif",
-     "catatan": "Lewat PT Erafone Artha Retailindo. Total aset di laporan tercetak negatif, tidak dimuat"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Erafone Artha Retailindo. Total aset di laporan tercetak negatif, tidak dimuat"
     },
     {
      "jenis": "anak_usaha",
@@ -48196,12 +48196,12 @@
      "kegiatan": null,
      "kedudukan": "Jakarta",
      "mulai_komersial": "2010",
-     "persen": 99.99,
+     "persen": 99.81,
      "total_aset": 335007073,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/2",
      "status": "aktif",
-     "catatan": "Lewat PT Erafone Artha Retailindo"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Erafone Artha Retailindo"
     },
     {
      "jenis": "anak_usaha",
@@ -48826,12 +48826,12 @@
      "kegiatan": "Perdagangan kartu SIM dan voucher seluler",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2021",
-     "persen": 99.99,
+     "persen": 99.8,
      "total_aset": 605271,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/4",
      "status": "aktif",
-     "catatan": "Lewat PT Teletama Artha Mandiri"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Teletama Artha Mandiri"
     },
     {
      "jenis": "anak_usaha",
@@ -48840,12 +48840,12 @@
      "kegiatan": "Perdagangan kartu SIM dan voucher seluler",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2021",
-     "persen": 99.99,
+     "persen": 99.8,
      "total_aset": 85867,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, Ekshibit E/4",
      "status": "aktif",
-     "catatan": "Lewat PT Teletama Artha Mandiri"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Teletama Artha Mandiri"
     },
     {
      "jenis": "anak_usaha",
@@ -50996,12 +50996,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Palembang",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 1265071163,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51010,12 +51010,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Makassar",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 1218532829,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51024,12 +51024,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Banjarmasin",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 210451112,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51038,12 +51038,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Pekanbaru",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 325874952,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51052,12 +51052,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Batam",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 490485244,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51066,12 +51066,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Kuningan",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 244301558,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51080,12 +51080,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Padang",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 428389733,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51094,12 +51094,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Jayapura",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 273463801,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51108,12 +51108,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Mimika",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 626472140,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51122,12 +51122,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Palangkaraya",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 356218177,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51136,12 +51136,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Garut",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 329644215,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51150,12 +51150,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Surabaya",
      "mulai_komersial": null,
-     "persen": 99.7,
+     "persen": 79.32,
      "total_aset": 2358217250,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,7%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51164,12 +51164,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Bandung",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 1256949123,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51178,12 +51178,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Medan",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 1440946202,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51192,12 +51192,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Bali",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 1077330119,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51206,12 +51206,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Batu",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 1280198509,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51220,12 +51220,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Kediri",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 370327773,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51234,12 +51234,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Jember",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 534003698,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51248,12 +51248,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Magetan",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 388171082,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51262,12 +51262,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Aceh Besar",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 493516722,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51276,12 +51276,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Ambon",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 525743594,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51290,12 +51290,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Bengkulu",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 532568389,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51304,12 +51304,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Semarang",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 2740349069,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51318,12 +51318,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Bandar Lampung",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 716803116,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51332,12 +51332,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Jambi",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 535426879,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51346,12 +51346,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Kendari",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 425211430,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51360,12 +51360,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Mataram",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 412957690,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51374,12 +51374,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Manado",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 531223267,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51388,12 +51388,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Palu",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 542776945,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51402,12 +51402,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Pangkal Pinang",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 215335101,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51416,12 +51416,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Pontianak",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 365646992,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51430,12 +51430,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Banyumas",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 282321532,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51444,12 +51444,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Samarinda",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 293301613,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51458,12 +51458,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Ogan Komering Ilir",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 460000000,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51472,12 +51472,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Tegal",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 400341676,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51486,12 +51486,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Ternate",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 422200471,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51500,12 +51500,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Yogyakarta",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 2907186038,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51514,12 +51514,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Gorontalo",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 385890130,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51528,12 +51528,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Kupang",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 326323712,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     },
     {
      "jenis": "anak_usaha",
@@ -51542,12 +51542,12 @@
      "kegiatan": "Penyiaran televisi",
      "kedudukan": "Banjarmasin",
      "mulai_komersial": null,
-     "persen": 99.71,
+     "persen": 79.33,
      "total_aset": 335797287,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 10-11",
      "status": "aktif",
-     "catatan": "Lewat perusahaan grup Mitra Media"
+     "catatan": "Persen efektif; di laporannya dicetak 99,71%. Lewat perusahaan grup Mitra Media"
     }
    ],
    "kosong": [
@@ -65416,12 +65416,12 @@
      "kegiatan": null,
      "kedudukan": null,
      "mulai_komersial": null,
-     "persen": 99.16,
+     "persen": 96.66,
      "total_aset": 952,
      "sumber": "INDUK2026",
      "hlm": "1",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 96,66%. Ditambah 2,50% lewat PT ITM Indonesia. Total aset per 30 Jun 2025 (LK2Q25, Cat. 1, Lamp. 5/3-5/4)"
+     "catatan": "Ditambah 2,50% lewat PT ITM Indonesia. Total aset per 30 Jun 2025 (LK2Q25, Cat. 1, Lamp. 5/3-5/4)"
     },
     {
      "jenis": "anak_usaha",
@@ -65556,12 +65556,12 @@
      "kegiatan": null,
      "kedudukan": null,
      "mulai_komersial": null,
-     "persen": 100.0,
+     "persen": 95.07,
      "total_aset": 8714,
      "sumber": "INDUK2026",
      "hlm": "1",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 95,07%. Ditambah 4,93% lewat PT ITM Batubara Utama. Total aset per 30 Jun 2025 (LK2Q25, Cat. 1, Lamp. 5/3-5/4)"
+     "catatan": "Ditambah 4,93% lewat PT ITM Batubara Utama. Total aset per 30 Jun 2025 (LK2Q25, Cat. 1, Lamp. 5/3-5/4)"
     },
     {
      "jenis": "anak_usaha",
@@ -66449,12 +66449,12 @@
      "kegiatan": "Peternakan, tambak udang, rumah potong ayam, pakan, dan perdagangan",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 49.99,
+     "persen": 99.99,
      "total_aset": 351503,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1, hlm 12",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Didirikan 20 November 2025, belum beroperasi. Dimiliki lewat PT Indojaya Agrinusa (50%); persen tercetak bukan kepemilikan efektif"
+     "catatan": "Didirikan 20 November 2025, belum beroperasi. Dimiliki lewat PT Indojaya Agrinusa (50%); persen tercetak bukan kepemilikan efektif"
     },
     {
      "jenis": "anak_usaha",
@@ -73194,12 +73194,12 @@
      "kegiatan": "Jasa",
      "kedudukan": "Tangerang",
      "mulai_komersial": null,
-     "persen": 100.0,
+     "persen": 97.9,
      "total_aset": 28481,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1c, hlm 21",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 97,9%. Ditambah 2,10% tidak langsung"
+     "catatan": "Ditambah 2,10% tidak langsung"
     },
     {
      "jenis": "anak_usaha",
@@ -73264,12 +73264,12 @@
      "kegiatan": "Real estat",
      "kedudukan": "Tangerang",
      "mulai_komersial": null,
-     "persen": 100.0,
+     "persen": 63.5,
      "total_aset": 1054869,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1c, hlm 22",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 63,5%. Ditambah 36,50% tidak langsung"
+     "catatan": "Ditambah 36,50% tidak langsung"
     },
     {
      "jenis": "anak_usaha",
@@ -82062,12 +82062,12 @@
      "kegiatan": "Pelayanan kesehatan",
      "kedudukan": "Tegal",
      "mulai_komersial": "2009",
-     "persen": 42.0,
+     "persen": 60,
      "total_aset": 143518,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 60%. Lewat PT Karyasukses Mandiri"
+     "catatan": "Lewat PT Karyasukses Mandiri"
     },
     {
      "jenis": "anak_usaha",
@@ -82076,12 +82076,12 @@
      "kegiatan": "Pelayanan kesehatan",
      "kedudukan": "Sukabumi",
      "mulai_komersial": "2009",
-     "persen": 69.99,
+     "persen": 99.99,
      "total_aset": 112887,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Rumah Kasih Indonesia"
+     "catatan": "Lewat PT Rumah Kasih Indonesia"
     },
     {
      "jenis": "anak_usaha",
@@ -82230,12 +82230,12 @@
      "kegiatan": "Pelayanan kesehatan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2010",
-     "persen": 47.08,
+     "persen": 78.46,
      "total_aset": 21854,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 78,46%. Lewat PT Dharma Bakti Insani"
+     "catatan": "Lewat PT Dharma Bakti Insani"
     },
     {
      "jenis": "anak_usaha",
@@ -82244,12 +82244,12 @@
      "kegiatan": "Pelayanan kesehatan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2006",
-     "persen": 37.69,
+     "persen": 62.81,
      "total_aset": 43836,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 62,81%. Lewat PT Dharma Bakti Insani menurut teks catatan"
+     "catatan": "Lewat PT Dharma Bakti Insani menurut teks catatan"
     },
     {
      "jenis": "anak_usaha",
@@ -82258,12 +82258,12 @@
      "kegiatan": "Pelayanan kesehatan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2004",
-     "persen": 37.68,
+     "persen": 99.99,
      "total_aset": 16618,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 8",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Pradowansa Sukses Lestari"
+     "catatan": "Lewat PT Pradowansa Sukses Lestari"
     }
    ],
    "kosong": [
@@ -86674,12 +86674,12 @@
      "kegiatan": "Pertambangan nikel",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 99.6,
+     "persen": 98.6,
      "total_aset": 93,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat PT Gane Permai Sentosa"
+     "catatan": "Persen efektif; di laporannya dicetak 99,6%. Lewat PT Gane Permai Sentosa"
     },
     {
      "jenis": "anak_usaha",
@@ -86688,12 +86688,12 @@
      "kegiatan": "Pertambangan nikel",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 99.6,
+     "persen": 98.6,
      "total_aset": 14,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat PT Gane Permai Sentosa"
+     "catatan": "Persen efektif; di laporannya dicetak 99,6%. Lewat PT Gane Permai Sentosa"
     },
     {
      "jenis": "anak_usaha",
@@ -86716,12 +86716,12 @@
      "kegiatan": "Pertambangan dan penggalian lainnya",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 99.95,
+     "persen": 98.95,
      "total_aset": 2,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat PT Gane Tambang Sentosa"
+     "catatan": "Persen efektif; di laporannya dicetak 99,95%. Lewat PT Gane Tambang Sentosa"
     }
    ],
    "kosong": [
@@ -87196,12 +87196,12 @@
      "kegiatan": "Perdagangan, transportasi, dan konstruksi",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 99.99,
+     "persen": 99.79,
      "total_aset": 780485089219,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 11",
      "status": "aktif",
-     "catatan": "Lewat PT Nuansa Citra Pesona"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Nuansa Citra Pesona"
     },
     {
      "jenis": "anak_usaha",
@@ -88106,12 +88106,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 2579815310894,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat BNWP Cella Holding"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat BNWP Cella Holding"
     },
     {
      "jenis": "anak_usaha",
@@ -88134,12 +88134,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 2192286572895,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Cella Management"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Cella Management"
     },
     {
      "jenis": "anak_usaha",
@@ -88148,12 +88148,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 379418738491,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Cella Management"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Cella Management"
     },
     {
      "jenis": "anak_usaha",
@@ -88162,12 +88162,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 376691437029,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -88176,12 +88176,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 2205009026,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -88218,12 +88218,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 1190103482312,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Two Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Two Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -88232,12 +88232,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 651930977707,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Two Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Two Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -88246,12 +88246,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 225386920667,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Two Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Two Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -88260,12 +88260,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 122578670601,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Two Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Two Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -88274,12 +88274,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 71.4,
+     "persen": 23.19,
      "total_aset": 371748457,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1d, hlm 13",
      "status": "aktif",
-     "catatan": "Lewat Two Master Holding Cella"
+     "catatan": "Persen efektif; di laporannya dicetak 71,4%. Lewat Two Master Holding Cella"
     },
     {
      "jenis": "anak_usaha",
@@ -91105,12 +91105,12 @@
      "kegiatan": "Perdagangan gas bumi",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2010",
-     "persen": 50.49,
+     "persen": 99,
      "total_aset": 107,
      "sumber": "LK2025",
      "hlm": "Cat. 1d, hlm 5/5",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99%. Lewat PT Pertamina Gas"
+     "catatan": "Lewat PT Pertamina Gas"
     },
     {
      "jenis": "anak_usaha",
@@ -91119,12 +91119,12 @@
      "kegiatan": "Pengolahan LNG",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2013",
-     "persen": 50.97,
+     "persen": 99.95,
      "total_aset": 314,
      "sumber": "LK2025",
      "hlm": "Cat. 1d, hlm 5/5",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,95%. Lewat PT Pertamina Gas"
+     "catatan": "Lewat PT Pertamina Gas"
     },
     {
      "jenis": "anak_usaha",
@@ -94716,12 +94716,12 @@
      "kegiatan": "Laboratorium medis",
      "kedudukan": "Indonesia",
      "mulai_komersial": "Belum beroperasi",
-     "persen": 99.99,
+     "persen": 99.79,
      "total_aset": 6715,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1d, hlm 14",
      "status": "aktif",
-     "catatan": "Lewat PT Simponi Sigmanera"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Simponi Sigmanera"
     },
     {
      "jenis": "anak_usaha",
@@ -96229,12 +96229,12 @@
      "kegiatan": "Angkutan laut dalam dan luar negeri",
      "kedudukan": "Jakarta Selatan",
      "mulai_komersial": "2025",
-     "persen": 50.99,
+     "persen": 99.99,
      "total_aset": 14215,
      "sumber": "LK2Q26",
      "hlm": "Cat. 1, hlm 9",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Hafar Daya Samudera"
+     "catatan": "Lewat PT Hafar Daya Samudera"
     },
     {
      "jenis": "anak_usaha",
@@ -97364,7 +97364,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1d, hlm 12",
      "status": "aktif",
-     "catatan": "Lewat PT Energasindo Heksa Karya. Belum beroperasi komersial"
+     "catatan": "99% lewat PT Energasindo Heksa Karya, ditambah 1% langsung. Belum beroperasi komersial"
     },
     {
      "jenis": "anak_usaha",
@@ -105002,7 +105002,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1e, hlm 11",
      "status": "aktif",
-     "catatan": "Lewat Samudera Shipping Line Ltd"
+     "catatan": "95% lewat Samudera Shipping Line Ltd, ditambah 5% langsung (hitungan dari persen cetakannya)"
     },
     {
      "jenis": "anak_usaha",
@@ -105114,7 +105114,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1e, hlm 12",
      "status": "aktif",
-     "catatan": "Lewat Samudera Shipping Line Ltd"
+     "catatan": "99,5% lewat Samudera Shipping Line Ltd, ditambah 0,5% langsung (hitungan dari persen cetakannya)"
     },
     {
      "jenis": "anak_usaha",
@@ -105142,7 +105142,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1e, hlm 12",
      "status": "aktif",
-     "catatan": "Lewat Samudera Shipping Line Ltd"
+     "catatan": "50% lewat Samudera Shipping Line Ltd, ditambah 50% langsung (hitungan dari persen cetakannya)"
     },
     {
      "jenis": "anak_usaha",
@@ -105198,7 +105198,7 @@
      "sumber": "LK1Q26",
      "hlm": "Cat. 1e, hlm 12",
      "status": "aktif",
-     "catatan": "Lewat Samudera Shipping Line Ltd"
+     "catatan": "60% lewat Samudera Shipping Line Ltd, ditambah 40% langsung (hitungan dari persen cetakannya)"
     },
     {
      "jenis": "anak_usaha",
@@ -105487,12 +105487,12 @@
      "kegiatan": "Makanan dan minuman",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2023",
-     "persen": 99,
+     "persen": 55.53,
      "total_aset": 781487,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1e, hlm 14",
      "status": "aktif",
-     "catatan": "Lewat PT ISTA Indonesia"
+     "catatan": "Persen efektif; di laporannya dicetak 99%. Lewat PT ISTA Indonesia"
     }
    ],
    "kosong": [
@@ -111979,7 +111979,7 @@
      "sumber": "LK2Q26",
      "hlm": "Cat. 1c, hlm 7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,992%. Langsung atau lewat PT Energy Mina Abadi tidak jelas di laporan"
+     "catatan": "Persen efektif; di laporannya dicetak 99,992%. Lewat PT Energy Mina Abadi"
     },
     {
      "jenis": "anak_usaha",
@@ -111993,7 +111993,7 @@
      "sumber": "LK2Q26",
      "hlm": "Cat. 1c, hlm 7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,999%. Langsung atau lewat PT Energy Mina Abadi tidak jelas di laporan"
+     "catatan": "Persen efektif; di laporannya dicetak 99,999%. Lewat PT Energy Mina Abadi"
     },
     {
      "jenis": "anak_usaha",
@@ -112007,7 +112007,7 @@
      "sumber": "LK2Q26",
      "hlm": "Cat. 1c, hlm 7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,999%. Langsung atau lewat PT Energy Mina Abadi tidak jelas di laporan"
+     "catatan": "Persen efektif; di laporannya dicetak 99,999%. Lewat PT Energy Mina Abadi"
     },
     {
      "jenis": "anak_usaha",
@@ -112021,7 +112021,7 @@
      "sumber": "LK2Q26",
      "hlm": "Cat. 1c, hlm 7",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 74,999%. Langsung atau lewat PT Energy Mina Abadi tidak jelas di laporan"
+     "catatan": "Persen efektif; di laporannya dicetak 74,999%. Lewat PT Energy Mina Abadi"
     }
    ],
    "kosong": [
@@ -112324,12 +112324,12 @@
      "kegiatan": "Perkebunan sawit dan karet serta pabrik",
      "kedudukan": "Jambi",
      "mulai_komersial": "1995",
-     "persen": 93.47,
+     "persen": 98.46,
      "total_aset": 996141,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 98,46%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112338,12 +112338,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Sampit, Kalimantan Tengah",
      "mulai_komersial": "2005",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 1428719,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112352,12 +112352,12 @@
      "kegiatan": "Perkebunan kelapa sawit",
      "kedudukan": "Sampit, Kalimantan Tengah",
      "mulai_komersial": "2007",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 175873,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112366,12 +112366,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Jakarta Selatan",
      "mulai_komersial": "2004",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 778884,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112380,12 +112380,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Jakarta Selatan",
      "mulai_komersial": "2005",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 649281,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112394,12 +112394,12 @@
      "kegiatan": "Perkebunan kelapa sawit",
      "kedudukan": "Sampit, Kalimantan Tengah",
      "mulai_komersial": "2008",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 261485,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112408,12 +112408,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2000",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 801621,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112422,12 +112422,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2005",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 943008,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112436,12 +112436,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Kutai Barat, Kalimantan Timur",
      "mulai_komersial": "2005",
-     "persen": 94.92,
+     "persen": 99.99,
      "total_aset": 378543,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112450,12 +112450,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2000",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 1731203,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112464,12 +112464,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Berau, Kalimantan Timur",
      "mulai_komersial": "2006",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 654502,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112478,12 +112478,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2006",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 711999,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112492,12 +112492,12 @@
      "kegiatan": "Perkebunan kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2006",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 668416,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112506,12 +112506,12 @@
      "kegiatan": "Perkebunan kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2011",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 146696,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112520,12 +112520,12 @@
      "kegiatan": "Perkebunan kelapa sawit",
      "kedudukan": "Samarinda, Kalimantan Timur",
      "mulai_komersial": "2011",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 160338,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112534,12 +112534,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Jakarta Selatan",
      "mulai_komersial": "2005",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 1296703,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -112548,12 +112548,12 @@
      "kegiatan": "Perkebunan dan pabrik kelapa sawit",
      "kedudukan": "Jakarta Selatan",
      "mulai_komersial": "2007",
-     "persen": 94.84,
+     "persen": 99.9,
      "total_aset": 788241,
      "sumber": "LK2025",
      "hlm": "Cat. 1c, hlm 12-13",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat PT Agro Multi Persada"
+     "catatan": "Lewat PT Agro Multi Persada"
     },
     {
      "jenis": "anak_usaha",
@@ -117150,12 +117150,12 @@
      "kegiatan": "Perdagangan kendaraan",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 99.99,
+     "persen": 50,
      "total_aset": 2711238,
      "sumber": "LK2025",
      "hlm": "Cat. 1d, hlm 16",
      "status": "aktif",
-     "catatan": "Lewat PT Energi Kreasi Bersama, yang dimiliki 50%"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Energi Kreasi Bersama, yang dimiliki 50%"
     },
     {
      "jenis": "anak_usaha",
@@ -117164,12 +117164,12 @@
      "kegiatan": "Perdagangan kendaraan",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 99.99,
+     "persen": 50,
      "total_aset": 3855321,
      "sumber": "LK2025",
      "hlm": "Cat. 1d, hlm 16",
      "status": "aktif",
-     "catatan": "Lewat PT Energi Kreasi Bersama, yang dimiliki 50%"
+     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Energi Kreasi Bersama, yang dimiliki 50%"
     },
     {
      "jenis": "anak_usaha",
@@ -118754,12 +118754,12 @@
      "kegiatan": "Induk investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 80,
+     "persen": 100,
      "total_aset": 43152,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118768,12 +118768,12 @@
      "kegiatan": "Perdagangan besar",
      "kedudukan": "Australia",
      "mulai_komersial": "2025",
-     "persen": 80,
+     "persen": 100,
      "total_aset": 14385,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118782,12 +118782,12 @@
      "kegiatan": "Produk kilang dan petrokimia",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 80,
+     "persen": 100,
      "total_aset": 3118406,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118796,12 +118796,12 @@
      "kegiatan": "Perdagangan besar",
      "kedudukan": "Shanghai",
      "mulai_komersial": "2025",
-     "persen": 80,
+     "persen": 100,
      "total_aset": 7564,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118852,12 +118852,12 @@
      "kegiatan": "Produk petrokimia",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 80,
+     "persen": 100,
      "total_aset": 185824,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118866,12 +118866,12 @@
      "kegiatan": "Jasa penyimpanan",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 80,
+     "persen": 100,
      "total_aset": 95,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -118880,12 +118880,12 @@
      "kegiatan": "Kelistrikan",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 80,
+     "persen": 100,
      "total_aset": 82891,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -118894,12 +118894,12 @@
      "kegiatan": "Konsultasi pelabuhan dan pelayaran",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 80,
+     "persen": 100,
      "total_aset": 101,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118964,12 +118964,12 @@
      "kegiatan": "Perusahaan investasi",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 60.0,
+     "persen": 100,
      "total_aset": 10989,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -118978,12 +118978,12 @@
      "kegiatan": "Angkutan laut",
      "kedudukan": "Singapura",
      "mulai_komersial": "2025",
-     "persen": 60.0,
+     "persen": 100,
      "total_aset": 87350,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -118992,12 +118992,12 @@
      "kegiatan": "Jasa angkutan kapal",
      "kedudukan": "Singapura",
      "mulai_komersial": null,
-     "persen": 60.0,
+     "persen": 100,
      "total_aset": 8762,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan. Total aset per 30 Sep 2026 (LK3Q26-BRPT, Cat. 1d, hlm 11-12)"
+     "catatan": "Tahap pengembangan. Total aset per 30 Sep 2026 (LK3Q26-BRPT, Cat. 1d, hlm 11-12)"
     },
     {
      "jenis": "anak_usaha",
@@ -119048,12 +119048,12 @@
      "kegiatan": "Pengangkutan dan pergudangan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 48.0,
+     "persen": 80,
      "total_aset": 828,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 80%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119062,12 +119062,12 @@
      "kegiatan": "Jasa keuangan, konsultasi manajemen, karet dan plastik",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 59.99,
+     "persen": 99.99,
      "total_aset": 669,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -119076,12 +119076,12 @@
      "kegiatan": "Pergudangan, penyimpanan, jasa pelabuhan",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 60.0,
+     "persen": 100,
      "total_aset": 69875,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -119090,12 +119090,12 @@
      "kegiatan": "Pergudangan dan penyimpanan",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 59.99,
+     "persen": 99.99,
      "total_aset": 17343,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -119104,12 +119104,12 @@
      "kegiatan": "Induk usaha dan konsultasi",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 59.99,
+     "persen": 100,
      "total_aset": 14782,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -119132,12 +119132,12 @@
      "kegiatan": "Perusahaan investasi",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2017",
-     "persen": 59.99,
+     "persen": 99.99,
      "total_aset": 22684,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Sebelumnya PT Barito Investa Prima"
+     "catatan": "Sebelumnya PT Barito Investa Prima"
     },
     {
      "jenis": "anak_usaha",
@@ -119146,12 +119146,12 @@
      "kegiatan": "Konsultasi manajemen",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2023",
-     "persen": 59.99,
+     "persen": 99.99,
      "total_aset": 69596,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119160,12 +119160,12 @@
      "kegiatan": "Angkutan laut",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2024",
-     "persen": 60.0,
+     "persen": 100,
      "total_aset": 181485,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119188,12 +119188,12 @@
      "kegiatan": "Induk investasi, konsultasi, pengolahan air",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 39.0,
+     "persen": 65,
      "total_aset": 13991,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 65%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "anak_usaha",
@@ -119202,12 +119202,12 @@
      "kegiatan": "Pergudangan dan penyimpanan",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2025",
-     "persen": 59.99,
+     "persen": 99.99,
      "total_aset": 18587,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Di tabel tercetak Warehoues"
+     "catatan": "Di tabel tercetak Warehoues"
     },
     {
      "jenis": "anak_usaha",
@@ -119216,12 +119216,12 @@
      "kegiatan": "Kelistrikan",
      "kedudukan": "Cilegon",
      "mulai_komersial": "1996",
-     "persen": 42.0,
+     "persen": 70,
      "total_aset": 269419,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 70%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119230,12 +119230,12 @@
      "kegiatan": "Penjualan bahan bakar",
      "kedudukan": "Cilegon",
      "mulai_komersial": "1999",
-     "persen": 41.99,
+     "persen": 99.99,
      "total_aset": 1189,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119244,12 +119244,12 @@
      "kegiatan": "Angkutan laut",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2024",
-     "persen": 60.0,
+     "persen": 100,
      "total_aset": 152821,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119258,12 +119258,12 @@
      "kegiatan": "Sewa tangki",
      "kedudukan": "Jakarta",
      "mulai_komersial": "1986",
-     "persen": 30.45,
+     "persen": 50.75,
      "total_aset": 10849,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 50,75%."
+     "catatan": null
     },
     {
      "jenis": "anak_usaha",
@@ -119272,12 +119272,12 @@
      "kegiatan": "Pengolahan air",
      "kedudukan": "Jakarta",
      "mulai_komersial": null,
-     "persen": 39,
+     "persen": 100,
      "total_aset": 5961,
      "sumber": "LK1Q26",
      "hlm": "Cat. 1.d, hlm 14-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Tahap pengembangan"
+     "catatan": "Tahap pengembangan"
     },
     {
      "jenis": "asosiasi",
@@ -126191,12 +126191,12 @@
      "kegiatan": "Industri beton",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2012",
-     "persen": 51,
+     "persen": 30.6,
      "total_aset": 196045465,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Beton, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 51%. Lewat WIKA Beton"
     },
     {
      "jenis": "anak_usaha",
@@ -126205,12 +126205,12 @@
      "kegiatan": "Industri beton",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2014",
-     "persen": 70,
+     "persen": 42.0,
      "total_aset": 92100566,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Beton, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 70%. Lewat WIKA Beton"
     },
     {
      "jenis": "anak_usaha",
@@ -126219,12 +126219,12 @@
      "kegiatan": "Industri beton",
      "kedudukan": "Indonesia",
      "mulai_komersial": "1994",
-     "persen": 99.5,
+     "persen": 59.7,
      "total_aset": 473765525,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Beton, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 99,5%. Lewat WIKA Beton"
     },
     {
      "jenis": "anak_usaha",
@@ -126233,12 +126233,12 @@
      "kegiatan": "Industri beton",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2017",
-     "persen": 100,
+     "persen": 60.0,
      "total_aset": 225194497,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Beton, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 100%. Lewat WIKA Beton"
     },
     {
      "jenis": "anak_usaha",
@@ -126247,12 +126247,12 @@
      "kegiatan": "Properti",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2019",
-     "persen": 100,
+     "persen": 69.3,
      "total_aset": 149996096,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Bangunan Gedung, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 100%. Lewat WIKA Bangunan Gedung"
     },
     {
      "jenis": "anak_usaha",
@@ -126261,12 +126261,12 @@
      "kegiatan": "Properti",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2016",
-     "persen": 99.31,
+     "persen": 94.44,
      "total_aset": 429884095,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Realty, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 99,31%. Lewat WIKA Realty"
     },
     {
      "jenis": "anak_usaha",
@@ -126275,12 +126275,12 @@
      "kegiatan": "Properti",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2000",
-     "persen": 56.73,
+     "persen": 53.95,
      "total_aset": 594745227,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Realty, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 56,73%. Lewat WIKA Realty"
     },
     {
      "jenis": "anak_usaha",
@@ -126289,12 +126289,12 @@
      "kegiatan": "Pariwisata dan perhotelan",
      "kedudukan": "Indonesia",
      "mulai_komersial": "1997",
-     "persen": 99.9,
+     "persen": 95.0,
      "total_aset": 209139282,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Realty, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 99,9%. Lewat WIKA Realty"
     },
     {
      "jenis": "anak_usaha",
@@ -126303,12 +126303,12 @@
      "kegiatan": "Properti dan jasa",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2021",
-     "persen": 56.73,
+     "persen": 53.95,
      "total_aset": 745570609,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 100%. Lewat Kurnia Realty Jaya, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 100%. Lewat Kurnia Realty Jaya"
     },
     {
      "jenis": "anak_usaha",
@@ -126317,12 +126317,12 @@
      "kegiatan": "Pertambangan aspal",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2018",
-     "persen": 99.86,
+     "persen": 99.25,
      "total_aset": 62739921,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Bitumen, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 99,86%. Lewat WIKA Bitumen"
     },
     {
      "jenis": "anak_usaha",
@@ -126331,12 +126331,12 @@
      "kegiatan": "Industri energi terbarukan",
      "kedudukan": "Indonesia",
      "mulai_komersial": "2010",
-     "persen": 100,
+     "persen": 98.94,
      "total_aset": 174720122,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1e",
      "status": "aktif",
-     "catatan": "Lewat WIKA Rekayasa Konstruksi, persen porsi pemegang langsung"
+     "catatan": "Persen efektif; di laporannya dicetak 100%. Lewat WIKA Rekayasa Konstruksi"
     }
    ],
    "kosong": [
@@ -126632,12 +126632,12 @@
      "kegiatan": "Jalan tol",
      "kedudukan": "Probolinggo",
      "mulai_komersial": "2019",
-     "persen": 81.49,
+     "persen": 99.99,
      "total_aset": 5791954877342,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 15-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,99%. Lewat PT Waskita Transjawa Toll Road"
+     "catatan": "Lewat PT Waskita Transjawa Toll Road"
     },
     {
      "jenis": "anak_usaha",
@@ -126660,12 +126660,12 @@
      "kegiatan": "Jalan tol",
      "kedudukan": "Gresik",
      "mulai_komersial": "2020",
-     "persen": 92.48,
+     "persen": 99.95,
      "total_aset": 8237879313605,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 15-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,95%. Lewat PT Waskita Toll Road"
+     "catatan": "Lewat PT Waskita Toll Road"
     },
     {
      "jenis": "anak_usaha",
@@ -126688,12 +126688,12 @@
      "kegiatan": "Jalan tol",
      "kedudukan": "Palembang",
      "mulai_komersial": "2020",
-     "persen": 92.36,
+     "persen": 99.82,
      "total_aset": 12784688213313,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 15-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 99,82%. Lewat PT Waskita Toll Road"
+     "catatan": "Lewat PT Waskita Toll Road"
     },
     {
      "jenis": "anak_usaha",
@@ -126716,12 +126716,12 @@
      "kegiatan": "Jalan tol",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2015",
-     "persen": 81.5,
+     "persen": 88.08,
      "total_aset": 8873968867915,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 15-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 88,08%. Lewat PT Waskita Toll Road"
+     "catatan": "Lewat PT Waskita Toll Road"
     },
     {
      "jenis": "anak_usaha",
@@ -126730,12 +126730,12 @@
      "kegiatan": "Jalan tol",
      "kedudukan": "Balikpapan",
      "mulai_komersial": "Tahap pengembangan",
-     "persen": 55.52,
+     "persen": 60,
      "total_aset": 8744761,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 15-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 60%. Lewat PT Waskita Toll Road"
+     "catatan": "Lewat PT Waskita Toll Road"
     },
     {
      "jenis": "anak_usaha",
@@ -126744,12 +126744,12 @@
      "kegiatan": "Jalan tol",
      "kedudukan": "Jakarta",
      "mulai_komersial": "2018",
-     "persen": 55.52,
+     "persen": 60,
      "total_aset": 7254017949192,
      "sumber": "LK3Q26",
      "hlm": "Cat. 1h, hlm 15-16",
      "status": "aktif",
-     "catatan": "Persen efektif; di laporannya dicetak 60%. Lewat PT Waskita Toll Road"
+     "catatan": "Lewat PT Waskita Toll Road"
     },
     {
      "jenis": "anak_usaha",

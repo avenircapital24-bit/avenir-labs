@@ -4531,10 +4531,12 @@ function renderProfileDetail(detail){
   // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat K, M, B, T.
   const asetSatuan = String(detail.assets_unit || ''), kali = /miliar/i.test(asetSatuan) ? 1e9 : /juta/i.test(asetSatuan) ? 1e6 : /ribu/i.test(asetSatuan) ? 1e3 : 1;
   const mata = asetSatuan.match(/US\$|USD|Rp/), unit = mata ? ' ('+mata[0]+')' : '';
+  // Persen yang sudah dihitung sampai ke emitennya ditandai di catatan datanya; satu emiten satu jenis persen.
+  const milik = Object.values(E).flat().some(e => e?.pct!=null && /(?:^|[.;,] )persen efektif(?=[;,.]|$)/i.test(e.note||'')) ? 'Kepemilikan efektif' : 'Kepemilikan';
   const table = (rows, groups) => {
     const node = make('table', null, 'profile-entities');
     const head = make('tr');
-    ['Nama','Kepemilikan','Total aset'+unit,'Bidang usaha','Kedudukan','Mulai komersial'].forEach((h,i) => {
+    ['Nama',milik,'Total aset'+unit,'Bidang usaha','Kedudukan','Mulai komersial'].forEach((h,i) => {
       const th = make('th', h, i===1 || i===2 ? 'num' : ''); th.scope = 'col'; head.append(th);
     });
     const thead = make('thead'); thead.append(head);
