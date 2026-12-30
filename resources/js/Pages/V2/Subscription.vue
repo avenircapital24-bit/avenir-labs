@@ -329,9 +329,18 @@ const handleSubmit = () => {
     uploadError.value = 'Silakan upload bukti transfer Anda terlebih dahulu.';
     return;
   }
+  uploadError.value = null;
+  let dijawab = false;
   form.post('/langganan/kirim', {
-    onSuccess: () => { activeStep.value = 3; },
-    onError: (errors) => { uploadError.value = errors.error || 'Terjadi kesalahan. Silakan coba lagi.'; },
+    onSuccess: () => { dijawab = true; activeStep.value = 3; },
+    onError: (errors) => {
+      dijawab = true;
+      uploadError.value = errors.error || errors.bukti_transfer || errors.paket || 'Terjadi kesalahan. Silakan coba lagi.';
+    },
+    // Koneksi putus atau sesi habis selama membuka aplikasi bank: server tidak memberi jawaban yang bisa ditampilkan
+    onFinish: () => {
+      if (!dijawab) uploadError.value = 'Belum ada kabar dari server, jadi bukti transfer mungkin belum terkirim. Periksa koneksi, muat ulang halaman, lalu lihat apakah statusnya sudah Menunggu verifikasi sebelum mengirim lagi.';
+    },
   });
 };
 
