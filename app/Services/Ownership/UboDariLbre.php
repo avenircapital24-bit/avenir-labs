@@ -279,10 +279,9 @@ final class UboDariLbre
                 $persen = $sama ? $sama[0] : $h['persen'];
                 $asal = $sama ? 'LBRE' : $h['asal'];
                 if (!$sama && $tulis && !self::dekat($tulis, $h['persen'])) {
-                    $catatan = 'LBRE menulis '.self::deretan(array_map([self::class, 'persenTeks'], $tulis)).' di jalur ini'
-                        .($langsung ? ', beda dengan daftar pemegang sahamnya.' : (max($tulis) > $h['persen']
-                            ? '. Kemungkinan itu porsi pemilik manfaat di '.self::rapi($namaJalur).'.'
-                            : ', lebih kecil dari porsi '.self::rapi($namaJalur).'.'));
+                    // Menurut formulirnya angka itu porsi pemegang langsung di emiten, tapi pengisiannya tidak seragam. Tunjukkan bedanya, jangan ditafsirkan.
+                    $catatan = 'LBRE menulis '.self::deretan(array_map([self::class, 'persenTeks'], $tulis)).' di jalur ini, beda dengan porsi '
+                        .self::rapi($namaJalur !== '' ? $namaJalur : $h['nama']).' di daftar pemegang saham.';
                 }
             } else {
                 $persen = $tulis ? max($tulis) : null;
