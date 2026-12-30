@@ -3,6 +3,7 @@
 namespace App\Services\MyAvenir;
 
 use App\Models\MyAvenir\Pesan;
+use App\Services\Ai\FiturAi;
 use App\Services\OpenRouterService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -47,7 +48,7 @@ class OtakAi
             $status = $kode === 429 ? 'rate_limited' : 'error';
             Log::warning('AI My Avenir ditolak OpenRouter', ['status' => $kode]);
             throw new AiTidakBisa(match (true) {
-                $kode === 401 || $kode === 403 => 'Kunci OpenRouter-nya ditolak', $kode === 402 => 'Saldo OpenRouter-nya habis', $kode === 429 => 'OpenRouter sedang penuh',
+                $kode === 401 => 'Kunci OpenRouter-nya ditolak', $kode === 403 => 'Kunci OpenRouter-nya ditolak atau batas pemakaiannya habis', $kode === 402 => 'Saldo OpenRouter-nya habis', $kode === 429 => 'OpenRouter sedang penuh',
                 $kode === 404 => 'Belum ada penyedia yang memenuhi syarat datanya', default => 'OpenRouter sedang bermasalah'
             });
         } catch (ConnectionException) {
@@ -75,7 +76,7 @@ class OtakAi
         $penjaga->sahkan($isi, false);
         $pesan = [['role' => 'system', 'content' => self::petunjuk($layar, $suara)], ...$percakapan];
         $alat = AlatBaca::daftar();
-        [$model, $harga, $putaran, $detik] = [config('my_avenir.ai.model'), config('my_avenir.ai.harga'), config('my_avenir.ai.maks_putaran'), config('my_avenir.ai.maks_detik')];
+        [$harga, $putaran, $detik] = [FiturAi::myAvenir(), config('my_avenir.ai.maks_putaran'), config('my_avenir.ai.maks_detik')];
         $rujukan = [];
         $jawaban = '';
         $terbit = function (string $x) use (&$jawaban, $kirim) {
@@ -90,10 +91,10 @@ class OtakAi
             if ($sisa < 3) {
                 throw new AiTidakBisa('AI-nya terlalu lama menjawab');
             }
-            $maks = JatahAi::maks(json_encode([$pesan, $alat], JSON_UNESCAPED_UNICODE));
+            $maks = JatahAi::maks(json_encode([$pesan, $alat], JSON_UNESCAPED_UNICODE), $harga);
             $this->jatah->pesan($id, $maks);
             try {
-                $h = $this->ai->alir($model, $pesan, $alat, fn ($x) => $terbit($penjaga->alirkan($x)), function () use (&$jawaban, $penjaga, $kirim) {
+                $h = $this->ai->alir($harga['id'], $pesan, $alat, fn ($x) => $terbit($penjaga->alirkan($x)), function () use (&$jawaban, $penjaga, $kirim) {
                     // Kalimat pembuka sebelum memakai alat bukan jawaban
                     $penjaga->ulang();
                     if ($jawaban !== '') {
@@ -101,10 +102,10 @@ class OtakAi
                         $kirim(['t' => 'ulang']);
                     }
                 }, [
-                    'max_tokens' => config('my_avenir.ai.maks_token'), 'tool_choice' => $i === $putaran ? 'none' : 'auto', 'reasoning' => ['enabled' => false],
+                    'max_tokens' => config('my_avenir.ai.maks_token'), 'tool_choice' => $i === $putaran ? 'none' : 'auto',
                     // Cuma penyedia yang tidak menyimpan isi permintaan dan tidak memakainya untuk melatih model, dengan harga yang tidak jauh di atas daftar
                     'provider' => ['data_collection' => 'deny', 'zdr' => true, 'require_parameters' => true, 'max_price' => ['prompt' => $harga['masuk'] * 2, 'completion' => $harga['keluar'] * 2]],
-                ], (int) ceil($sisa));
+                ] + ($harga['nalar'] ? ['reasoning' => ['enabled' => false]] : []), (int) ceil($sisa));
             } catch (RequestException $e) {
                 $this->jatah->catat($id, $maks, 0); // ditolak sebelum dikerjakan, jadi tidak ditagih
                 throw $e;

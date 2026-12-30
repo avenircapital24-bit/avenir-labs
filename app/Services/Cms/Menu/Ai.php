@@ -161,7 +161,7 @@ class Ai extends Modul
 
         return $s + [
             'kunci' => app(OpenRouterService::class)->isConfigured(), 'tanggal' => $this->data->hari($tanggal), 'emiten' => $emiten, 'pilihan' => Setelan::CAKUPAN,
-            'daftarModel' => collect(config('proyeksi.model'))->map(fn ($m, $k) => ['id' => $k] + $m)->values()->all(), 'hargaDibaca' => $this->data->hari(config('proyeksi.harga_dibaca')),
+            'daftarModel' => collect(config('proyeksi.model') + [$s['model'] => Setelan::model($s['model'])])->map(fn ($m, $k) => ['id' => $k, 'nama' => $m['nama'], 'masuk' => $m['masuk'], 'keluar' => $m['keluar']])->values()->all(), 'hargaDibaca' => $this->data->hari(config('proyeksi.harga_dibaca')),
             'terpakai' => round(AgenProyeksi::terpakai(), 4), 'n' => (int) $r->n, 'jadi' => (int) $r->jadi, 'tolak' => (int) $r->tolak, 'gagal' => (int) $r->gagal, 'rata' => $rata === null ? null : (float) $rata,
             'rentangKosong' => $rentang[0], 'rentangSesi' => $rentang[1], 'rentangKurang' => $rentang[0] > config('proyeksi.maks_tanpa_rentang.rusak') * $rentang[1],
             'perkiraan' => AgenProyeksi::PERKIRAAN, 'maksKeluar' => config('proyeksi.maks_token_keluar'), 'rekam' => app(RekamJejak::class)->ringkas(), 'minDinilai' => config('proyeksi.min_dinilai'), 'aturanLewat' => now()->toDateString() > config('proyeksi.aturan_sampai'),
@@ -177,7 +177,7 @@ class Ai extends Modul
 
     public function proyeksiAtur(Request $r): void
     {
-        $v = $this->cek($r, ['cakupan' => 'required|in:'.implode(',', array_keys(Setelan::CAKUPAN)), 'model' => ['required', 'string', Rule::in(array_keys(config('proyeksi.model')))], 'batas_bulan' => 'required|numeric|min:0.1|max:500', 'batas_hari' => 'required|integer|min:1|max:1000', 'teks_premium' => 'required|boolean'],
+        $v = $this->cek($r, ['cakupan' => 'required|in:'.implode(',', array_keys(Setelan::CAKUPAN)), 'model' => ['required', 'string', Rule::in([...array_keys(config('proyeksi.model')), Setelan::ambil()['model']])], 'batas_bulan' => 'required|numeric|min:0.1|max:500', 'batas_hari' => 'required|integer|min:1|max:1000', 'teks_premium' => 'required|boolean'],
             ['cakupan' => 'Cakupan', 'model' => 'Model', 'batas_bulan' => 'Batas biaya sebulan', 'batas_hari' => 'Batas proyeksi sehari', 'teks_premium' => 'Teks premium']);
         $this->simpanProyeksi(['cakupan' => $v['cakupan'], 'model' => $v['model'], 'batas_bulan' => (float) $v['batas_bulan'], 'batas_hari' => (int) $v['batas_hari'], 'teks_premium' => (bool) $v['teks_premium']]);
         $this->sasaran[] = $v['cakupan'].', '.$v['model'].', US$'.$v['batas_bulan'].' sebulan'.($v['teks_premium'] ? ', teks premium dikirim' : '');

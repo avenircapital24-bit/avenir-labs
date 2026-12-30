@@ -2,6 +2,7 @@
 
 namespace App\Services\Proyeksi;
 
+use App\Services\Ai\DaftarModel;
 use App\Services\WatchlistV3\WatchlistStore;
 use Illuminate\Support\Facades\DB;
 
@@ -17,11 +18,17 @@ class Setelan
     {
         $x = json_decode((string) DB::table('settings')->where('key', self::KUNCI)->value('value'), true);
         $s = array_intersect_key(is_array($x) ? $x : [], config('proyeksi.bawaan')) + config('proyeksi.bawaan');
-        if (! isset(config('proyeksi.model')[$s['model']])) {
+        if (! self::model($s['model'])) {
             $s['model'] = config('proyeksi.bawaan.model');
         }
 
         return $s;
+    }
+
+    /** @return array{nama: string, masuk: float, keluar: float}|null harganya US$ per 1 juta token. Yang di luar config dibaca dari daftar model OpenRouter. */
+    public static function model(string $id): ?array
+    {
+        return config('proyeksi.model')[$id] ?? DaftarModel::cari($id);
     }
 
     /** @return list<string> kode emiten, yang transaksinya paling besar di sesi itu lebih dulu */

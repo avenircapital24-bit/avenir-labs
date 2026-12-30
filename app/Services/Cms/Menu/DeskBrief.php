@@ -4,8 +4,10 @@ namespace App\Services\Cms\Menu;
 
 use App\Http\Controllers\Admin\Cms\Tolak;
 use App\Http\Controllers\Admin\DeskBriefController;
+use App\Services\Ai\FiturAi;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
+use App\Services\OpenRouterService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -90,7 +92,8 @@ class DeskBrief extends Modul
         }
         $n = DB::table('desk_briefs')->selectRaw("count(*) as semua, sum(status = 'published') as terbit")->first();
 
-        return $hasil + ['jumlah' => ['semua' => (int) $n->semua, 'terbit' => (int) $n->terbit], 'sumber' => (object) $this->sumber(), 'kini' => now()->hour * 60 + now()->minute];
+        return $hasil + ['jumlah' => ['semua' => (int) $n->semua, 'terbit' => (int) $n->terbit], 'sumber' => (object) $this->sumber(), 'kini' => now()->hour * 60 + now()->minute,
+            'narasiAi' => FiturAi::nyala('desk_brief') && app(OpenRouterService::class)->isConfigured()];
     }
 
     private function daftar()

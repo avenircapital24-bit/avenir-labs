@@ -68,7 +68,7 @@ class AgenProyeksi
         $tulisan = $this->tesis->untuk($kode, (bool) $s['teks_premium']);
         $batas = Str::random(12);
         [$sistem, $isi] = [self::petunjuk($batas), self::bahan($kode, $t, $tulisan, $batas)];
-        $harga = config('proyeksi.model')[$s['model']];
+        $harga = Setelan::model($s['model']);
         $maks = self::biayaMaks($sistem.$isi, $harga);
         $masukan = ['harga' => $t['harga'], 'sigma' => $t['sigma'], 'atr' => $t['atr'], 'ukuran' => $t['ukuran'], 'level' => $t['level'], 'sesi' => $t['sesi'], 'papan' => $t['papan'],
             'tulisan' => array_map(fn ($x) => ['id' => $x['id'], 'tanggal' => $x['tanggal'], 'lengkap' => $x['lengkap'], 'sha' => hash('sha256', $x['teks'])], $tulisan)];

@@ -288,13 +288,23 @@ class OtakAiTest extends CmsTestCase
         $this->assertSame('AI-nya dimatikan di server', $this->tanya('Laba SIDO', ['kode' => 'SIDO'])['pesan']['lampiran']['sebab']);
         config(['my_avenir.ai.aktif' => true, 'services.openrouter.api_key' => '']);
         $this->app->forgetInstance(JatahAi::class);
-        $this->assertSame('Kunci OpenRouter belum diisi di setelan admin', $this->tanya('Laba SIDO', ['kode' => 'SIDO'])['pesan']['lampiran']['sebab']);
+        $this->assertSame('Kunci OpenRouter belum diisi', $this->tanya('Laba SIDO', ['kode' => 'SIDO'])['pesan']['lampiran']['sebab']);
         $this->assertSame([], $this->dikirim);
         $this->assertSame(0, DB::table('ai_usage_logs')->count());
         Setting::setValue('openrouter_api_key', self::KUNCI);
         $j = $this->actingAs($this->admin)->getJson(self::API.'/keadaan')->assertOk();
         $this->assertNull($j->json('ai.halangan'));
         $this->assertStringNotContainsString(self::KUNCI, $j->getContent());
+
+        // Kunci kosong yang sudah telanjur ada di cache, dan isi yang ikut tertempel saat disalin
+        foreach ([' '.self::KUNCI."\n", '"'.self::KUNCI.'"', 'Bearer '.self::KUNCI, "\u{200B}".self::KUNCI."\u{A0}"] as $isi) {
+            Setting::setValue('openrouter_api_key', '');
+            $this->assertSame('', Setting::getValue('openrouter_api_key'));
+            DB::table('settings')->where('key', 'openrouter_api_key')->update(['value' => $isi]);
+            $this->dikirim = [];
+            $this->assertArrayNotHasKey('sebab', $this->tanya('Halo')['pesan']['lampiran']);
+            $this->assertSame(['Bearer '.self::KUNCI], $this->dikirim[0]->header('Authorization'));
+        }
     }
 
     public function test_cuma_admin(): void

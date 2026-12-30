@@ -75,7 +75,7 @@ class ProyeksiHargaController extends Controller
             'teknikal' => array_map(fn ($a) => ['acuan' => array_map(fn ($x) => ($x['j'] === 'harga' ? ['v' => $setara($x['v'])] : []) + $x, $a['acuan'])] + $a, $h['teknikal']), 'risiko' => $h['risiko'], 'tesis_status' => $h['tesis_status'],
             // Kutipan tulisan premium tidak ikut dikirim ke browser
             'tesis' => array_map(fn ($x) => array_diff_key($x, ['kutipan' => 1]), $h['tesis']),
-            'model' => config('proyeksi.model')[$p->model]['nama'] ?? $p->model, 'deret' => array_slice($deret, -40), 'nyata' => $sesudah,
+            'model' => Setelan::model((string) $p->model)['nama'] ?? $p->model, 'deret' => array_slice($deret, -40), 'nyata' => $sesudah,
         ];
     }
 

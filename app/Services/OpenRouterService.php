@@ -16,9 +16,15 @@ class OpenRouterService
 
     public function __construct()
     {
-        $this->apiKey = (string) (Setting::getValue('openrouter_api_key') ?: config('services.openrouter.api_key', ''));
+        $this->apiKey = self::bersihkan(Setting::where('key', 'openrouter_api_key')->value('value')) ?: self::bersihkan(config('services.openrouter.api_key'));
         $this->defaultModel = Setting::getValue('openrouter_default_model') ?: config('services.openrouter.default_model', 'anthropic/claude-3.5-sonnet-20241022');
         $this->fallbackModel = Setting::getValue('openrouter_fallback_model') ?: config('services.openrouter.fallback_model', 'openai/gpt-4o');
+    }
+
+    /** Kunci dibaca langsung dari tabelnya, bukan dari cache, supaya yang baru disimpan langsung dipakai. Spasi, tanda kutip, dan kata Bearer yang ikut tertempel dibuang. */
+    public static function bersihkan(?string $x): string
+    {
+        return preg_replace(['/^\W*bearer\s+/i', '/[^\x21-\x7E]|["\']/'], '', (string) $x);
     }
 
     /**
@@ -86,6 +92,35 @@ class OpenRouterService
     public function isConfigured(): bool
     {
         return trim($this->apiKey) !== '';
+    }
+
+    /**
+     * Mencoba kuncinya lewat alamat info kunci OpenRouter, jadi tidak ada model yang dipanggil dan tidak ada biaya.
+     *
+     * @return array{ok: bool, pesan: string}
+     */
+    public function cekKunci(): array
+    {
+        if (! $this->isConfigured()) {
+            return ['ok' => false, 'pesan' => 'Kuncinya belum diisi.'];
+        }
+        try {
+            $r = Http::connectTimeout(5)->timeout(12)->withToken($this->apiKey)->acceptJson()->get('https://openrouter.ai/api/v1/key');
+        } catch (ConnectionException) {
+            return ['ok' => false, 'pesan' => 'OpenRouter belum menjawab. Coba lagi sebentar lagi.'];
+        }
+        $d = $r->json('data');
+        $sisa = array_filter([$d['limit_remaining'] ?? null, $d['effective_budget']['remaining_usd'] ?? null], is_numeric(...));
+
+        return match (true) {
+            in_array($r->status(), [401, 403], true) => ['ok' => false, 'pesan' => 'Kuncinya ditolak OpenRouter. Salin ulang dari openrouter.ai, lalu ganti di sini.'],
+            $r->status() === 402 => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi saldo OpenRouter-nya habis.'],
+            ! $r->successful() || ! is_array($d) => ['ok' => false, 'pesan' => 'OpenRouter sedang bermasalah. Coba lagi sebentar lagi.'],
+            (bool) ($d['is_management_key'] ?? false) => ['ok' => false, 'pesan' => 'Ini kunci pengelola akun, jadi nggak bisa dipakai buat AI. Buat API key biasa di openrouter.ai.'],
+            $sisa && min($sisa) <= 0 => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi batas pemakaiannya sudah habis. Naikkan batasnya di openrouter.ai.'],
+            (bool) ($d['is_free_tier'] ?? false) => ['ok' => false, 'pesan' => 'Kuncinya benar, tapi akun OpenRouter-nya belum pernah diisi saldo.'],
+            default => ['ok' => true, 'pesan' => 'Tersambung.'.($sisa ? ' Sisa batas pemakaiannya US$'.number_format(min($sisa), 2, ',', '.').'.' : '').' Saldo akunnya cuma bisa dilihat di openrouter.ai.'],
+        };
     }
 
     /**

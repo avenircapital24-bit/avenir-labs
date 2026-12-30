@@ -4,6 +4,7 @@ namespace App\Services\MyAvenir;
 
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Ai\FiturAi;
 use App\Services\OpenRouterService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,7 @@ class JatahAi
 {
     public const FITUR = 'my_avenir_ai';
 
-    private const SAKLAR = 'my_avenir_ai';
+    public const SAKLAR = 'my_avenir_ai';
 
     public function __construct(private OpenRouterService $ai) {}
 
@@ -25,8 +26,8 @@ class JatahAi
     {
         return match (true) {
             ! config('my_avenir.ai.aktif') => 'AI-nya dimatikan di server',
-            ! $this->nyala() => 'AI-nya sedang dimatikan',
-            ! $this->ai->isConfigured() => 'Kunci OpenRouter belum diisi di setelan admin',
+            ! FiturAi::nyala('my_avenir') => 'AI-nya sedang dimatikan',
+            ! $this->ai->isConfigured() => 'Kunci OpenRouter belum diisi',
             $this->terpakai() >= config('my_avenir.ai.batas_bulan') => 'Batas biaya AI bulan ini sudah habis',
             $this->hariIni($u) >= config('my_avenir.ai.batas_hari') => 'Jatah '.config('my_avenir.ai.batas_hari').' pertanyaan AI-mu hari ini sudah habis',
             default => null,
@@ -35,14 +36,8 @@ class JatahAi
 
     public function keadaan(User $u): array
     {
-        return ['nyala' => config('my_avenir.ai.aktif') && $this->nyala(), 'halangan' => $this->halangan($u), 'terpakai' => round($this->terpakai(), 4), 'batas_bulan' => config('my_avenir.ai.batas_bulan'),
+        return ['nyala' => FiturAi::nyala('my_avenir'), 'halangan' => $this->halangan($u), 'terpakai' => round($this->terpakai(), 4), 'batas_bulan' => config('my_avenir.ai.batas_bulan'),
             'hari' => $this->hariIni($u), 'batas_hari' => config('my_avenir.ai.batas_hari')];
-    }
-
-    /** Dibaca langsung dari tabelnya, supaya mematikan langsung berlaku */
-    private function nyala(): bool
-    {
-        return DB::table('settings')->where('key', self::SAKLAR)->value('value') !== '0';
     }
 
     public function saklar(bool $nyala): void
@@ -68,7 +63,7 @@ class JatahAi
                 throw new AiTidakBisa($x);
             }
 
-            return DB::table('ai_usage_logs')->insertGetId(['user_id' => $u->getKey(), 'feature' => self::FITUR, 'provider' => 'openrouter', 'model' => config('my_avenir.ai.model'), 'question' => 'Pertanyaan di My Avenir (isinya tidak dicatat)',
+            return DB::table('ai_usage_logs')->insertGetId(['user_id' => $u->getKey(), 'feature' => self::FITUR, 'provider' => 'openrouter', 'model' => FiturAi::id('my_avenir'), 'question' => 'Pertanyaan di My Avenir (isinya tidak dicatat)',
                 'status' => 'error', 'cost_usd' => 0, 'created_at' => now(), 'updated_at' => now()]);
         });
     }
@@ -77,7 +72,7 @@ class JatahAi
     public function pesan(int $id, float $maks): void
     {
         $this->terkunci(function () use ($id, $maks) {
-            if (! config('my_avenir.ai.aktif') || ! $this->nyala()) {
+            if (! FiturAi::nyala('my_avenir')) {
                 throw new AiTidakBisa('AI-nya sedang dimatikan');
             }
             if ($this->terpakai() + $maks > config('my_avenir.ai.batas_bulan')) {
@@ -99,10 +94,8 @@ class JatahAi
     }
 
     /** Biaya paling tinggi satu panggilan: satu token dianggap 2,5 huruf, jawabannya penuh, dan penyedianya dua kali harga daftar */
-    public static function maks(string $isi): float
+    public static function maks(string $isi, array $h): float
     {
-        $h = config('my_avenir.ai.harga');
-
         return round((mb_strlen($isi) / 2.5 * $h['masuk'] + config('my_avenir.ai.maks_token') * $h['keluar']) * 2 / 1e6, 6);
     }
 

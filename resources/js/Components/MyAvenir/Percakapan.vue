@@ -140,7 +140,7 @@ defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); k
       <template v-if="asli">
         <p v-if="galatSuara" class="suara" role="alert">{{ galatSuara }}</p>
         <p v-else-if="kataSuara" class="suara">{{ kataSuara }}</p>
-        <p v-if="ai && ai.halangan" class="suara">{{ ai.halangan }}. Sementara ini dijawab aturan tetap.</p>
+        <p v-if="ai && ai.halangan" class="suara"><span>{{ ai.halangan }}. Sementara ini dijawab aturan tetap.<template v-if="ai.halangan.startsWith('Kunci')"> <a href="/admin/dashboard#kelola-setting-ai">Isi kunci</a></template></span></p>
         <p v-if="ai || bisaBicara || bisaBaca" class="suara">
           <template v-if="ai">
             AI
@@ -214,6 +214,7 @@ form textarea { flex: 1; min-width: 0; resize: none; }
   .bilah[data-sesi="cari"] .gelombang i { animation-duration: 1.6s; }
 }
 @keyframes gelombang { from { transform: scaleY(.45); } to { transform: scaleY(1); } }
+.suara a { color: var(--brand-link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .suara { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 620px; margin: 7px auto 0; font-size: 12px; line-height: 1.45; text-align: center; color: var(--brand-muted); }
 .galat { max-width: 620px; margin: 0 auto 8px; font-size: 13px; line-height: 1.45; color: var(--status-down); }
 </style>
