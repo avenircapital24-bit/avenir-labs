@@ -34,7 +34,7 @@ class PembacaLaporan
         // Ringkasan mengisi periode yang xlsx-nya tidak ada, jadi simpanannya diperbarui juga kalau ringkasannya berubah.
         $ringkas = Schema::hasTable('emiten_financials') ? DB::table('emiten_financials')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first() : null;
 
-        return Cache::remember("laporan_keuangan_9_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_10_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -52,7 +52,7 @@ class PembacaLaporan
         $filing->each(fn ($f) => $f->currency = $mataUangBenar[$f->id] ?? $f->currency);
 
         $data = $this->muat($filing);
-        $this->luruskanLabaPerSaham($data);
+        $this->luruskanLabaPerSaham($data, $kode);
         $asli = $filing->first()->currency;
         $tujuan = $mataUang ?? $asli;
         // Diagram Arus Laba Rugi meminta tanpa mata uang dan menyusun akunnya sendiri dari xlsx, jadi di sana periodenya tidak ditambah.
@@ -212,7 +212,7 @@ class PembacaLaporan
      * Laba per saham di sebagian file ikut dibagi pembulatan (BBRI 2Q26 tertulis 0,000205 untuk Rp205).
      * Yang benar ditentukan dari jumlah saham yang tersirat, laba dibagi laba per saham, dibandingkan antarlaporan emiten itu.
      */
-    private function luruskanLabaPerSaham(array &$data): void
+    private function luruskanLabaPerSaham(array &$data, string $kode): void
     {
         $calon = [];
         foreach ($data['income'] ?? [] as $i => $s) {
@@ -248,6 +248,20 @@ class PembacaLaporan
             }
             unset($r);
         }
+        unset($s);
+
+        // Ada yang menulisnya per 1.000 saham di semua laporan, jadi terakhir dicocokkan dengan jumlah saham beredar.
+        $saham = Schema::hasTable('stock_prices') ? (float) DB::table('stock_prices')->whereIn('kode', [$kode, "{$kode}.JK"])->where('listed_shares', '>', 0)->orderByDesc('date')->value('listed_shares') : 0;
+        foreach ($data['income'] as &$s) {
+            $laba = $s['baris']['laba_rugi_yang_dapat_diatribusikan_ke_entitas_induk'] ?? $s['baris']['jumlah_laba_rugi'] ?? null;
+            foreach ($s['baris'] as &$r) {
+                foreach ($r['eps'] && $laba ? ['b', 'c'] : [] as $n) {
+                    $r[$n] = $r[$n] === null ? null : $r[$n] * LabaPerSaham::pengali((float) $r[$n], (float) $laba[$n], $saham);
+                }
+            }
+            unset($r);
+        }
+        unset($s);
     }
 
     private function laporan(string $jenis, array $lembar, string $periode, string $tujuan, ?LaporanRingkasan $ringkasan = null): array

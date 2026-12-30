@@ -53,6 +53,18 @@ class RupiahPelaporDolarTest extends TestCase
         $this->assertEqualsWithDelta(1200e6 * (16354 + 16515 + 16379 + 16663) / 4 / 1e9, $campur['annual']['rev'][1], 0.01);
     }
 
+    public function test_pe_sektor_memakai_eps_rupiah_dari_laba_dan_saham_beredar(): void
+    {
+        $kosong = array_fill_keys(Schema::getColumnListing('emiten_financials'), null);
+        $baris = fn (string $kode, string $uang) => collect([(object) (self::POS + self::NERACA + ['id' => 1, 'kode' => $kode, 'period_type' => 'Quarterly', 'period' => '2026 Q1', 'year' => 2026, 'quarter' => 'Q1', 'currency' => $uang, 'unit' => 'full', 'eps' => 0.01] + $kosong)]);
+        $perintah = app(BuildTerminalDataCommand::class);
+        $eps = (new \ReflectionMethod($perintah, 'epsRupiah'))->invoke($perintah, ['ADMR' => $baris('ADMR', 'USD'), 'CPIN' => $baris('CPIN', 'IDR')], ['ADMR' => 4e10], []);
+
+        $this->assertSame(['ADMR'], array_keys($eps), 'emiten rupiah tidak disentuh');
+        $kurs = \App\Services\CurrencyExchangeService::rataSejakAwalTahun(2026, 1);
+        $this->assertEqualsWithDelta((self::POS['net_profit_parent'] ?? self::POS['net_profit']) * $kurs / 4e10, $eps['ADMR']['2026-1'], 0.01);
+    }
+
     private function grafik(bool $lamaRupiah): array
     {
         $kolom = array_fill_keys([...Schema::getColumnListing('emiten_financials'), 'price'], null);

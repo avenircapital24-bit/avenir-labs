@@ -383,14 +383,8 @@ class BuildTerminalDataCommand extends Command
         // [SINKRONISASI PYTHON] Membaca cache_eps.json jika ada
         $cacheEpsPath = storage_path('app/cache_eps.json');
         $csvPath = storage_path('app/pe_sektor_harian.csv');
-        $pyScript = base_path('scripts/python/generate_terminal_cache.py');
-        $shouldRunPyCache = empty($targetTicker)
-            && in_array($targetTab, ['all', 'fundamental'])
-            && ($this->option('force') || !file_exists($cacheEpsPath) || !file_exists($csvPath));
-
-        if ($shouldRunPyCache && file_exists($pyScript)) {
-            $this->info("Menjalankan skrip Python generate_terminal_cache.py...");
-            @exec("python3 " . escapeshellarg($pyScript));
+        if (empty($targetTicker) && in_array($targetTab, ['all', 'fundamental'])) {
+            $this->siapkanPeHarian($this->epsRupiah($allQuarterlyByCode, $latestSharesMap, $masterStocks), $cacheEpsPath, $csvPath, (bool) $this->option('force'));
         }
 
         $pythonEpsMap = [];
@@ -764,6 +758,65 @@ class BuildTerminalDataCommand extends Command
         }
 
         return [$flowDataObj, $smiDataObj];
+    }
+
+    /**
+     * EPS kumulatif emiten pelapor dolar dalam rupiah, dari penentu mata uang yang sama dengan Fundamental. Null = periodenya ada tapi angkanya tidak bisa dipastikan.
+     *
+     * @return array<string, array<string, float|null>> kode => ["2026-3" => EPS]
+     */
+    protected function epsRupiah($kuartalanPerKode, array $sahamPerKode, iterable $masterStocks): array
+    {
+        $sahamMaster = [];
+        foreach ($masterStocks as $s) {
+            $sahamMaster[strtoupper(trim(str_replace('.JK', '', (string) $s->code)))] = (float) ($s->listed_shares ?? 0);
+        }
+        $hasil = [];
+        foreach ($kuartalanPerKode as $kode => $baris) {
+            if (!isset($this->pelaporDolar[$kode]) && !$baris->contains(fn ($r) => \App\Services\LaporanKeuangan\MataUangLaporan::dolar($r))) {
+                continue;
+            }
+            if (!$dolar = \App\Services\LaporanKeuangan\MataUangLaporan::dalamDolar((string) $kode, $baris)) {
+                continue;
+            }
+            $saham = ($sahamPerKode[$kode] ?? 0) ?: ($sahamMaster[$kode] ?? 0);
+            $eps = [];
+            foreach ($dolar[0] as $r) {
+                if (preg_match('/Q([1-4])/i', (string) $r->quarter, $m)) {
+                    $laba = $r->net_profit_parent ?? $r->net_profit ?? null;
+                    $eps["{$r->year}-{$m[1]}"] = $laba !== null && $saham > 0 ? round($laba * \App\Services\CurrencyExchangeService::rataSejakAwalTahun((int) $r->year, (int) $m[1]) / $saham, 2) : null;
+                }
+            }
+            $hasil[$kode] = $eps ?: ['0-0' => null];
+        }
+        ksort($hasil);
+
+        return $hasil;
+    }
+
+    /** Hitung ulang P/E harian pasar, sektor, dan sub-industri, hanya kalau laporan keuangan atau cara hitungnya berubah sejak hitungan terakhir. */
+    protected function siapkanPeHarian(array $epsRupiah, string $cacheEpsPath, string $csvPath, bool $paksa): void
+    {
+        $keadaan = DB::table('emiten_financials')->selectRaw('count(*) as n, max(updated_at) as t')->first();
+        $tanda = md5(json_encode(['eps rupiah 1', $epsRupiah, $keadaan->n, $keadaan->t]));
+        $berkasTanda = dirname($csvPath) . '/pe_sektor_harian.tanda';
+        if (!$paksa && file_exists($cacheEpsPath) && file_exists($csvPath) && @file_get_contents($berkasTanda) === $tanda) {
+            return;
+        }
+        $this->info('Menghitung ulang P/E harian sektor (generate_terminal_cache.py)...');
+        $berkasEps = dirname($csvPath) . '/eps_rupiah.json';
+        file_put_contents($berkasEps, json_encode((object) $epsRupiah));
+        $db = config('database.connections.' . config('database.default'));
+        $p = \Illuminate\Support\Facades\Process::timeout(900)->env(['AVENIR_DB_HOST' => $db['host'] ?? '', 'AVENIR_DB_PORT' => (string) ($db['port'] ?? ''), 'AVENIR_DB_USER' => $db['username'] ?? '', 'AVENIR_DB_PASS' => $db['password'] ?? '', 'AVENIR_DB_NAME' => $db['database'] ?? ''])
+            ->run(['python3', base_path('scripts/python/generate_terminal_cache.py'), '--eps-rupiah', $berkasEps]);
+        if ($p->successful()) {
+            file_put_contents($berkasTanda, $tanda);
+        } else {
+            // Hitungan lama tetap dipakai dan dicoba lagi di build berikutnya.
+            $sebab = mb_substr(trim($p->errorOutput()), -300);
+            $this->warn("P/E harian sektor gagal dihitung ulang: {$sebab}");
+            \Illuminate\Support\Facades\Log::warning("P/E harian sektor gagal dihitung ulang: {$sebab}");
+        }
     }
 
     /**
@@ -1470,7 +1523,7 @@ class BuildTerminalDataCommand extends Command
 
         // TTM Calculations
         $revTTM = []; $niTTM = []; $poTTM = []; $gpTTM = []; $ebitdaTTM = []; $npmTTM = [];
-        $cfoTTM = []; $cfiTTM = []; $cffTTM = []; $fcfTTM = [];
+        $cfoTTM = []; $cfiTTM = []; $cffTTM = []; $fcfTTM = []; $capexTTM = [];
 
         $calcTTMField = function ($fld, $k) use ($allFinConverted, $qByYear, $annByYear, $getQuarterNum, $standaloneMap) {
             $fItem = $allFinConverted[$k];
@@ -1540,6 +1593,7 @@ class BuildTerminalDataCommand extends Command
             $cfiTTM[]    = $cfiT;
             $cffTTM[]    = $cffT;
             $fcfTTM[]    = $fcfT;
+            $capexTTM[]  = $bebasT ? round($bebasT['capex'] / 1e9, 2) : null;
         }
 
         // Hitung Indikator Finansial Dinamis: Unified EPS TTM & Discrete EPS
@@ -1624,6 +1678,9 @@ class BuildTerminalDataCommand extends Command
             if ($isOriginallyUsd && $shCount > 0 && $discreteNetProfit !== null) {
                 $epsQVal = round(($discreteNetProfit * 1e9) / $shCount, 2);
             }
+            if ($epsQVal !== null && $discreteNetProfit !== null) {
+                $epsQVal = round($epsQVal * \App\Services\LaporanKeuangan\LabaPerSaham::pengali((float) $epsQVal, $discreteNetProfit * 1e9, (float) $shCount), 2);
+            }
             $epsQArr[$k] = $epsQVal;
 
             if (isset($eq[$k]) && $eq[$k] > 0 && $netProfitTTM !== null) {
@@ -1639,7 +1696,9 @@ class BuildTerminalDataCommand extends Command
 
             // P/E Ratio WAJIB TTM (Harga / EPS TTM), jika laba negatif hitung P/E negatif riilnya (Pasal 18 .cursorrules)
             if ($netProfitTTM !== null && $netProfitTTM < 0 && $shCount > 0) {
-                $calcEpsForPe = $epsTTMVal ?: (($netProfitTTM * 1e9) / $shCount);
+                $calcEpsForPe = ($netProfitTTM * 1e9) / $shCount;
+            } elseif ($netProfitTTM && $shCount > 0) {
+                $calcEpsForPe = ($netProfitTTM * 1e9) / $shCount; // EPS yang ditampilkan dibulatkan dua desimal, terlalu kasar untuk laba tipis
             } elseif ($epsTTMVal !== null && $epsTTMVal != 0) {
                 $calcEpsForPe = $epsTTMVal;
             } else {
@@ -1698,7 +1757,7 @@ class BuildTerminalDataCommand extends Command
             $annCff[] = $af->financing_cash_flow;
             $annCapex[] = ($bebasA = $arusKasBebas->tahunan((int) $af->year)) ? round($bebasA['capex'] / 1e9, 2) : null;
             $annEps[] = $isOriginallyUsd && $shares > 0 && end($annPo) !== null ? round(end($annPo) * 1e9 / $shares, 2)
-                : ((isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annAvgRate, 2) : null);
+                : ((isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annAvgRate * \App\Services\LaporanKeuangan\LabaPerSaham::pengali((float)$af->eps * $annAvgRate, end($annPo) === null ? null : end($annPo) * 1e9, (float)$shares), 2) : null);
             $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annClosingRate, 2) : null;
 
             $rB = end($annRev) ?: null;
@@ -1764,6 +1823,7 @@ class BuildTerminalDataCommand extends Command
             'po_q' => array_values($po),
             'rev_ttm'    => array_values($revTTM),
             'ni_ttm'     => array_values($niTTM),
+            'po_ttm'     => array_values($poTTM),
             'gp_ttm'     => array_values($gpTTM),
             'ebitda_ttm' => array_values($ebitdaTTM),
             'npm_ttm'    => array_values($npmTTM),
@@ -1787,6 +1847,7 @@ class BuildTerminalDataCommand extends Command
             'cfi_ttm' => array_values($cfiTTM),
             'cff_ttm' => array_values($cffTTM),
             'fcf_ttm' => array_values($fcfTTM),
+            'capex_ttm' => array_values($capexTTM),
             'eps' => array_values($epsArr),
             'eps_ttm' => array_values($epsArr),
             'eps_q' => array_values($epsQArr),
@@ -1822,6 +1883,9 @@ class BuildTerminalDataCommand extends Command
         ];
 
         $latestEps = end($epsArr) ?: null;
+        $labaAkhir = end($poTTM) ?: (end($niTTM) ?: null);
+        $sahamAkhir = end($shArr) ?: $shares;
+        $epsUntukPer = end($epsArr) !== false && end($epsArr) !== null && $labaAkhir && $sahamAkhir > 0 ? $labaAkhir * 1e9 / $sahamAkhir : $latestEps;
 
         // Python EPS data is now injected directly into the core payload (PYTHON_EPS) for daily mapping in JS
 
@@ -1840,8 +1904,8 @@ class BuildTerminalDataCommand extends Command
             : (($latestNiTtm !== false && $latestNiTtm !== null) ? $latestNiTtm : (($latestNiQ !== false) ? $latestNiQ : null));
 
         // P/E TTM Emiten: hitung riil apa adanya (positif maupun negatif untuk emiten rugi sesuai Pasal 18 .cursorrules)
-        $latestPer = ($latestPx > 0 && $latestEps !== null && $latestEps != 0) 
-            ? round($latestPx / $latestEps, 2) 
+        $latestPer = ($latestPx > 0 && $epsUntukPer !== null && $epsUntukPer != 0)
+            ? round($latestPx / $epsUntukPer, 2)
             : null;
         if ($latestPer !== null && abs($latestPer) > 500) {
             $latestPer = null;

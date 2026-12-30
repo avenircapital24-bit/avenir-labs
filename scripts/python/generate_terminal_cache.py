@@ -50,12 +50,19 @@ def main():
     ap.add_argument("--fdr-dir", help="folder file Financial Data and Ratio bulanan IDX (opsional)")
     ap.add_argument("--summary-dir", help="folder file Summary Financial Ratio by Industry (opsional)")
     ap.add_argument("--start", default="2021-01-01")
+    ap.add_argument("--eps-rupiah", help="EPS kumulatif emiten pelapor dolar dalam rupiah: {kode: {\"2026-3\": eps atau null}}, ditulis terminal:build-data")
     args = ap.parse_args()
 
     base_storage = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "storage", "app")
     os.makedirs(base_storage, exist_ok=True)
     cache_eps_path = os.path.join(base_storage, "cache_eps.json")
     pe_sektor_path = os.path.join(base_storage, "pe_sektor_harian.csv")
+
+    # EPS pelapor dolar di emiten_financials bisa dalam dolar, jadi yang dipakai hasil penentu mata uang yang sama dengan Fundamental.
+    eps_rupiah = {}
+    if args.eps_rupiah:
+        with open(args.eps_rupiah) as f:
+            eps_rupiah = json.load(f) or {}
 
     eps_dict = collections.defaultdict(dict)
     master_sector_map = {}
@@ -113,11 +120,15 @@ def main():
                 elif "Q3" in q_raw or "TW3" in q_raw or q_raw == "III": q_num = 3
                 elif "Q4" in q_raw or "TW4" in q_raw or q_raw == "IV" or "Tahunan" in q_raw or "FY" in q_raw: q_num = 4
 
+                eps_baris = row["eps"]
+                if kode_clean in eps_rupiah:
+                    eps_baris = eps_rupiah[kode_clean].get(f"{y}-{q_num}")
+
                 m_str = f"{y}-03" if q_num == 1 else (f"{y}-06" if q_num == 2 else (f"{y}-09" if q_num == 3 else f"{y}-12"))
                 
                 # Jika emiten punya EPS riil (disimpan apa adanya, termasuk nilai negatif jika rugi)
-                if pd.notna(row["eps"]) and np.isfinite(float(row["eps"])):
-                    raw_eps = float(row["eps"])
+                if pd.notna(eps_baris) and np.isfinite(float(eps_baris)):
+                    raw_eps = float(eps_baris)
                     if m_str not in eps_dict[kode_clean]:
                         # Annualisasi EPS kuartal interim ke basis 12-bulan agar P/E konsisten sepanjang tahun
                         ann_factor = 1.0
@@ -142,7 +153,8 @@ def main():
                 master_subcode_map[c] = str(r["sub_industry_code"]).strip()
 
     except Exception as ex:
-        print(f"Catatan koneksi DB: {ex}")
+        # Hasil lama dibiarkan, daripada diganti dengan yang tidak lengkap.
+        sys.exit(f"Database tidak terbaca: {ex}")
 
     # Simpan cache_eps.json
     with open(cache_eps_path, "w") as f:
@@ -152,98 +164,85 @@ def main():
     # 3. Hitung P/E Sektor, Sub-Industri, dan Pasar Harian
     try:
         conn = get_db_connection()
-        print("Mengambil data harga harian dari stock_prices...")
-        px_df = pd.read_sql(f"""
-            SELECT kode, date, close, listed_shares, weight_for_index 
-            FROM stock_prices 
-            WHERE date >= '{args.start}' AND close > 0 AND kode IS NOT NULL 
-            ORDER BY date ASC
-        """, conn)
-        conn.close()
+        # EPS yang berlaku di satu bulan adalah EPS terakhir sampai bulan itu.
+        nomor = lambda b: int(b[:4]) * 12 + int(b[5:7])
+        eps_df = pd.DataFrame([(nomor(b), k, float(e)) for k, d in eps_dict.items() for b, e in d.items()], columns=["bulan", "kode", "eps"]).astype({"bulan": "int64"}).sort_values("bulan", kind="stable")
 
-        px_df["kode"] = px_df["kode"].astype(str).str.strip().str.upper()
-        px_df["date"] = pd.to_datetime(px_df["date"])
-        px_df["month"] = px_df["date"].dt.strftime("%Y-%m")
+        def harga(tahun):
+            """Dibaca per tahun, supaya memorinya tetap kecil di server."""
+            px_df = pd.read_sql("""
+                SELECT kode, date, close, listed_shares, weight_for_index 
+                FROM stock_prices 
+                WHERE date >= %s AND date >= %s AND date < %s AND close > 0 AND kode IS NOT NULL 
+                ORDER BY date ASC
+            """, conn, params=(args.start, f"{tahun}-01-01", f"{tahun + 1}-01-01"))
+            if px_df.empty:
+                return px_df
+            px_df["kode"] = px_df["kode"].astype(str).str.strip().str.upper()
+            px_df["date"] = pd.to_datetime(px_df["date"])
+            px_df["close"] = px_df["close"].astype(float)
+            px_df["bulan"] = (px_df["date"].dt.year * 12 + px_df["date"].dt.month).astype("int64")
 
-        # Free float shares (Weight For Index, fallback listed shares)
-        ff_col = pd.to_numeric(px_df["weight_for_index"], errors="coerce")
-        ls_col = pd.to_numeric(px_df["listed_shares"], errors="coerce")
-        px_df["ff"] = ff_col.fillna(ls_col).fillna(1.0)
-        px_df.loc[px_df["ff"] <= 0, "ff"] = 1.0
+            # Free float shares (Weight For Index, fallback listed shares)
+            ff_col = pd.to_numeric(px_df["weight_for_index"], errors="coerce")
+            ls_col = pd.to_numeric(px_df["listed_shares"], errors="coerce")
+            px_df["ff"] = ff_col.fillna(ls_col).fillna(1.0)
+            px_df.loc[px_df["ff"] <= 0, "ff"] = 1.0
 
-        # Map sektor dan subsektor
-        px_df["sector"] = px_df["kode"].map(master_sector_map)
-        px_df["subcode"] = px_df["kode"].map(master_subcode_map)
-        px_df["subname"] = px_df["kode"].map(master_sub_map)
+            # Map sektor dan subsektor
+            px_df["sector"] = px_df["kode"].map(master_sector_map)
+            px_df["subcode"] = px_df["kode"].map(master_subcode_map)
+            px_df["subname"] = px_df["kode"].map(master_sub_map)
+            return pd.merge_asof(px_df.drop(columns=["listed_shares", "weight_for_index"]), eps_df, on="bulan", by="kode")
 
-        # Cari EPS berlaku point-in-time apa adanya
-        def find_eps(row):
-            k = row["kode"]
-            m = row["month"]
-            d_eps = eps_dict.get(k, {})
-            avail = [b for b in d_eps if b <= m]
-            if avail:
-                return d_eps[max(avail)]
-            return np.nan
-
-        px_df["eps"] = px_df.apply(find_eps, axis=1)
-
-        # Helper kalkulasi P/E Agregat Free Float Standard Institusi (Bloomberg / Morningstar Harmonic Capped Mean)
-        def calc_ff_pe(sub_df):
-            v = sub_df[(sub_df["eps"] > 0) & (sub_df["close"] > 0) & (sub_df["ff"] > 0)].copy()
-            if v.empty:
-                return None, 0
-            v["ind_pe"] = (v["close"] / v["eps"]).clip(lower=2.0, upper=65.0)
-            v["mc"] = v["close"] * v["ff"]
-            tot_mc = v["mc"].sum()
-            if tot_mc <= 0:
-                return None, 0
-            # Cap bobot konstituen maksimal 15% agar mega-cap tunggal tidak memonopoli agregat
-            v["weight"] = (v["mc"] / tot_mc).clip(upper=0.15)
-            v["weight"] = v["weight"] / v["weight"].sum()
-            
-            # Harmonic Mean: 1 / Sum(weight / PE)
-            inv_sum = (v["weight"] / v["ind_pe"]).sum()
-            if inv_sum > 0:
-                res_pe = round(float(1.0 / inv_sum), 2)
-                return (res_pe if 2.0 <= res_pe <= 50.0 else None), len(v)
-            return None, 0
+        def pe_kelompok(df, kunci):
+            """
+            P/E agregat free float per kelompok (Bloomberg / Morningstar Harmonic Capped Mean), sekaligus untuk semua hari dan kelompok di df.
+            Bobot satu emiten paling besar 15% agar mega-cap tunggal tidak memonopoli agregat. Hasilnya (kunci, P/E, jumlah emiten).
+            """
+            v = df[(df["eps"] > 0) & (df["close"] > 0) & (df["ff"] > 0)]
+            v = v.assign(ind_pe=(v["close"] / v["eps"]).clip(lower=2.0, upper=65.0), mc=v["close"] * v["ff"])
+            v["bobot"] = (v["mc"] / v.groupby(kunci)["mc"].transform("sum")).clip(upper=0.15)
+            v["balik"] = v["bobot"] / v["ind_pe"]
+            g = v.groupby(kunci).agg(bobot=("bobot", "sum"), balik=("balik", "sum"), n=("bobot", "size"))
+            for k, bobot, balik, n in zip(g.index, g["bobot"], g["balik"], g["n"]):
+                pe = round(float(bobot / balik), 2) if balik > 0 else 0
+                if 2.0 <= pe <= 50.0:
+                    yield k, pe, int(n)
 
         # Ekspor CSV pe_sektor_harian.csv
         raw_series = collections.defaultdict(dict)
         n_series = collections.defaultdict(dict)
-        dates = sorted(px_df["date"].unique())
-        print(f"Menghitung agregat P/E Free Float untuk {len(dates)} hari bursa...")
+        dates = []
+        print("Menghitung agregat P/E Free Float...")
 
-        for dt in dates:
-            d_str = pd.Timestamp(dt).strftime("%Y-%m-%d")
-            day_df = px_df[px_df["date"] == dt]
-            
-            # Pasar: P/E Agregat Free Float
-            mkt_pe, mkt_n = calc_ff_pe(day_df)
-            if mkt_pe is not None:
-                raw_series[("PASAR", "pasar")][d_str] = mkt_pe
-                n_series[("PASAR", "pasar")][d_str] = mkt_n
+        def catat(kelompok, jenis, tanggal, pe, n):
+            raw_series[(kelompok, jenis)][tanggal] = pe
+            n_series[(kelompok, jenis)][tanggal] = n
 
-            # Sektor (Level 1): Terpisah independen
-            for sec, g_sec in day_df.groupby("sector"):
-                if pd.isna(sec) or not str(sec).strip(): continue
-                sec_pe, sec_n = calc_ff_pe(g_sec)
-                if sec_pe is not None:
-                    raw_series[(str(sec).strip(), "sektor")][d_str] = sec_pe
-                    n_series[(str(sec).strip(), "sektor")][d_str] = sec_n
+        for tahun in range(int(args.start[:4]), datetime.date.today().year + 1):
+            df = harga(tahun)
+            if df.empty:
+                continue
+            hari = {t: t.strftime("%Y-%m-%d") for t in df["date"].drop_duplicates()}
+            dates.extend(hari)
+            for t, pe, n in pe_kelompok(df, "date"):
+                catat("PASAR", "pasar", hari[t], pe, n)
+            for (t, sektor), pe, n in pe_kelompok(df, ["date", "sector"]):
+                if str(sektor).strip():
+                    catat(str(sektor).strip(), "sektor", hari[t], pe, n)
+            # Sub-industri dicatat dengan kode dan namanya
+            nama = df.groupby(["date", "subcode"])["subname"].first()
+            for (t, kode), pe, n in pe_kelompok(df, ["date", "subcode"]):
+                if not str(kode).strip():
+                    continue
+                catat(str(kode).strip(), "subindustri", hari[t], pe, n)
+                sub = nama.get((t, kode))
+                if isinstance(sub, str) and sub and sub != kode:
+                    catat(sub.strip(), "subindustri", hari[t], pe, n)
+            del df
 
-            # Sub-Industri (Level 4): Terpisah independen
-            for subcode, g_sub in day_df.groupby("subcode"):
-                if pd.isna(subcode) or not str(subcode).strip(): continue
-                sub_pe, sub_n = calc_ff_pe(g_sub)
-                if sub_pe is not None:
-                    raw_series[(str(subcode).strip(), "subindustri")][d_str] = sub_pe
-                    n_series[(str(subcode).strip(), "subindustri")][d_str] = sub_n
-                    subname = g_sub["subname"].dropna().iloc[0] if not g_sub["subname"].dropna().empty else None
-                    if subname and subname != subcode:
-                        raw_series[(str(subname).strip(), "subindustri")][d_str] = sub_pe
-                        n_series[(str(subname).strip(), "subindustri")][d_str] = sub_n
+        conn.close()
 
         # Terapkan EMA-10 smoothing pada deret waktu harian untuk menghilangkan cliff-jumps antar kuartal
         rows = []
@@ -261,15 +260,16 @@ def main():
                     rows.append([d, kelompok, jenis, round(float(val), 2), cnt])
 
         # Tulis pe_sektor_harian.csv
-        with open(pe_sektor_path, "w", newline="") as f:
+        with open(pe_sektor_path + ".baru", "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["tanggal", "kelompok", "jenis", "pe", "jumlah_emiten"])
             w.writerows(rows)
+        os.replace(pe_sektor_path + ".baru", pe_sektor_path)
 
         print(f"[2/2] Berhasil menyimpan {pe_sektor_path} ({len(rows)} baris kalkulasi harian)")
 
     except Exception as ex:
-        print(f"Error saat menghitung agregat sektor harian: {ex}")
+        sys.exit(f"Error saat menghitung agregat sektor harian: {ex}")
 
 if __name__ == "__main__":
     main()

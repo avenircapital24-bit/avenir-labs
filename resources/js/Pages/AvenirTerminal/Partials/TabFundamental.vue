@@ -311,7 +311,7 @@ function showFullSummaryModal() {
           <div class="ft-controls">
             <div class="ft-control-tabs">
             <span class="ch-grp ft-tabs" id="cfTabs"><button data-m="all" class="on">Semua Arus</button><button
-                data-m="cfo">Operasi</button><button data-m="fcf">FCF</button></span>
+                data-m="cfo">Operasi</button><button data-m="fcf">FCF</button><button data-m="capex">Capex</button></span>
             <span class="ch-grp ft-tabs" id="cfBasis"><button data-b="ttm">TTM</button><button data-b="q" class="on">Kuartal</button></span>
           </div>
             <div class="ft-head" id="cfHead"></div>

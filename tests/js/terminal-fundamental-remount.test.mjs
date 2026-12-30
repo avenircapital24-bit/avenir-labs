@@ -61,7 +61,7 @@ function siapkan() {
     potong('function AvMini(canvas, opt) {', '/* ---------- kartu Income Statement'),
     potong('const FCH = {', 'window.shiftTerminalChart'),
     potong('function _finDestroyCharts() {', 'function _finClearAll()'),
-    potong('const _fmtM = v => {', 'const _nf ='),
+    potong('function profilSatuan(){', 'function renderProfileSummary'), potong('const _fmtUang = ', 'const _nf ='),
     potong('function drawIncome(code) {', 'function drawBalance(code)'),
     potong('function wireFinCards() {', "  bind('bsTabs'"),
     '}\nthis.FCH = FCH;',

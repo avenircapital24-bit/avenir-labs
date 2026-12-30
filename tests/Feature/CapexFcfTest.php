@@ -149,6 +149,7 @@ class CapexFcfTest extends TestCase
         $this->laporan('ASII', 2025, 'FY', [self::OPERASI => 400e9, self::ASET => 100e9]);
         $data = $this->grafik($baris);
         $this->assertSame([[null, 60.0], [null, 300.0], [null, 40.0], [100.0]], [$data['fcf'], $data['fcf_ttm'], $data['capex'], $data['annual']['capex']]);
+        $this->assertSame([null, 100.0], $data['capex_ttm']);
     }
 
     public function test_capex_dolar_yang_hilang_tidak_ditaksir_dari_kuartal_lain(): void

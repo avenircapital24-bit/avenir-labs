@@ -437,6 +437,43 @@ class LaporanKeuanganTest extends TestCase
         $this->assertSame([60000.0, 30000.0, 30000.0], array_slice($laba['laba_rugi_per_saham_dasar']['nilai'], 0, 3));
     }
 
+    public function test_laba_per_saham_yang_ditulis_per_seribu_saham_dicocokkan_dengan_saham_beredar(): void
+    {
+        Schema::dropIfExists('stock_prices');
+        Schema::create('stock_prices', function ($t) {
+            $t->string('kode');
+            $t->date('date');
+            $t->decimal('close', 15, 2)->nullable();
+            $t->bigInteger('listed_shares')->nullable();
+        });
+        $kode = DB::table('fs_filings')->value('kode');
+        $this->masukkan(2026, 'II', $this->isiFile(2000, 60000));
+        $kode ??= DB::table('fs_filings')->value('kode');
+        $eps = function (int $saham) use ($kode) {
+            DB::table('stock_prices')->delete();
+            DB::table('stock_prices')->insert(['kode' => $kode, 'date' => '2026-12-29', 'close' => 100, 'listed_shares' => $saham]);
+            \Illuminate\Support\Facades\Cache::flush();
+
+            return $this->baris('kumulatif', 'income')[1]['laba_rugi_per_saham_dasar']['nilai'][0];
+        };
+        $laba = $this->baris('kumulatif', 'income')[1]['laba_rugi_yang_dapat_diatribusikan_ke_entitas_induk']['nilai'][0];
+        $pas = (int) round($laba / 60000);
+        $this->assertSame(60000.0, (float) $eps($pas));
+        $this->assertSame(60.0, (float) $eps($pas * 1000));
+        $this->assertSame(60000.0, (float) $eps($pas * 40), 'selisih yang bukan kelipatan 1.000 dibiarkan');
+    }
+
+    public function test_pengali_laba_per_saham_hanya_untuk_kelipatan_seribu_yang_jelas(): void
+    {
+        $p = fn (...$x) => \App\Services\LaporanKeuangan\LabaPerSaham::pengali(...$x);
+        $this->assertSame(0.001, $p(3625.0, 1.33e12, 371e9), 'BUMI menulisnya per 1.000 saham');
+        $this->assertSame(1.0, $p(0.81, 1.12e9, 1.375e9));
+        $this->assertSame(1.0, $p(100.0, 1.0e12, 1.0e9), 'beda 10 kali bisa karena pemecahan saham');
+        $this->assertSame(1.0, $p(-5.0, 1.0e12, 1.0e9));
+        $this->assertSame(1.0, $p(5.0, null, 1.0e9));
+        $this->assertSame(1.0, $p(5.0, 1.0e12, 0.0));
+    }
+
     public function test_sel_kosong_diisi_dari_laporan_berikutnya_hanya_kalau_jumlahnya_pas(): void
     {
         $lama = $this->isiFile(1);

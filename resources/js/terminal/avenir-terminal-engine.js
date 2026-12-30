@@ -2656,9 +2656,9 @@ function drawTrx(tk){
     vv.style.background=S.last_vs_vwap>=0?'rgba(34,201,141,.14)':'rgba(255,92,114,.14)'; }
 
   const bdg=[
-    ['Turnover median',_fmtM(S.med_turnover/1e3),'','per hari'],
-    ['Turnover rata-rata',_fmtM(S.avg_turnover/1e3),'','per hari'],
-    ['Turnover tertinggi',_fmtM(S.max_turnover/1e3),C.amb,'1 hari'],
+    ['Turnover median',_fmtTurnover(S.med_turnover/1e3),'','per hari'],
+    ['Turnover rata-rata',_fmtTurnover(S.avg_turnover/1e3),'','per hari'],
+    ['Turnover tertinggi',_fmtTurnover(S.max_turnover/1e3),C.amb,'1 hari'],
     ['Volume rata-rata',satuan(S.avg_vol),'','lembar/hari'],
     ['Volume naik : turun',nf(S.updn_ratio),S.updn_ratio>=1?C.grn:C.red,'akumulasi vs distribusi'],
     ['Rentang harian',nf(S.avg_rng)+'%',C.amb,'rata-rata H−L'],
@@ -2688,7 +2688,7 @@ function drawTrx(tk){
       options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:noLeg,
         scales:{
           x:{...grid,ticks:{color:C.mut,maxTicksLimit:maxTicksXBar,maxRotation:0,font:{size:fontBase,family:"'system-ui',system-ui"}}},
-          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>_fmtM(v).replace(/,00(?= )/,'')}}
+          y:{...grid,ticks:{color:C.mut,font:{size:fontBase,family:"'system-ui',system-ui"},callback:v=>_fmtTurnover(v).replace(/,00(?= )/,'')}}
         }}});
 
     makeTrxChart('trxVolRatioChart',{type:'line',
@@ -2737,9 +2737,9 @@ function drawTrx(tk){
 
   const row=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v"${c?` style="color:${c}"`:''}>${v}</td></tr>`;
   $('trxStat1').innerHTML=
-    row('Turnover median','Rp'+_fmtM(S.med_turnover/1e3))+
-    row('Turnover rata-rata','Rp'+_fmtM(S.avg_turnover/1e3))+
-    row('Turnover tertinggi','Rp'+_fmtM(S.max_turnover/1e3),C.amb)+
+    row('Turnover median','Rp'+_fmtTurnover(S.med_turnover/1e3))+
+    row('Turnover rata-rata','Rp'+_fmtTurnover(S.avg_turnover/1e3))+
+    row('Turnover tertinggi','Rp'+_fmtTurnover(S.max_turnover/1e3),C.amb)+
     row('Volume rata-rata',satuan(S.avg_vol)+' lembar')+
     row('VWAP periode','Rp'+nf(S.vwap,0))+
     row('Harga terakhir vs VWAP',pf(S.last_vs_vwap),S.last_vs_vwap>=0?C.grn:C.red)+
@@ -9411,30 +9411,18 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     }
   }
 
-  // Bangun titik Rolling 4-Kuartal TTM per tanggal periode
-  const ttmPoints = [];
-  for (let i = 0; i < periods.length; i++) {
-    const startIdx = Math.max(0, i - 3);
-    const windowVals = niArr.slice(startIdx, i + 1).filter(v => v != null && isFinite(v));
-    let labaM = null;
-    if (windowVals.length === 4) {
-      labaM = windowVals.reduce((a, b) => a + b, 0);
-    } else if (windowVals.length > 0) {
-      labaM = (windowVals.reduce((a, b) => a + b, 0) / windowVals.length) * 4;
-    }
-    if (labaM != null && labaM !== 0) {
-      ttmPoints.push({ date: String(periods[i]), labaM });
-    }
-  }
+  // Titik TTM per periode. Kuartal yang tidak punya TTM dilewati, jadi TTM terakhir yang sah dipakai sampai laporan berikutnya.
+  const ttmPoints = ttmValuasi(F, niArr, F.po_ttm || F.ni_ttm).map((labaM, i) => ({ date: String(periods[i]), labaM })).filter(t => t.labaM);
+  const revPoints = ttmValuasi(F, (F.rev && F.rev.length) ? F.rev : (F.rev_q || []), F.rev_ttm).map((nilai, i) => ({ date: String(periods[i]), nilai })).filter(t => t.nilai > 0).reverse();
 
   // Baseline Laba Tahunan 2022 jika tanggal bursa sebelum 2022-12-31
   const annual2022 = (F.annual && F.annual.po && F.annual.po[0] != null) 
     ? F.annual.po[0] 
-    : (F.annual && F.annual.ni && F.annual.ni[0] != null ? F.annual.ni[0] : 12600.0);
+    : (F.annual && F.annual.ni && F.annual.ni[0] != null ? F.annual.ni[0] : null);
 
   for (let i = 0; i < dates.length; i++) {
     const dtStr = String(dates[i] || '');
-    const dtYear = parseInt(dtStr.slice(0, 4), 10);
+    const dtYear = parseInt(dtStr.slice(0, 4), 10), dt = Date.parse(dtStr);
     const p = (metricKey === 'pe' || metricKey === 'per' || metricKey === 'pb' || metricKey === 'pbv' || metricKey === 'ps') ? cleanPxs[i] : pxs[i];
     if (p == null || p <= 0) {
       arr.push(null);
@@ -9444,22 +9432,12 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
     // Khusus P/S: Terapkan rumus Market Cap Harian / Revenue TTM 4-Kuartal (IDR)
     if (metricKey === 'ps') {
       const sh = (histSharesByDay[i] > 0) ? histSharesByDay[i] : (sharesByYear[dtYear] || latestShares);
-      const qRevArr = (F.rev && F.rev.length) ? F.rev : (F.rev_q || []);
-      let revTtmB = null;
-      if (qRevArr.length > 0 && periods.length > 0) {
-        let pIdx = 0;
-        for (let k = periods.length - 1; k >= 0; k--) {
-          if (dtStr >= String(periods[k] || '')) { pIdx = k; break; }
-        }
-        const win = qRevArr.slice(Math.max(0, pIdx - 3), pIdx + 1).filter(v => v != null && isFinite(v));
-        if (win.length === 4) revTtmB = win.reduce((a, b) => a + Number(b), 0);
-        else if (win.length > 0) revTtmB = (win.reduce((a, b) => a + Number(b), 0) / win.length) * 4;
-      }
+      const revTtmB = (revPoints.find(t => dtStr >= t.date) || revPoints[revPoints.length - 1])?.nilai ?? null;
       if (revTtmB != null && revTtmB > 0 && sh && sh > 0) {
         const marketCap = p * sh;
         const revFullIdr = revTtmB * 1e9;
         const psVal = Math.round((marketCap / revFullIdr) * 100) / 100;
-        arr.push((psVal > 0 && psVal <= 350) ? psVal : null);
+        arr.push(psVal > 0 ? psVal : null);
         continue;
       }
     }
@@ -9485,7 +9463,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
         const marketCap = p * sh;
         const eqFullIdr = targetEqB * 1e9;
         const pbvVal = Math.round((marketCap / eqFullIdr) * 100) / 100;
-        arr.push((pbvVal > 0 && pbvVal <= 350) ? pbvVal : null);
+        arr.push(pbvVal > 0 ? pbvVal : null);
         continue;
       }
     }
@@ -9512,7 +9490,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
         const marketCap = p * sh;
         const labaFullIdr = targetLabaB * 1e9;
         const peVal = Math.round((marketCap / labaFullIdr) * 100) / 100;
-        arr.push((peVal >= -350 && peVal <= 350 && peVal !== 0) ? peVal : null);
+        arr.push(peVal !== 0 ? peVal : null);
         continue;
       }
     }
@@ -9555,7 +9533,7 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
 
     if (isValidDivisor) {
       const val = Math.round((p / activeVal) * 100) / 100;
-      arr.push((val >= -350 && val <= 350 && val !== 0) ? val : null);
+      arr.push(val !== 0 ? val : null);
     } else {
       arr.push(null);
     }
@@ -9601,6 +9579,12 @@ function calcEmitenValuation(code, metricKey, dates, pxs, F) {
   }
 
   return arr;
+}
+
+/** Batas atas sumbu emiten: riwayat normalnya tetap terbaca, nilai di atasnya digambar menempel di tepi. */
+function _batasSumbuValuasi(positif, metrik, atasWajar) {
+  const u = positif.slice().sort((a, b) => a - b), tengah = u.length ? u[u.length >> 1] : 0;
+  return Math.max(metrik === 'pe' ? 80 : 0, 5 * tengah, 1.5 * (atasWajar || 0)) || Infinity;
 }
 
 function drawValuation(code) {
@@ -9686,7 +9670,7 @@ function drawValuation(code) {
 
   const arr = S[M];
   // Buang nilai null, tidak berhingga, dan <= 0 khusus untuk statistik & trimming band wajar positif
-  const valid = arr.filter(x => x != null && isFinite(x) && x > 0);
+  const valid = arr.filter(x => x != null && isFinite(x) && x > 0 && x <= 350);
 
   const epsSeries = (F.eps || F.eps_ttm || []);
   const niSeries = (F.ni_ttm || F.ni || []);
@@ -9810,6 +9794,13 @@ function drawValuation(code) {
     }
   }
 
+  // Laba setahun yang nyaris nol membuat P/E melonjak tanpa sahamnya jadi mahal, jadi ditulis apa adanya.
+  const pendapatanTtm = (F.rev_ttm || []).slice().reverse().find(v => v != null);
+  if (valStatus === 'Mahal' && M === 'pe' && cur > 80 && latestFinNi > 0 && pendapatanTtm > 0 && latestFinNi / pendapatanTtm < 0.02) {
+    valStatus = 'Laba tipis';
+    statusCol = '#e0a940';
+  }
+
   // Pita wajar & rata-rata wajar HANYA ada jika emiten untung, ekuitas positif, dan memiliki data memadai (>= 60 hari)
   let meanVal = (!isLoss && !isDeficiency && pos.length >= 60) ? mean : null;
   let pctlVal = pctl;
@@ -9862,17 +9853,6 @@ function drawValuation(code) {
       container.style.width = '100%';
     }
 
-    const cvs = document.getElementById('vlChart');
-    const ctx = (cvs && typeof cvs.getContext === 'function') ? cvs.getContext('2d') : null;
-    const chH = (cvs && cvs.parentElement ? cvs.parentElement.clientHeight : (cvs ? cvs.clientHeight : 280)) || 280;
-    let heroGradient = 'transparent';
-    if (ctx && isHeroLoss) {
-      const g = ctx.createLinearGradient(0, 10, 0, chH);
-      g.addColorStop(0, 'rgba(255, 92, 114, 0.22)');
-      g.addColorStop(0.5, 'rgba(255, 92, 114, 0.08)');
-      g.addColorStop(1, 'rgba(255, 92, 114, 0.00)');
-      heroGradient = g;
-    }
 
     const isMobile = (typeof window !== 'undefined' && window.innerWidth <= 768);
     const lastIdx = S.dates.length - 1;
@@ -9948,7 +9928,11 @@ function drawValuation(code) {
     const cleanSecHist = cleanBenchmarkSeries(secHist);
     const cleanMktHist = cleanBenchmarkSeries(mktHist);
 
-    const smoothArr = smoothValuationSeries(arr, 3, true);
+    // Garisnya hanya nilai positif. Yang ekstrem dipotong di tepi atas supaya sumbunya tetap terbaca, dan masa rugi jadi pita di dasar grafik.
+    const batasSumbu = _batasSumbuValuasi(valid, M, hi), rugi = arr.map(v => M === 'pe' && v != null && v < 0);
+    const garis = arr.map(v => v > 0 ? Math.min(v, batasSumbu) : null);
+    const warnaGaris = isLight ? '#101411' : '#fafafa';
+    const smoothArr = smoothValuationSeries(garis, 3, true);
     const smoothSubHist = smoothValuationSeries(cleanSubHist, 4, true);
     const smoothSecHist = smoothValuationSeries(cleanSecHist, 4, true);
     const smoothMktHist = smoothValuationSeries(cleanMktHist, 4, true);
@@ -9984,13 +9968,12 @@ function drawValuation(code) {
       { 
         label: code + ' (' + MN + ' ' + curDisplayNum + ')', 
         data: smoothArr, 
-        borderColor: heroColor,
+        borderColor: warnaGaris,
         borderWidth: 1.4, 
-        backgroundColor: heroGradient,
-        fill: isHeroLoss ? 'origin' : false,
+        fill: false,
         pointRadius: 0, 
         pointHoverRadius: 6,
-        pointHoverBackgroundColor: heroColor,
+        pointHoverBackgroundColor: warnaGaris,
         pointHoverBorderColor: '#090d16',
         pointHoverBorderWidth: 1.4,
         tension: 0, 
@@ -10043,7 +10026,7 @@ function drawValuation(code) {
 
     // Sumbu Kiri (Emiten & Band Wajar): Skala fokus proporsional agar grafik emiten bebas bergerak vertikal & hidup
     const emitenVals = [
-      ...arr,
+      ...garis,
       ...(meanVal != null ? [meanVal] : []),
       ...(band ? [band[0], band[1]] : [])
     ].filter(x => x != null && isFinite(x));
@@ -10137,7 +10120,7 @@ function drawValuation(code) {
         grid: { color: theme.grid },
         title: { display: false },
         ticks: {
-          color: heroColor,
+          color: warnaGaris,
           maxTicksLimit: isMobile ? 5 : 7,
           font: { size: isMobile ? 9 : 10.5, family: '"system-ui",system-ui' },
           callback: function(v) {
@@ -10207,6 +10190,29 @@ function drawValuation(code) {
       }
     };
 
+    const pitaRugiPlugin = {
+      id: 'pitaRugi',
+      afterDatasetsDraw({ ctx, chartArea: a, scales: { x } }) {
+        for (let i = 0; i < rugi.length; i++) {
+          if (!rugi[i]) continue;
+          let j = i;
+          while (j + 1 < rugi.length && rugi[j + 1]) j++;
+          const kiri = Math.max(a.left, x.getPixelForValue(i)), lebar = Math.max(2, Math.min(a.right, x.getPixelForValue(j)) - kiri);
+          ctx.save();
+          ctx.fillStyle = isLight ? 'rgba(214,48,72,.14)' : 'rgba(255,92,114,.2)';
+          ctx.fillRect(kiri, a.bottom - 14, lebar, 14);
+          ctx.font = '600 10px system-ui, sans-serif';
+          if (lebar > ctx.measureText('rugi').width + 6) {
+            ctx.fillStyle = isLight ? '#b3263c' : '#ff8fa0';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('rugi', kiri + lebar / 2, a.bottom - 7);
+          }
+          ctx.restore();
+          i = j;
+        }
+      }
+    };
+
     VAL.charts.push(new Chart($('vlChart'), {
       type: 'line',
       data: {
@@ -10214,7 +10220,7 @@ function drawValuation(code) {
         datasets: datasets
       },
       // plugins: [ emitenGlowPlugin, crosshairPlugin ],
-      plugins: [ crosshairPlugin ],
+      plugins: [ pitaRugiPlugin, crosshairPlugin ],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -10248,7 +10254,7 @@ function drawValuation(code) {
               },
               label: function(context) {
                 if (!context.dataset.label || context.dataset.label.startsWith('_') || context.dataset.label.toLowerCase().includes('kisaran wajar')) return null;
-                let val = context.parsed.y;
+                let val = context.dataset.isHero ? arr[context.dataIndex] : context.parsed.y; // nilai asli, bukan yang dipotong di tepi
                 let cleanLabel = context.dataset.label;
                 const parenIdx = cleanLabel.indexOf(' (');
                 if (parenIdx !== -1) {
@@ -10274,7 +10280,8 @@ function drawValuation(code) {
       (pctlVal != null ? `(Persentil riwayat: <b>${pctlVal.toLocaleString('id-ID', _D0)}%</b>). ` : '') +
       (band ? `Kisaran wajar: <b>${nf(band[0], 1)}–${nf(band[1], 1)}×</b> (Rata-rata: <b>${nf(meanVal)}×</b>). ` : '') +
       `Sektor ${secLabel}: <b>${nf(secLatestVal)}×</b> &middot; ` +
-      `IHSG: <b>${nf(mktLatestVal)}×</b>.`;
+      `IHSG: <b>${nf(mktLatestVal)}×</b>.` +
+      (valStatus === 'Laba tipis' ? ' Laba 12 bulan terakhirnya nyaris nol, jadi P/E melonjak dan kurang bisa dipakai menilai mahal atau murah.' : '');
   }
 
   /* ---------- distribusi industri ---------- */
@@ -10493,7 +10500,7 @@ function drawValuation(code) {
             callbacks: {
               label: ctx => {
                 const kapT = ctx.raw.y;
-                const kapFmt = satuan(kapT * 1e12, { tetap: kapT >= 1 });
+                const kapFmt = satuan(kapT * 1e12, { tetap: kapT >= 1, ...profilSatuan() });
                 return `${ctx.raw.c}: ${nf(ctx.raw.x)}× · kap ${kapFmt}`;
               }
             }
@@ -11356,11 +11363,13 @@ function _finClearAll() {
   });
 }
 /* Nilai datang dalam MILIAR rupiah: 450 menjadi "450 M", 2.135 menjadi "2,14 T", 0,45 menjadi "450 jt". */
-const _fmtM = v => {
+const _fmtUang = (v, huruf) => {
   if (v == null || !isFinite(v)) return '—';
   const num = Math.abs(v) >= 1e8 ? v / 1e9 : Number(v); // Sanitasi jika data mentah Rupiah Penuh lolos
-  return Math.abs(num) < 0.005 ? '0' : satuanMiliar(num, { tetap: Math.abs(num) >= 1000 });
+  return Math.abs(num) < 0.005 ? '0' : satuanMiliar(num, { tetap: Math.abs(num) >= 1000, ...huruf });
 };
+/* Kartu Fundamental memakai K, M, B, T seperti Finansial. Menu Risk masih memakai huruf lamanya. */
+const _fmtM = v => _fmtUang(v, profilSatuan()), _fmtTurnover = v => _fmtUang(v);
 const _nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /* Jumlah bergulir 4 kuartal. Hitung TTM presisi, jika kuartal perantara parsial lakukan prorata/annualize. */
@@ -11381,6 +11390,15 @@ function ttmPada(Q, deret, k, jadi) {
   if (k >= 3 && jadi?.[k] != null && isFinite(jadi[k])) return jadi[k];
   const e = empatBerurutan(Q, k) ? (deret || []).slice(k - 3, k + 1) : [];
   return e.length === 4 && e.every(v => v != null && isFinite(v)) ? Math.round(e.reduce((x, y) => x + Number(y), 0) * 100) / 100 : null;
+}
+/** TTM untuk grafik valuasi: jumlah empat kuartal berurutan, atau hitungan server kalau ada kuartal yang bolong. Tiga kuartal pertama data masih disetahunkan. */
+function ttmValuasi(Q, deret, jadi) {
+  return (Q.periods || []).map((_, k) => {
+    const isi = (deret || []).slice(Math.max(0, k - 3), k + 1).filter(v => v != null && isFinite(v)), jumlah = isi.reduce((x, y) => x + Number(y), 0);
+    if (k < 3) return isi.length ? jumlah / isi.length * 4 : null;
+    if (isi.length === 4 && empatBerurutan(Q, k)) return jumlah;
+    return jadi?.[k] != null && isFinite(jadi[k]) ? Number(jadi[k]) : null;
+  });
 }
 function ttmSum(a, Q, jadi) {
   return (a || []).map((_, k) => ttmPada(Q, a, k, jadi));
@@ -11661,17 +11679,21 @@ function drawCashflow(code) {
     || (typeof BANK_DATA !== 'undefined' && BANK_DATA && !!BANK_DATA[code]);
   document.querySelectorAll('#cfTabs button').forEach((b) => {
     const k = (b.dataset.v || b.dataset.m || b.dataset.k || b.textContent || '').trim().toLowerCase();
-    if (k === 'fcf') b.style.display = isBankEmiten ? 'none' : '';
+    if (k === 'fcf' || k === 'capex') b.style.display = isBankEmiten ? 'none' : '';
   });
-  if (isBankEmiten && FCH.cfM === 'fcf') FCH.cfM = 'all';
+  if (isBankEmiten && (FCH.cfM === 'fcf' || FCH.cfM === 'capex')) FCH.cfM = 'all';
   // FCF dihitung server dari arus kas xlsx, operasi dan capex dari laporan yang sama. Tidak dihitung ulang di sini, karena CFO di ringkasan bisa beda satuan.
   const kosong = L.map(() => null), pas = d => (d?.length === L.length ? d : kosong);
   const fcf = isBankEmiten ? kosong : pas(cfTTM ? Q.fcf_ttm : rawFcf);
+  // Capex yang sama dengan pengurang FCF. Sebelum data dihitung ulang, TTM-nya jumlah empat kuartal berurutan.
+  const capex = isBankEmiten ? kosong : pas(cfTTM ? (Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods })) : rawCapex);
 
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
   else if (FCH.cfM === 'fcf') {
     series = [{ type: 'bar', data: fcf, color: 'rgba(77,159,255,.8)' }]; main = fcf; nama = 'Free Cash Flow (FCF)';
+  } else if (FCH.cfM === 'capex') {
+    series = [{ type: 'bar', data: capex, color: 'rgba(224,169,64,.8)' }]; main = capex; nama = 'Capex';
   } else {
     series = [
       { type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' },
@@ -11680,7 +11702,7 @@ function drawCashflow(code) {
     ]; main = cfo; nama = 'Arus kas operasi';
   }
   // Grafiknya ditampilkan lagi sebelum digambar, karena kanvas yang tersembunyi lebarnya 0
-  const fcfKosong = FCH.cfM === 'fcf' && !fcf.some(v => v != null);
+  const fcfKosong = (FCH.cfM === 'fcf' && !fcf.some(v => v != null)) || (FCH.cfM === 'capex' && !capex.some(v => v != null));
   const wadah = cv.closest('.ft-chart-wrap');
   if (wadah) wadah.style.display = fcfKosong ? 'none' : '';
   FCH.cf.set(L, series);
@@ -11698,6 +11720,9 @@ function drawCashflow(code) {
         (cff[k] != null ? _leg('#b794f6', 'Pendanaan', _fmtM(cff[k])) : '') +
         (fcfVal != null ? `<span class="ft-leg">FCF <b>${_fmtM(fcfVal)}</b></span>` : '') +
         `<span class="ft-lbl">${trQ(L[k])}</span>`;
+    } else if (FCH.cfM === 'capex') {
+      hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span><span class="ft-yoy" style="color:#e0a940">Capex</span>` +
+        (fcfVal != null ? `<span class="ft-leg">FCF <b>${_fmtM(fcfVal)}</b></span>` : '') + `<span class="ft-lbl">${trQ(L[k])}</span>`;
     } else {
       hd.innerHTML = `<span class="ft-val">${_fmtM(v)}</span>` +
         `<span class="ft-yoy" style="color:${v >= 0 ? '#22c98d' : '#ff5c72'}">${nama}${v < 0 ? ' negatif' : ''}</span>` +
@@ -13848,7 +13873,7 @@ function drawIntrinsic(code, forceFullRender = false) {
   const px = meta ? meta.px : null;
   const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', mut: '#7a808c' };
   const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const T = v => v == null || !isFinite(v) ? '—' : satuanMiliar(v, { tetap: Math.abs(v) >= 1000 });
+  const T = v => v == null || !isFinite(v) ? '—' : satuanMiliar(v, { tetap: Math.abs(v) >= 1000, ...profilSatuan() });
   const ivObj = window.IV;
 
   document.querySelectorAll('#ivTabs button').forEach(b => b.classList.toggle('on', b.dataset.m === ivObj.m));

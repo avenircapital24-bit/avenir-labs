@@ -54,3 +54,21 @@ test('kartu menulis alasannya kalau FCF belum bisa dihitung, dan grafiknya kemba
 test('FCF disembunyikan untuk emiten keuangan', () => {
   assert.equal(gambar({ labels: L, cfo: [1, 1, 1, 1], cfi: [], cff: [], capex: [1, 1, 1, 1] }, { sec: 'G' }).tombol, 'none');
 });
+
+test('capex tampil sendiri dengan angka pengurang FCF, kuartal maupun TTM', () => {
+  const Q = { labels: L, cfo: [100, 50, 80, 20], cfi: [], cff: [], capex: [30, 0, null, 40], fcf: [70, 50, null, -20], fcf_ttm: [null, null, null, 185], capex_ttm: [null, null, null, 65] };
+  const kuartal = gambar(Q, { m: 'capex' });
+  assert.deepEqual(kuartal.data, [30, 0, null, 40]);
+  assert.match(kuartal.kepala, /40.*Capex.*FCF.*-20/);
+  assert.deepEqual(gambar(Q, { m: 'capex', b: 'ttm' }).data, [null, null, null, 65]);
+  // File lama belum punya capex_ttm: dijumlah hanya kalau empat kuartalnya lengkap
+  assert.deepEqual(gambar({ ...Q, capex_ttm: undefined }, { m: 'capex', b: 'ttm' }).data, [null, null, null, null]);
+  assert.deepEqual(gambar({ ...Q, capex_ttm: undefined, capex: [30, 0, 5, 40] }, { m: 'capex', b: 'ttm' }).data, [null, null, null, 75]);
+  assert.equal(gambar({ ...Q, capex: [null, null, null, null], capex_ttm: undefined }, { m: 'capex' }).grafik, 'none');
+});
+
+test('kartu Fundamental menulis uang dengan K, M, B, T, dan Turnover di Risk tidak ikut berubah', async () => {
+  const k = vm.createContext({ Math, Number, isFinite, window: { avenirSatuan: await import('../../resources/js/terminal/satuan.mjs') } });
+  vm.runInContext([potong('const satuan = (v, o)', 'function fmtMc'), potong('function profilSatuan(){', 'function renderProfileSummary'), potong('const _fmtUang = ', 'const _nf =')].join('\n') + '\nthis.m = _fmtM; this.t = _fmtTurnover;', k);
+  assert.deepEqual([k.m(270.03), k.m(-1854.84), k.m(0.5), k.t(270.03)], ['270,03 B', '-1,85 T', '500 M', '270,03 M']);
+});
