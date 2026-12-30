@@ -114,14 +114,17 @@ class DataAvenir
 
                 return ['tahun' => (int) $r->year, 'q' => $n, 'periode' => $n.'Q'.substr((string) $r->year, -2), 'pendapatan' => $v('revenue'), 'laba_kotor' => $v('gross_profit'), 'laba_usaha' => $v('operating_profit'), 'laba_bersih' => $v('net_profit'),
                     'margin_kotor' => $porsi($v('gross_profit')), 'margin_bersih' => $porsi($v('net_profit')), 'asal' => $r->data_source, 'pasti' => $r->satuan_pasti];
-            })->filter(fn ($x) => $x['q'] && ($x['pendapatan'] !== null || $x['laba_bersih'] !== null))->unique('periode')->take(8)->reverse()->values();
+            })->filter(fn ($x) => $x['q'])->unique('periode')->values();
+            $isi = fn (array $x) => $x['pendapatan'] !== null || $x['laba_bersih'] !== null;
+            $ragu = $q->take(8)->reject(fn ($x) => $x['pasti'] || $isi($x))->pluck('periode')->reverse()->values();
+            $q = $q->filter($isi)->take(8)->reverse()->values();
             if ($q->isEmpty()) {
-                return ['kosong' => 'Laporan keuangan kuartalannya belum ada di data Avenir.'];
+                return ['kosong' => $ragu->isEmpty() ? 'Laporan keuangan kuartalannya belum ada di data Avenir.' : 'Laporan keuangannya ada, tapi satuannya belum pasti, jadi angkanya belum ditampilkan.'];
             }
             $akhir = $q->last();
 
             return ['satuan' => 'Rp B', 'kuartal' => $q->map(fn ($x) => array_diff_key($x, ['asal' => 1, 'pasti' => 1]))->all(),
-                'catatan' => $q->contains('pasti', false) ? 'Satuan sebagian laporannya belum bisa dipastikan, jadi cocokkan dulu dengan laporan aslinya.' : null,
+                'catatan' => $ragu->isEmpty() ? null : ($ragu->count() > 3 ? $ragu->count().' kuartal' : $ragu->join(', ', ' dan ')).' dikosongkan karena satuannya belum pasti.',
                 'sumber' => $q->pluck('asal')->unique()->map(fn ($x) => self::SUMBER_LAPORAN[$x] ?? 'Sumber tidak tercatat')->unique()->implode(', '),
                 'per' => "laporan sampai {$akhir['periode']}, ".self::tanggal(Carbon::create($akhir['tahun'], $akhir['q'] * 3)->endOfMonth()->toDateString())];
         });

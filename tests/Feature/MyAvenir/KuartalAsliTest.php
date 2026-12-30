@@ -48,11 +48,19 @@ class KuartalAsliTest extends CmsTestCase
         $this->assertSame(['Rp B', null, -0.25], [$f['satuan'], $f['catatan'], $f['kuartal'][2]['laba_bersih']]);
     }
 
-    /** Tanpa neraca dan laba per saham satuannya cuma menurut label, jadi angkanya ikut label dan diberi catatan */
-    public function test_tanpa_bukti_satuan_diberi_catatan(): void
+    /** Tanpa total aset xlsx, laba per saham, atau nilai buku yang wajar, satuannya cuma tebakan, jadi angkanya kosong */
+    public function test_tanpa_bukti_satuan_dikosongkan(): void
     {
-        $this->assertEquals([0.5, -0.02], $this->kuartal('KOSO', 500, 1e9, [[2026, 'Q1', 'IDR', 5e8, -2e7]])['1Q26']);
-        $this->assertStringContainsString('belum bisa dipastikan', app(DataAvenir::class)->fundamental('KOSO')['catatan']);
+        $this->assertEquals([null, null], $this->kuartal('KOSO', 500, 1e9, [[2026, 'Q1', 'IDR', 5e8, -2e7]])['1Q26']);
+        $this->assertStringContainsString('satuannya belum pasti', app(DataAvenir::class)->fundamental('KOSO')['kosong']);
+        // Neracanya ada, tapi harga dibagi nilai bukunya 0,005 dan laba per sahamnya nol
+        $this->assertEquals([null, null], $this->kuartal('AMBI', 50, 1e9, [[2026, 'Q1', 'IDR', 5e12, 2e11, 15e12, 5e12, 10e12, 0]])['1Q26']);
+        // Nilai buku yang wajar sudah cukup
+        $this->assertEquals([5, 0.2], $this->kuartal('BUKU', 50, 1e9, [[2026, 'Q1', 'IDR', 5e9, 2e8, 80e9, 30e9, 50e9]])['1Q26']);
+        // Satu laporan tanpa neraca ikut pasti kalau pendapatannya sebanding, dan kosong kalau tidak
+        $x = $this->kuartal('SEBA', 100, 1e9, [[2025, 'Q1', 'IDR', 6e9, 1e9, 80e9, 30e9, 50e9, 1], [2026, 'Q1', 'IDR', 7e9, 1e9], [2024, 'Q1', 'IDR', 7e6, 1e6]]);
+        $this->assertEquals(['1Q26' => [7, 1], '1Q25' => [6, 1], '1Q24' => [null, null]], $x);
+        $this->assertSame('1Q24 dikosongkan karena satuannya belum pasti.', app(DataAvenir::class)->fundamental('SEBA')['catatan']);
         // Laba dibagi laba per saham seperseribu jumlah sahamnya: isinya ribuan
         $this->assertEquals([5000, 200], $this->kuartal('RIBU', 5000, 1e9, [[2026, 'Q1', 'IDR', 5e9, 2e8, null, null, null, 200]])['1Q26']);
         $this->assertNull(app(DataAvenir::class)->fundamental('RIBU')['catatan']);
@@ -84,6 +92,12 @@ class KuartalAsliTest extends CmsTestCase
         // Kecil dan rugi
         $kecil = $this->kuartal('KDOL', 50, 1e9, [[2026, 'Q1', 'USD', 400000, -150000, 9e6, 3e6, 6e6], [2026, 'Q2', 'USD', 900000, -100000, 9e6, 3e6, 6e6]]);
         $this->assertEqualsWithDelta([[(0.9 * ($q1 + $q2) / 2 - 0.4 * $q1) / 1e3, (-0.1 * ($q1 + $q2) / 2 + 0.15 * $q1) / 1e3], [0.4 * $q1 / 1e3, -0.15 * $q1 / 1e3]], array_values($kecil), 0.01);
+
+        // Ribuan dolar berlabel dolar: laba per saham dan nilai bukunya sama-sama bilang seribu kali kekecilan. Kalau cuma satu yang bilang, dikosongkan
+        $ribuan = [[2026, 'Q1', 'USD', 4000000, 500000, 9000000, 3000000, 6000000, 0.1]];
+        $this->assertEqualsWithDelta([4000 * $q1 / 1e3, 500 * $q1 / 1e3], $this->kuartal('RDOL', 15000, 5e9, $ribuan)['1Q26'], 0.01);
+        $this->assertEquals([null, null], $this->kuartal('SDOL', 5, 5e9, $ribuan)['1Q26']);
+        $this->assertEquals([null, null], $this->kuartal('TDOL', 1, 5e9, [[...array_slice($ribuan[0], 0, 8), 0]])['1Q26']);
 
         // KRAS 3Q26 ribuan dolar tapi tertulis IDR, dan kuartal lamanya sudah dirupiahkan dengan kurs bulat 16.000
         $kras = $this->kuartal('KRAS', 310, 19.35e9, [[2026, 'Q1', 'IDR', 4197808e6, 73024e6, 46566096e6, 34635312e6, 11930784e6], [2026, 'Q2', 'IDR', 9963792e6, 174992e6, 44946880e6, 33237744e6, 11709136e6], [2026, 'Q3', 'IDR', 919777, 83117, 2832878, 2021684, 811194, 0]]);
