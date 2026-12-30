@@ -33,15 +33,14 @@ import Keterangan from './Keterangan.vue';
           <div class="profile-ownership-table" tabindex="0" role="region" aria-label="Tabel pemegang saham" id="pfOwnRegion" hidden>
             <table class="own-table" id="pfOwnTable"></table>
           </div>
-          <div class="srcline" id="pfOwnSrc"></div>
         </div>
       </section>
 
       <section class="profile-management" aria-labelledby="pf-management-title">
         <div class="profile-judul"><h2 id="pf-management-title">Manajemen</h2><span id="pfKosongOrang" hidden><Keterangan nama="bagian kosong di manajemen" isi="pfKosongOrangIsi" /></span></div>
-        <h3>Direksi</h3>
+        <h3 id="pfDirectorsJudul">Direksi</h3>
         <div id="pfDirectors"></div>
-        <h3>Dewan Komisaris</h3>
+        <h3 id="pfCommissionersJudul">Dewan Komisaris</h3>
         <div id="pfCommissioners"></div>
         <div id="pfAuditBox" hidden>
           <h3>Komite Audit</h3>
@@ -61,8 +60,7 @@ import Keterangan from './Keterangan.vue';
 
       <section class="profile-group" aria-labelledby="pf-subsidiaries-title">
         <div class="profile-judul"><h2 id="pf-subsidiaries-title">Anak Usaha dan Perusahaan Asosiasi</h2><span id="pfKosongEntitas" hidden><Keterangan nama="bagian kosong di anak usaha" isi="pfKosongEntitasIsi" /></span></div>
-        <p id="pfChecked"></p>
-        <h3>Anak Usaha</h3>
+        <h3 id="pfSubsidiariesJudul">Anak Usaha</h3>
         <div id="pfEntityBox" class="profile-entity-tools" hidden>
           <input id="pfEntitySearch" type="search" placeholder="Cari nama atau bidang usaha" aria-label="Cari anak usaha">
           <span id="pfEntityCount" role="status"></span>
@@ -75,7 +73,7 @@ import Keterangan from './Keterangan.vue';
           <div id="pfVenturesList"></div>
         </div>
         <div id="pfDivestedBox" hidden>
-          <h3>Sudah dilepas</h3>
+          <h3>Tidak lagi dimiliki atau dikendalikan</h3>
           <div id="pfDivested"></div>
         </div>
       </section>
@@ -115,10 +113,8 @@ import Keterangan from './Keterangan.vue';
 #v-profile .profile-judul > span { display: inline-flex; }
 #v-profile h3 { margin: 12px 0 4px; color: var(--text-dim); font-size: 12px; font-weight: 600; }
 #v-profile p { max-width: 78ch; margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
-#v-profile .profile-source,
 #v-profile .profile-empty,
 #v-profile #pfOwnAsof { color: var(--text-dim); font-size: 12px; }
-#v-profile .profile-source { padding-top: 8px; border-top: 1px solid var(--border-soft); }
 #v-profile a { color: inherit; text-decoration: underline; }
 #v-profile .profile-list { margin: 0; padding: 0; list-style: none; }
 #v-profile .profile-list li { padding-block: 7px; border-bottom: 1px solid var(--border-soft); overflow-wrap: anywhere; }
@@ -147,7 +143,7 @@ import Keterangan from './Keterangan.vue';
 #v-profile .profile-facts dt { color: var(--text-dim); font-size: 11px; }
 #v-profile .profile-facts dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 #v-profile .profile-facts .profile-missing { color: var(--text-dim); font-style: italic; }
-#v-profile #pfChecked:empty, #v-profile #pfUboMeta:empty { display: none; }
+#v-profile #pfUboMeta:empty { display: none; }
 #v-profile .ubo-deret { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 8px; }
 #v-profile .ubo-jalur { min-width: 0; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 4px; background: var(--panel); }
 #v-profile .ubo-jalur ol { margin: 0; padding: 0; list-style: none; }
@@ -158,13 +154,12 @@ import Keterangan from './Keterangan.vue';
 #v-profile .ubo-jalur ol > li.ujung::before { background: var(--green); }
 #v-profile .ubo-jalur ol > li.ujung b { color: var(--green); }
 #v-profile .ubo-jalur b { font-weight: 600; }
-#v-profile .ubo-jalur small, #v-profile .ubo-jalur .ubo-catatan { display: block; color: var(--text-dim); font-size: 12px; font-weight: 400; line-height: 1.45; }
-#v-profile .ubo-jalur .ubo-catatan { max-width: none; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+#v-profile .ubo-jalur small { display: block; color: var(--text-dim); font-size: 12px; font-weight: 400; line-height: 1.45; }
 #v-profile .ubo-jalur ul { margin: 6px 0 0; padding: 0; list-style: none; }
 #v-profile .ubo-jalur ul li { padding: 5px 0; border-top: 1px solid var(--border-soft); font-size: 12.5px; }
 #v-profile details.ubo-lain { margin-top: 12px; }
 #v-profile details.ubo-lain > summary { padding: 8px 0; color: var(--green); font-size: 12.5px; font-weight: 600; cursor: pointer; }
-#v-profile #pfChecked, #v-profile #pfEntityCount { color: var(--text-dim); font-size: 12px; }
+#v-profile #pfEntityCount { color: var(--text-dim); font-size: 12px; }
 #v-profile .profile-entity-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 8px; }
 #v-profile #pfEntitySearch { flex: 0 1 280px; min-width: 0; height: 32px; padding: 0 10px; color: var(--text); background: var(--panel-alt); border: 1px solid var(--border-soft); border-radius: 4px; font-size: 13px; }
 #v-profile .profile-entity-scroll { max-height: 460px; overflow: auto; border: 1px solid var(--border-soft); border-radius: 4px; }
@@ -184,9 +179,12 @@ import Keterangan from './Keterangan.vue';
   #v-profile .profile-entities td { padding: 0; border: 0; background: none; }
   #v-profile .profile-entities .nm { grid-column: 1; }
   #v-profile .profile-entities .pc { grid-column: 2; grid-row: 1; }
-  #v-profile .profile-entities .bd { grid-column: 1; color: var(--text-dim); }
+  #v-profile .profile-entities .bd { grid-column: 1; grid-row: 2; color: var(--text-dim); }
   #v-profile .profile-entities td.kd { grid-column: 2; grid-row: 2; color: var(--text-dim); text-align: right; }
-  #v-profile .profile-entities .th, #v-profile .profile-entities .as { display: none; }
+  #v-profile .profile-entities td.as { grid-column: 1; grid-row: 3; text-align: left; }
+  #v-profile .profile-entities td.th { grid-column: 2; grid-row: 3; color: var(--text-dim); text-align: right; }
+  #v-profile .profile-entities td.th.kosong { display: none; }
+  #v-profile .profile-entities :is(.as, .th)::before { content: attr(data-label); color: var(--text-dim); }
   #v-profile .profile-entities .profile-group-row { display: block; background: var(--panel-alt); }
   #v-profile .profile-entities .profile-group-row td { display: block; }
 }

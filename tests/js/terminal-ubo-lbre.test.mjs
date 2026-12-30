@@ -27,16 +27,20 @@ function gambar(data) {
 const jalur = (persen, nama, ubo = [], lebih = {}) => ({ jenis: 'ubo', persen, asal: 'LBRE', simpul: nama ? [{ nama, kode: null, persen: null, di: null, simpulan: null }] : [], ubo: ubo.map(n => ({ nama: n, ket: null })), catatan: null, ...lebih });
 const dasar = { periode: '2026-11', ubo: [{ nama: 'Budi Karangan', ket: null }], porsi: 45.78, rujukan: false, badan: false, lepas: null, grup: 'Grup Karangan' };
 
-test('nama, porsi, grup, sumber, dan alurnya tampil', () => {
+test('nama, porsi, grup, dan alurnya tampil tanpa sumber', () => {
   const el = gambar({ ...dasar, jalur: [jalur(45.78, 'PT Satu Karangan', ['Budi Karangan'])] }), t = el.pfUboContent.textContent;
-  for (const x of ['Budi Karangan', '45,78%', 'Grup Karangan', 'LBRE November 2026', 'PT Satu Karangan']) assert.ok(t.includes(x), x);
+  for (const x of ['Budi Karangan', '45,78%', 'Grup Karangan', 'PT Satu Karangan']) assert.ok(t.includes(x), x);
+  assert.doesNotMatch(t+el.pfUboKetIsi.textContent, /LBRE|KSEI|Sumber|2026/);
   assert.equal(el.pfUboCard.style.display, 'block');
   assert.equal(el.pfUboKet.hidden, false);
 });
 
-test('mata rantai yang disambung selalu ditandai simpulan', () => {
+test('mata rantai yang disambung tetap tampil, penjelasannya di tanda seru', () => {
   const j = jalur(60, 'PT Satu', ['Budi Karangan']); j.simpul.push({ nama: 'PT Beta', kode: 'BBBB', persen: 100, di: 'PT Satu', simpulan: 'LBRE BBBB 2026-10' });
-  assert.match(gambar({ ...dasar, jalur: [j] }).pfUboContent.textContent, /Disambung dari LBRE BBBB Oktober 2026/);
+  const el = gambar({ ...dasar, jalur: [j] });
+  assert.match(el.pfUboContent.textContent, /BBBB · PT Beta/);
+  assert.doesNotMatch(el.pfUboContent.textContent, /LBRE|2026/);
+  assert.match(el.pfUboKetIsi.textContent, /mata rantai adalah simpulan/);
 });
 
 test('tiga jalur terbesar terbuka, jalur ke pemilik manfaat tidak pernah tersembunyi', () => {
@@ -48,8 +52,8 @@ test('tiga jalur terbesar terbuka, jalur ke pemilik manfaat tidak pernah tersemb
 
 test('tanpa UBO dan tanpa porsi tidak dikarang', () => {
   const t = gambar({ ...dasar, ubo: [], porsi: null, grup: null, jalur: [jalur(75, 'PT Satu', [], { jenis: 'pengendali', periode: '2026-09' })] }).pfUboContent.textContent;
-  assert.match(t, /Belum disebut di LBRE/);
-  assert.doesNotMatch(t, /Porsi Kepemilikan|Grup Korporasi|null|undefined/);
+  assert.match(t, /Belum disebut/);
+  assert.doesNotMatch(t, /Porsi Kendali|Grup Korporasi|null|undefined/);
 });
 
 test('tanpa data, tanda serunya ikut hilang', () => assert.equal(gambar(null).pfUboKet.hidden, true));

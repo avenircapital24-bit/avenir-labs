@@ -308,8 +308,7 @@ class EmitenProfileService
         if (preg_match('/^US\$([\d.]+)$/', (string) ($facts['modal_disetor']['nilai'] ?? ''), $m)) {
             $tanggal = $per[$facts['modal_disetor']['sumber']];
             $juta = round((float) str_replace('.', '', $m[1]) * $this->kursPenutupan($tanggal) / 1e6);
-            $facts['modal_disetor']['nilai'] = 'Rp'.number_format($juta * 1e6, 0, ',', '.')
-                .' (dirupiahkan dengan kurs penutupan '.$this->kuartal($tanggal).'Q'.substr($tanggal, 2, 2).')';
+            $facts['modal_disetor']['nilai'] = 'Rp'.number_format($juta * 1e6, 0, ',', '.');
         }
 
         return $facts;

@@ -4433,6 +4433,32 @@ const PROFILE_SEBAB = {
   tidak_ada: ['Tidak ada', 'laporan keuangan terbarunya tidak mencatat pos ini'],
   tidak_terbaca: ['Laporan tidak terbaca', 'laporan resminya belum bisa kami buka atau baca dengan pasti'],
 };
+/* Sumber, tanggal, dan cara hitung tetap tersimpan di basis data untuk audit, tapi tidak ditampilkan di Profil. Yang tampil nilainya saja. */
+function profilTanpaKet(teks){
+  return String(teks).replace(/\s*\((?=[^)]*(?:dirupiahkan|menurut|sementara|tahun buku|KBLI|\bsaham\b|\d{1,2} [A-Z][a-z]+ \d{4}))[^)]*\)/g, '');
+}
+/* [label, nilai]. Angka yang bukan karyawan tetap perseroan dibedakan lewat labelnya, supaya tetap benar tanpa keterangan. */
+function profilFakta(kunci, label, nilai){
+  const m = kunci==='karyawan_tetap' && String(nilai).match(/^(Rata-rata )?((?:Sekitar )?\d[\d.,]*)(?=\s|$)(.*)$/s);
+  if(!m) return [label, profilTanpaKet(nilai)];
+  return [(m[1] ? 'Rata-rata karyawan' : 'Karyawan')+(/karyawan/.test(m[3]) ? '' : ' tetap')+(/grup|anak usaha/i.test(m[3]) ? ' grup' : '')+(/awak kapal/.test(m[3]) ? ' termasuk awak kapal' : ''), m[2]];
+}
+function profilJabatan(jabatan){
+  const calon = String(jabatan).match(/^(.*?) \(efektif setelah persetujuan[^)]*\)$/);
+  return calon ? 'Calon '+calon[1] : profilTanpaKet(jabatan);
+}
+/* Dari catatan entitas hanya keadaan usahanya yang tampil. */
+function profilStatusEntitas(catatan){
+  const c = catatan || '';
+  return /likuidasi/i.test(c) ? 'Dalam likuidasi'
+    : /tidak (?:aktif|beroperasi)|berhenti beroperasi|operasi dihentikan|dormant/i.test(c) ? 'Tidak beroperasi'
+    : /belum (?:aktif )?beroperasi|praoperasi/i.test(c) ? 'Belum beroperasi'
+    : /(?:dalam|tahap) (?:pengembangan|konstruksi)/i.test(c) ? 'Dalam pengembangan' : '';
+}
+/* Daftar yang belum lengkap disebut di judulnya. */
+function profilJudul(id, judul, sebagian){
+  const h = document.getElementById(id+'Judul'); if(h) h.textContent = judul+(sebagian ? ' (sebagian)' : '');
+}
 /* Tanda seru tiap bagian: isinya daftar yang kosong per sebab. Tersembunyi kalau tidak ada yang kosong. */
 const PROFILE_KOSONG = {
   pfKosongFakta: PROFILE_FACTS,
@@ -4443,7 +4469,7 @@ function profileKosong(detail, lbre = []){
   Object.entries(PROFILE_KOSONG).forEach(([id, daftar]) => {
     const tanda = document.getElementById(id), isi = document.getElementById(id+'Isi'); if(!tanda) return;
     const baris = Object.entries(PROFILE_SEBAB).map(([kunci, [judul, arti]]) => {
-      const nama = daftar.filter(([k]) => detail?.missing?.includes(k) && detail.missing_reasons?.[k]===kunci).map(([k, n]) => n+(lbre.includes(k) ? ' (sementara memakai data LBRE)' : ''));
+      const nama = daftar.filter(([k]) => detail?.missing?.includes(k) && detail.missing_reasons?.[k]===kunci).map(([k, n]) => n+(lbre.includes(k) ? ' (daftarnya belum lengkap)' : ''));
       if(!nama.length) return null;
       const p = document.createElement('p'), b = document.createElement('b');
       b.textContent = judul+': ';
@@ -4465,27 +4491,6 @@ function renderProfileDetail(detail){
   };
   const tanggal = v => /^\d{4}-\d{2}-\d{2}$/.test(v||'') ? new Date(v+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}) : v;
   const persen = v => v==null ? 'Tidak disebut' : v.toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:4})+'%';
-  const sources = Object.fromEntries((detail.sources||[]).map(s => [s.id, s]));
-  /* 94, 95, 96, 280 -> 94-96, 280; halaman seperti "Lamp. 5/5" dibiarkan */
-  const pageRanges = pages => {
-    const nums = pages.filter(p => /^\d+$/.test(p)).map(Number).sort((x,y) => x-y);
-    const out = [];
-    nums.forEach(n => { const r = out.at(-1); if(r && r[1]===n-1) r[1] = n; else out.push([n,n]); });
-    return [...out.map(([x,y]) => x===y ? ''+x : x+'-'+y), ...pages.filter(p => !/^\d+$/.test(p))].join(', ');
-  };
-  const sourceLine = rows => {
-    const pages = {};
-    rows.forEach(r => { (pages[r.source] ??= new Set()).add(r.page); });
-    const line = make('p','Sumber: ','profile-source');
-    Object.keys(pages).forEach((id, i) => {
-      const src = sources[id]; if(!src) return;
-      if(i) line.append(' · ');
-      const a = make('a', src.judul); a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      const hlm = pageRanges([...pages[id]].filter(p => p!=='Situs'));
-      line.append(a, hlm ? (/^\d/.test(hlm) ? ' hlm. ' : ' ')+hlm : '');
-    });
-    return line;
-  };
 
   get('pfCoDesc').replaceChildren(make('p', detail.summary || 'Ringkasan bisnis belum tersedia.'));
   profileKosong(detail);
@@ -4493,12 +4498,12 @@ function renderProfileDetail(detail){
   const facts = detail.facts || {};
   const list = make('dl', null, 'profile-facts');
   PROFILE_FACTS.forEach(([key, label]) => {
-    const value = facts[key]?.nilai;
+    const [judul, value] = facts[key]?.nilai ? profilFakta(key, label, facts[key].nilai) : [label];
     const box = make('div');
-    box.append(make('dt', label), make('dd', value ? tanggal(value) : sebab(key) || 'Belum terbaca', value ? '' : 'profile-missing'));
+    box.append(make('dt', judul), make('dd', value ? tanggal(value) : sebab(key) || 'Belum terbaca', value ? '' : 'profile-missing'));
     list.append(box);
   });
-  get('pfFacts').replaceChildren(list, ...(Object.keys(facts).length ? [sourceLine(Object.values(facts).map(f => ({source:f.sumber, page:f.hlm})))] : []));
+  get('pfFacts').replaceChildren(list);
 
   const people = (id, rows, missing) => {
     const target = get(id);
@@ -4506,7 +4511,7 @@ function renderProfileDetail(detail){
     const ul = make('ul', null, 'profile-list');
     rows.forEach(r => {
       const li = make('li');
-      li.append(make('strong', r.name), make('span', r.position + (r.independent ? ' (Independen)' : '')));
+      li.append(make('strong', r.name), make('span', profilJabatan(r.position) + (r.independent ? ' (Independen)' : '')));
       ul.append(li);
     });
     target.replaceChildren(ul);
@@ -4516,19 +4521,17 @@ function renderProfileDetail(detail){
   people('pfCommissioners', P.komisaris, sebab('komisaris') || 'Susunan Dewan Komisaris belum terbaca dari laporan.');
   people('pfAudit', P.komite_audit, sebab('komite_audit') || 'Susunan Komite Audit belum terbaca dari laporan.');
   people('pfSecretary', P.sekretaris, sebab('sekretaris') || 'Sekretaris Perusahaan belum terbaca dari laporan.');
-  const everyone = Object.values(P).flat();
-  if(everyone.length) get('pfSecretary').append(sourceLine(everyone));
 
   const E = detail.entities || {};
   const active = (E.anak_usaha||[]).filter(e => e.status!=='dilepas');
   // Satuan laporan ('juta Rp', 'ribu US$') dibuka jadi angka penuh, lalu disingkat K, M, B, T.
   const asetSatuan = String(detail.assets_unit || ''), kali = /miliar/i.test(asetSatuan) ? 1e9 : /juta/i.test(asetSatuan) ? 1e6 : /ribu/i.test(asetSatuan) ? 1e3 : 1;
-  const unit = asetSatuan ? ' ('+asetSatuan.replace(/^(miliar|juta|ribu)\s+/i, '')+')' : '';
+  const mata = asetSatuan.match(/US\$|USD|Rp/), unit = mata ? ' ('+mata[0]+')' : '';
   const table = (rows, groups) => {
     const node = make('table', null, 'profile-entities');
     const head = make('tr');
-    ['Nama','Bidang usaha','Kedudukan','Mulai komersial','Kepemilikan','Total aset'+unit].forEach((h,i) => {
-      const th = make('th', h, i>3 ? 'num' : ''); th.scope = 'col'; head.append(th);
+    ['Nama','Kepemilikan','Total aset'+unit,'Bidang usaha','Kedudukan','Mulai komersial'].forEach((h,i) => {
+      const th = make('th', h, i===1 || i===2 ? 'num' : ''); th.scope = 'col'; head.append(th);
     });
     const thead = make('thead'); thead.append(head);
     const tbody = make('tbody');
@@ -4542,9 +4545,11 @@ function renderProfileDetail(detail){
         td.colSpan = 6; tr.append(td); tbody.append(tr);
       }
       const tr = make('tr');
-      const name = make('td', e.name, 'nm'); if(e.note) name.append(make('small', e.note));
-      tr.append(name, make('td', e.activity||'Tidak disebut','bd'), make('td', e.domicile||'Tidak disebut','kd'), make('td', e.since||'-','th'),
-        make('td', persen(e.pct),'num pc'), make('td', e.assets==null ? '-' : satuan(e.assets * kali, profilSatuan()),'num as'));
+      const name = make('td', e.name, 'nm'), status = profilStatusEntitas(e.note); if(status) name.append(make('small', status));
+      // Di HP judul kolomnya tersembunyi, jadi labelnya ikut di selnya.
+      const aset = make('td', e.assets==null ? '-' : satuan(e.assets * kali, profilSatuan()),'num as'), mulai = make('td', e.since||'-', e.since ? 'th' : 'th kosong');
+      aset.dataset.label = 'Total aset '+(e.assets==null || !mata ? '' : mata[0]); mulai.dataset.label = 'Mulai ';
+      tr.append(name, make('td', persen(e.pct),'num pc'), aset, make('td', e.activity ? profilTanpaKet(e.activity) : 'Tidak disebut','bd'), make('td', e.domicile||'Tidak disebut','kd'), mulai);
       tbody.append(tr);
     });
     node.append(thead, tbody);
@@ -4563,13 +4568,13 @@ function renderProfileDetail(detail){
     const wrap = make('div', null, 'profile-entity-scroll'); wrap.tabIndex = 0;
     wrap.setAttribute('role','region'); wrap.setAttribute('aria-label','Tabel anak usaha');
     wrap.append(table(rows, true));
-    sub.replaceChildren(wrap, sourceLine(active));
+    sub.replaceChildren(wrap);
   };
   search.value = ''; search.oninput = drawSubs; drawSubs();
 
   const other = (id, rows, missing) => {
     rows = (rows||[]).filter(e => e.status!=='dilepas');
-    get(id).replaceChildren(...(rows.length ? [table(rows, false), sourceLine(rows)] : [make('p', missing, 'profile-empty')]));
+    get(id).replaceChildren(...(rows.length ? [table(rows, false)] : [make('p', missing, 'profile-empty')]));
   };
   const sebabLain = sebab('asosiasi') || sebab('entitas');
   other('pfAssociates', E.asosiasi, belum('asosiasi') || belum('entitas') ? sebabLain || 'Daftar asosiasi belum terbaca dari laporan.' : 'Laporan tidak mencantumkan perusahaan asosiasi.');
@@ -4578,8 +4583,7 @@ function renderProfileDetail(detail){
   const gone = Object.values(E).flat().filter(e => e.status==='dilepas');
   PROFILE_DETAIL_IDS.forEach(id => { get(id).hidden = false; });
   get('pfDivestedBox').hidden = !gone.length;
-  get('pfDivested').replaceChildren(...gone.map(e => make('p', e.name+(e.note ? '. '+e.note.replace(/\.$/,'')+'.' : '.'))));
-  get('pfChecked').textContent = 'Dirangkum dari '+[...new Set((detail.sources||[]).map(x => x.judul))].join(', ')+'. Dicek '+tanggal(detail.checked_at)+'.';
+  get('pfDivested').replaceChildren(...gone.map(e => make('p', e.name)));
 }
 
 /* Segmen dan pengurus dari data impor tetap tampil: segmen selalu, pengurus hanya kalau laporannya belum mengisi. */
@@ -4587,25 +4591,24 @@ function profileImpor(imported, people){
   const lbre = [];
   const make = (tag, text, cls) => { const node = document.createElement(tag); node.textContent = text; if(cls) node.className = cls; return node; };
   if(imported?.segments?.length) document.getElementById('pfCoDesc').append(
-    make('p', 'Segmen pendapatan: '+imported.segments.join(' · ')),
-    make('p', 'Sumber: data laporan keuangan yang diimpor · Periode '+imported.segment_period, 'profile-source'));
-  [['pfDirectors','direksi','directors'],['pfCommissioners','komisaris','commissioners']].forEach(([id, badan, kunci]) => {
+    make('p', 'Segmen pendapatan: '+imported.segments.join(' · ')));
+  [['pfDirectors','direksi','directors','Direksi'],['pfCommissioners','komisaris','commissioners','Dewan Komisaris']].forEach(([id, badan, kunci, judul]) => {
     const rows = imported?.management?.[kunci];
     if(people[badan]?.length || !rows?.length) return;
     lbre.push(badan);
     const list = make('ul', '', 'profile-list');
     list.append(...rows.map(([name, role]) => { const li = make('li', ''); li.append(make('strong', name), make('span', role)); return li; }));
-    document.getElementById(id).replaceChildren(list,
-      make('p', 'Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE), periode '+imported.management_period+'. Daftar bersifat parsial.', 'profile-source'));
+    document.getElementById(id).replaceChildren(list);
+    profilJudul(id, judul, true);
   });
   return lbre;
 }
 
 function renderCompanyProfile(code, imported, detail){
+  profilJudul('pfDirectors', 'Direksi'); profilJudul('pfCommissioners', 'Dewan Komisaris'); profilJudul('pfSubsidiaries', 'Anak Usaha');
   if(detail){ renderProfileDetail(detail); profileKosong(detail, profileImpor(imported, detail.people || {})); return; }
   profileKosong(null);
   PROFILE_DETAIL_IDS.forEach(id => { const node = document.getElementById(id); if(node) node.hidden = true; });
-  document.getElementById('pfChecked').textContent = '';
   const profile = Object.hasOwn(COMPANY_PROFILES, code) ? COMPANY_PROFILES[code] : null;
   const empty = 'Belum tersedia';
   const element = (tag, text) => {
@@ -4615,23 +4618,8 @@ function renderCompanyProfile(code, imported, detail){
   };
   const description = document.getElementById('pfCoDesc');
   description.replaceChildren(...(profile?.paragraphs ?? ['Profil bisnis terverifikasi belum tersedia untuk emiten ini.']).map(text => element('p', text)));
-  if(profile){
-    const source = element('a', 'Laporan keuangan konsolidasian interim AADI');
-    source.href = profile.source;
-    const date = element('time', profile.sourceDate);
-    date.dateTime = profile.sourceDate;
-    const note = element('p', 'Sumber resmi: ');
-    note.className = 'profile-source';
-    const meeting = element('a', 'Ringkasan Risalah RUPST 2026');
-    meeting.href = profile.managementSource;
-    note.append(source, ' · Data per ', date, ' · ', meeting, '. Daftar anak usaha mencakup pilihan entitas dari laporan.');
-    description.append(note);
-  }
   if(!profile && imported?.segments?.length){
     description.append(element('p', 'Segmen pendapatan: '+imported.segments.join(' · ')));
-    const note = element('p', 'Sumber: data laporan keuangan yang diimpor · Periode '+imported.segment_period);
-    note.className = 'profile-source';
-    description.append(note);
   }
 
   const showList = (id, rows, format, missing) => {
@@ -4652,18 +4640,16 @@ function renderCompanyProfile(code, imported, detail){
     target.replaceChildren(list);
   };
   const entity = ([business, ownership, relation]) => `${business ?? empty} · Kepemilikan efektif: ${Number.isFinite(ownership) ? ownership.toLocaleString('id-ID')+'%' : empty}${relation ? ' · '+relation : ''}`;
-  const officer = ([role, effective]) => `${role ?? empty} · Efektif: ${effective ?? empty}`;
+  const officer = ([role]) => role ?? empty;
   showList('pfSubsidiaries', profile?.subsidiaries, entity, 'Data anak usaha belum tersedia.');
   showList('pfAssociates', profile?.associates, entity, 'Data perusahaan asosiasi belum tersedia.');
   document.getElementById('pfJointVentures').hidden = !profile?.ventures?.length;
   showList('pfVenturesList', profile?.ventures, entity, 'Data ventura bersama belum tersedia.');
   showList('pfDirectors', profile?.directors ?? imported?.management?.directors, officer, 'Data Direksi belum tersedia.');
   showList('pfCommissioners', profile?.commissioners ?? imported?.management?.commissioners, officer, 'Data Dewan Komisaris belum tersedia.');
-  if(!profile && imported?.management_period){
-    const note = element('p', 'Sumber: Laporan Bulanan Registrasi Pemegang Efek (LBRE), periode '+imported.management_period+'. Daftar bersifat parsial.');
-    note.className = 'profile-source';
-    document.getElementById('pfCommissioners').append(note);
-  }
+  profilJudul('pfSubsidiaries', 'Anak Usaha', !!profile?.subsidiaries?.length);
+  profilJudul('pfDirectors', 'Direksi', !profile && imported?.management?.directors?.length);
+  profilJudul('pfCommissioners', 'Dewan Komisaris', !profile && imported?.management?.commissioners?.length);
 }
 
 const OWN_STATE={code:null,mode:'1'};
@@ -4676,7 +4662,7 @@ function renderOwnTable(pending){
   $('pfOwnToggle').hidden = $('pfOwnRegion').hidden = !hasHolders;
   $('pfOwnEmpty').textContent = hasHolders ? '' : (pending || 'Data pemegang saham belum tersedia.');
   if(!hasHolders){
-    $('pfOwnTable').textContent = $('pfOwnLegend').textContent = $('pfOwnSrc').textContent = '';
+    $('pfOwnTable').textContent = $('pfOwnLegend').textContent = '';
     return;
   }
 
@@ -4725,10 +4711,6 @@ function renderOwnTable(pending){
        `<td class="own-pc">${nf(x.p)}%</td></tr>`;
   });
   if($('pfOwnTable')) $('pfOwnTable').innerHTML=t;
-
-  if($('pfOwnSrc')) $('pfOwnSrc').textContent = (mode==='100')
-    ? `Sumber: pengumuman kepemilikan efek KSEI per ${O.asof} · ${base.length} pemegang ≥5% · sisanya Public ${nf(pubPct)}%`
-    : `Sumber: pengumuman kepemilikan efek KSEI per ${O.asof} · ${O.holders.length} pemegang ≥1% · total ${nf(O.total)}% · publik ${nf(O.public)}%`;
 }
 
 const DB_PROFILE_CACHE = {};
@@ -4771,13 +4753,13 @@ function renderUboCard(manual, stock){
   if(manual.ubo || manual.group_override || manual.ubo_pct){
     html += `<div class="dm mb-3" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border-radius: 8px;">`;
     if(manual.ubo){
-      html += `<div class="sc"><div class="k">Pemilik Manfaat Akhir (UBO)</div><div class="v" style="font-size:15px; color:var(--text);">${manual.ubo}</div><div class="s">${manual.ubo_source ? 'Sumber: '+manual.ubo_source : 'Data Terverifikasi'}</div></div>`;
+      html += `<div class="sc"><div class="k">Pemilik Manfaat Akhir (UBO)</div><div class="v" style="font-size:15px; color:var(--text);">${manual.ubo}</div></div>`;
     }
     if(manual.ubo_pct){
-      html += `<div class="sc"><div class="k">Porsi Kepemilikan UBO</div><div class="v" style="font-size:18px; color:var(--green);">${manual.ubo_pct}%</div><div class="s">Hak Suara / Kendali</div></div>`;
+      html += `<div class="sc"><div class="k">Porsi Kendali UBO</div><div class="v" style="font-size:18px; color:var(--green);">${manual.ubo_pct}%</div></div>`;
     }
     if(manual.group_override){
-      html += `<div class="sc"><div class="k">Grup Korporasi</div><div class="v" style="font-size:16px; color:var(--amber);">${manual.group_override}</div><div class="s">Kelompok Pengendali</div></div>`;
+      html += `<div class="sc"><div class="k">Grup Korporasi</div><div class="v" style="font-size:16px; color:var(--amber);">${manual.group_override}</div></div>`;
     }
     html += `</div>`;
   }
@@ -4831,33 +4813,28 @@ function renderUboLbre(code, data){
     return node;
   };
   const persen = v => v.toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:v>=0.01 || !v ? 2 : 4})+'%';
-  const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  const bulan = p => BULAN[+String(p).slice(5,7)-1]+' '+String(p).slice(0,4);
   const daftar = (nama, maks) => nama.length>maks ? nama.slice(0,maks).join(', ')+', dan '+(nama.length-maks)+' lainnya' : nama.length>1 ? nama.slice(0,-1).join(', ')+' dan '+nama.at(-1) : nama[0];
   const ubo = data.ubo || [], nama = ubo.map(o => o.nama), jalur = data.jalur || [];
-  // "LBRE CUAN 2026-11" dari server ditulis dengan nama bulannya.
-  const sumber = s => s.replace(/(\d{4}-\d{2})$/, bulan);
 
   const kotak = make('div', null, 'dm mb-3');
   kotak.style.cssText = 'grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));border-radius:8px';
-  const petak = (judul, isi, kecil, warna, ukuran) => {
+  const petak = (judul, isi, warna, ukuran) => {
     const k = make('div', null, 'sc'), v = make('div', isi, 'v');
     v.style.cssText = 'font-size:'+ukuran+'px;color:var(--'+warna+')';
-    k.append(make('div', judul, 'k'), v, make('div', kecil, 's'));
+    k.append(make('div', judul, 'k'), v);
     kotak.append(k);
   };
-  petak('Pemilik Manfaat Akhir (UBO)', nama.length ? daftar(nama, 3) : 'Belum disebut di LBRE', 'Sumber: LBRE '+bulan(data.periode), 'text', 15);
-  if(data.porsi!=null) petak('Porsi Kepemilikan UBO', persen(data.porsi), 'Hak Suara / Kendali', 'green', 18);
-  if(data.grup) petak('Grup Korporasi', data.grup, 'Peta grup Avenir', 'amber', 16);
+  petak('Pemilik Manfaat Akhir (UBO)', nama.length ? daftar(nama, 3) : 'Belum disebut', 'text', 15);
+  if(data.porsi!=null) petak('Porsi Kendali UBO', persen(data.porsi), 'green', 18);
+  if(data.grup) petak('Grup Korporasi', data.grup, 'amber', 16);
 
   const kalimat = [nama.length
-    ? 'LBRE '+bulan(data.periode)+' mencantumkan '+daftar(nama, 3)+' sebagai pemilik manfaat akhir '+code+'.'
-    : data.rujukan ? 'Tabel UBO di LBRE '+bulan(data.periode)+' tidak berisi nama, hanya merujuk ke bagian lain. Di bawah ini pengendali yang tercatat.'
-      : 'LBRE '+bulan(data.periode)+' tidak mencantumkan pemilik manfaat akhir. Di bawah ini pengendali yang tercatat.'];
+    ? daftar(nama, 3)+' tercatat sebagai pemilik manfaat akhir '+code+'.'
+    : 'Nama pemilik manfaat akhirnya belum disebut. Di bawah ini pengendali yang tercatat.'];
   const jabatan = ubo.filter(o => /direktur|direksi|komisaris|director|ceo|chairman/i.test((o.ket||'')+' '+o.nama));
   if(ubo.length && jabatan.length===ubo.length) kalimat.push('Yang dicantumkan pengurusnya, jadi porsi itu milik pemegang sahamnya, bukan saham pribadi.');
   else if(data.badan) kalimat.push('Yang dicantumkan badan usaha, belum sampai ke orangnya.');
-  if(nama.length && data.lepas) kalimat.push('Pemegang besar '+data.lepas.nama+' ('+persen(data.lepas.persen)+') tidak dihubungkan LBRE ke nama itu.');
+  if(nama.length && data.lepas) kalimat.push('Pemegang besar '+data.lepas.nama+' ('+persen(data.lepas.persen)+') tidak tercatat punya hubungan dengan nama itu.');
   const analisis = make('div', null, 'note b mb-3');
   analisis.style.cssText = 'font-size:12.5px;line-height:1.7;background:rgba(77,159,255,.08);border-color:rgba(77,159,255,.25)';
   analisis.append(make('b', 'Analisis Kepemilikan & UBO: ', 'block mb-1 text-blue-400'), kalimat.join(' '));
@@ -4867,7 +4844,6 @@ function renderUboLbre(code, data){
     const li = make('li'), b = make('b', n.kode ? n.kode+' · '+n.nama : n.nama);
     if(n.persen!=null) li.append(persen(n.persen)+' di '+n.di+' · ');
     li.append(b);
-    if(n.simpulan) li.append(make('small', 'Disambung dari '+sumber(n.simpulan)));
     return li;
   };
   const satuJalur = j => {
@@ -4876,14 +4852,14 @@ function renderUboLbre(code, data){
     j.simpul.forEach((n, i) => {
       const li = simpul(n);
       if(i===0 && j.persen!=null) li.prepend(persen(j.persen)+' · ');
-      if(i===0 && j.jenis!=='ubo') li.append(make('small', j.jenis==='afiliasi' ? 'Ditandai afiliasi pengendali di LBRE '+bulan(j.periode) : 'Ditandai pengendali di LBRE '+bulan(j.periode)));
+      if(i===0 && j.jenis!=='ubo') li.append(make('small', j.jenis==='afiliasi' ? 'Afiliasi pengendali' : 'Pengendali'));
       if(n.cabang?.length){
         const ul = make('ul');
         n.cabang.forEach(c => {
           const lewat = c.simpul.map(x => x.kode ? x.kode+' · '+x.nama : x.nama).join(' → ');
           ul.append(make('li', (c.persen!=null ? persen(c.persen)+' · ' : '')+(lewat ? lewat+' → ' : '')+daftar(c.ubo.map(o => o.nama), 4)+(lewat ? '' : ' (langsung)')));
         });
-        li.append(make('small', 'Pemegang '+n.kode+' menurut '+sumber(n.cabang_dari)), ul);
+        li.append(make('small', 'Pemegang '+n.kode), ul);
       }
       ol.append(li);
     });
@@ -4899,7 +4875,6 @@ function renderUboLbre(code, data){
       ol.append(li);
     }
     box.append(ol);
-    if(j.catatan) box.append(make('p', j.catatan, 'ubo-catatan'));
     return box;
   };
   // Tiga jalur terbesar terbuka, dan selalu ada jalur ke pemilik manfaatnya. Selebihnya dilipat.
@@ -4917,8 +4892,7 @@ function renderUboLbre(code, data){
   }
   ketIsi?.replaceChildren(...[
     'Porsi dihitung dari semua pemegang saham yang terhubung ke pemilik manfaat, masing-masing sekali. Ini porsi kendali (hak suara), bukan bagian ekonomi pribadinya.',
-    'Angka dan nama dari LBRE dicocokkan dengan daftar pemegang saham KSEI.',
-    'Tulisan "Disambung dari" berarti mata rantai itu simpulan dari dokumen lain, yaitu LBRE induknya atau daftar anak usaha di laporannya.',
+    'Sebagian mata rantai adalah simpulan, disambung dari data perusahaan di atasnya.',
   ].map(t => make('p', t)));
   card.style.display = 'block';
 }

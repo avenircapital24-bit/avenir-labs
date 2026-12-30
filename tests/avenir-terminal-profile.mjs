@@ -31,7 +31,7 @@ try {
         renderCompanyProfile(active);
         const paragraphs = [...get('pfCoDesc').querySelectorAll('p')].slice(0, 2);
         verify(paragraphs.map(p => p.textContent).join(' ').trim().split(/\\s+/).length >= 100, 'Profil AADI kurang dari 100 kata');
-        verify(get('pfCoDesc').querySelectorAll('a').length === 2, 'Sumber resmi');
+        verify(!get('pfBody').textContent.includes('Sumber'), 'Tanpa baris sumber');
         verify(get('pfSubsidiaries').textContent.includes('88,47%'), 'Kepemilikan efektif anak usaha');
         verify(get('pfVenturesList').textContent.includes('Terminal Curah Utama'), 'Ventura bersama');
         verify(get('pfDirectors').textContent.includes('Julius Aslan'), 'Direksi');
@@ -65,8 +65,8 @@ try {
         drawOwnership(active);
         requests.ACRO({ profile: { segments: ['Penjualan hook dan loop'], segment_period: '2026-09-30', management_period: '2026-06', management: { directors: [['Direktur fixture', 'Direksi']], commissioners: [['Komisaris fixture', 'Komisaris']] } } });
         await Promise.resolve();
-        verify(get('pfCoDesc').textContent.includes('Penjualan hook dan loop') && get('pfCoDesc').textContent.includes('2026-09-30'), 'Segmen ACRO dari API');
-        verify(get('pfDirectors').textContent.includes('Direktur fixture') && get('pfCommissioners').textContent.includes('periode 2026-06'), 'Manajemen parsial dengan sumber LBRE');
+        verify(get('pfCoDesc').textContent.includes('Penjualan hook dan loop') && !get('pfCoDesc').textContent.includes('2026-09-30'), 'Segmen ACRO dari API');
+        verify(get('pfDirectors').textContent.includes('Direktur fixture') && get('pfDirectorsJudul').textContent.includes('sebagian'), 'Manajemen parsial disebut di judulnya');
         verify(get('pfSubsidiaries').textContent.includes('belum tersedia'), 'Anak usaha tidak disimpulkan dari segmen');
         verify(innerWidth === Number(frameElement.width) && document.documentElement.scrollWidth === document.documentElement.clientWidth, 'Lebar viewport atau overflow halaman');
         frameElement.dataset.result = 'pass';
