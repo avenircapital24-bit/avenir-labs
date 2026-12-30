@@ -145,6 +145,9 @@ class ChartDrawingController extends Controller
     /** Baris set indikator milik akun. Tanda ini tidak bisa menjadi kode saham, lihat normalizeSymbol(). */
     private const AKUN = '*';
 
+    /** Baris favorit milik akun: alat gambar, jenis grafik, dan indikator. Kolom indicators-nya selalu kosong, jadi tidak terbaca sebagai set indikator. */
+    private const FAVORIT = '+';
+
     private function normalizeSymbol(string $symbol): string
     {
         $sym = strtoupper(trim($symbol));
@@ -305,6 +308,29 @@ class ChartDrawingController extends Controller
         );
 
         return response()->json(['success' => true, 'indicators' => $row->indicators]);
+    }
+
+    public function showFavorites(Request $request): JsonResponse
+    {
+        $row = ChartDrawing::where('user_id', $request->user()->id)->where('symbol', self::FAVORIT)->first();
+
+        return response()->json(['success' => true, 'favorit' => $row?->drawings]);
+    }
+
+    public function updateFavorites(Request $request): JsonResponse
+    {
+        abort_if(strlen((string) $request->getContent()) > 16384, 413, 'Data favorit terlalu besar.');
+
+        $aturan = ['favorit' => ['required', 'array:alat,jenis,indikator']];
+        foreach (['alat', 'jenis', 'indikator'] as $k) {
+            $aturan["favorit.{$k}"] = ['present', 'array', 'max:100'];
+            $aturan["favorit.{$k}.*"] = ['required', 'string', 'regex:/^[A-Za-z0-9_-]{1,20}$/D'];
+        }
+        $isi = $request->validate($aturan)['favorit'];
+        $isi = array_map(fn ($k) => array_values(array_unique($isi[$k])), ['alat' => 'alat', 'jenis' => 'jenis', 'indikator' => 'indikator']);
+        ChartDrawing::updateOrCreate(['user_id' => $request->user()->id, 'symbol' => self::FAVORIT], ['drawings' => $isi, 'indicators' => null]);
+
+        return response()->json(['success' => true, 'favorit' => $isi]);
     }
 
     /** Akun yang belum punya set sendiri memakai simpanan emiten yang terakhir disimpan. Simpanan per emiten itu tidak diubah. */

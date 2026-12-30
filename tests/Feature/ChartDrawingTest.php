@@ -548,4 +548,25 @@ class ChartDrawingTest extends TestCase
             ->putJson('/api/terminal/chart-indicators', ['indicators' => ['v' => 1, 'items' => [['id' => 'hma', 'params' => ['n' => 9999], 'on' => true]]]])
             ->assertStatus(422);
     }
+
+    public function test_favorit_tersimpan_di_akun_dan_tidak_terbaca_sebagai_indikator_atau_gambar(): void
+    {
+        $url = '/api/terminal/chart-favorit';
+        $this->getJson($url)->assertStatus(401);
+        $this->actingAs($this->regularUser)->putJson($url, ['favorit' => ['alat' => [], 'jenis' => [], 'indikator' => []]])->assertStatus(403);
+        $this->actingAs($this->userA)->getJson($url)->assertOk()->assertExactJson(['success' => true, 'favorit' => null]);
+
+        $isi = ['alat' => ['long', 'fib'], 'jenis' => ['volcandle'], 'indikator' => ['rsi', 'hma']];
+        $this->putJson($url, ['favorit' => ['alat' => ['long', 'fib', 'long']] + $isi])->assertOk()->assertJson(['favorit' => $isi]);
+        $this->getJson($url)->assertExactJson(['success' => true, 'favorit' => $isi]);
+        $this->getJson('/api/terminal/chart-indicators')->assertOk()->assertJson(['indicators' => null]);
+        $this->getJson('/api/terminal/chart-drawings/BBCA')->assertOk()->assertJson(['drawings' => []]);
+        $this->actingAs($this->userB)->getJson($url)->assertExactJson(['success' => true, 'favorit' => null]);
+
+        $this->actingAs($this->userA)->putJson($url, ['favorit' => ['alat' => [], 'jenis' => [], 'indikator' => []]])->assertOk();
+        $this->getJson($url)->assertExactJson(['success' => true, 'favorit' => ['alat' => [], 'jenis' => [], 'indikator' => []]]);
+        foreach ([['alat' => []], ['alat' => ['<b>'], 'jenis' => [], 'indikator' => []], ['alat' => 'fib', 'jenis' => [], 'indikator' => []], ['alat' => array_fill(0, 101, 'fib'), 'jenis' => [], 'indikator' => []], ['alat' => [], 'jenis' => [], 'indikator' => [], 'lain' => []]] as $salah) {
+            $this->putJson($url, ['favorit' => $salah])->assertStatus(422);
+        }
+    }
 }

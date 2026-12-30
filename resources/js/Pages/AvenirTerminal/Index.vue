@@ -1,7 +1,8 @@
 <script setup>
 import '@/terminal/grafik/indikator-lanjut.mjs';   // dibaca mesin Terminal dan dialog Indikator, jadi harus dimuat sebelum keduanya
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
+import { mulaiBintang } from './Partials/Teknikal/pakaiBintang';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AppLoader from '@/Components/AppLoader.vue';
 import TerminalHeader from './Partials/TerminalHeader.vue';
@@ -24,6 +25,8 @@ const props = defineProps({
   symbol: { type: String, default: '' },
   bare: { type: Boolean, default: false },
 });
+
+mulaiBintang(usePage().props.auth?.user?.id ?? null);   // favorit grafik milik akun
 
 if (typeof window !== 'undefined') {
   // mesin Terminal dimuat sebagai skrip biasa, jadi tidak bisa mengimpor sendiri

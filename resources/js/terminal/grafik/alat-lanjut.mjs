@@ -93,7 +93,7 @@ export const LANJUT = {
   },
   frvp: {
     nama: 'Profil volume rentang', harga: true,
-    bentuk({ g, data, xAt, yAt, w, T, teksHarga }) {
+    bentuk({ g, data, xAt, yAt, w, T, teksHarga, satuanVolume }) {
       const v = profilVolume(data, g.pts[0].i, g.pts[1].i); if (!v) return [];
       const x1 = xAt(v.a), x2 = Math.max(x1 + 2, xAt(v.b)), y1 = yAt(v.hi), y2 = yAt(v.lo), mx = v.jumlah[v.poc], hasil = [{ b: kotak(x1, y1, x2, y2), w, alfa: 0.05, kena: true }];
       v.jumlah.forEach((q, k) => {
@@ -102,17 +102,17 @@ export const LANJUT = {
       });
       const yp = yAt(v.harga(v.poc)); [y1, y2].forEach(y => hasil.push({ g: [{ x: x1, y }, { x: x2, y }], w, tebal: 1, alfa: 0.5 }));
       [v.lo + v.va[0] * v.t, v.lo + (v.va[1] + 1) * v.t].forEach(p => hasil.push({ g: [{ x: x1, y: yAt(p) }, { x: x2, y: yAt(p) }], w, tebal: 1, putus: [3, 3] }));
-      hasil.push({ g: [{ x: x1, y: yp }, { x: x2, y: yp }], w, tebal: 1.8 }, { s: `POC ${teksHarga(v.harga(v.poc))}`, x: x2, y: yp - 9, rata: 'right', w }, { s: `Vol ${satuan(v.total)}`, x: x2, y: y2 + 10, rata: 'right', w });
+      hasil.push({ g: [{ x: x1, y: yp }, { x: x2, y: yp }], w, tebal: 1.8 }, { s: `POC ${teksHarga(v.harga(v.poc))}`, x: x2, y: yp - 9, rata: 'right', w }, { s: `Vol ${satuan(v.total)} ${satuanVolume}`, x: x2, y: y2 + 10, rata: 'right', w });
       return hasil;
     },
   },
   daterange: {
     nama: 'Rentang tanggal',
-    bentuk({ P: [A, B], g, data, panel, w }) {
+    bentuk({ P: [A, B], g, data, panel, w, satuanVolume }) {
       const i0 = Math.round(Math.min(g.pts[0].i, g.pts[1].i)), i1 = Math.round(Math.max(g.pts[0].i, g.pts[1].i)), y = (A.y + B.y) / 2, D = data.dates, hari = D[i0] && D[i1] ? Math.round((Date.parse(D[i1]) - Date.parse(D[i0])) / 864e5) : null; let v = 0;
       for (let i = Math.max(0, i0 + 1); i <= Math.min(data.close.length - 1, i1); i++) v += data.vol?.[i] || 0; const L = { x: Math.min(A.x, B.x), y }, K = { x: Math.max(A.x, B.x), y }, u = K.x - L.x > 14 ? ujungPanah(L, K, 7) : null;
       return [{ b: kotak(L.x, panel.top, K.x, panel.top + panel.h), w, alfa: 0.12, kena: true }, ...[L.x, K.x].map(x => ({ g: [{ x, y: panel.top }, { x, y: panel.top + panel.h }], w, tebal: 1 })), { g: [L, K], w, tebal: 1.2 }, ...(u ? [{ g: [u[0], K, u[1]], w, tebal: 1.2 }] : []),
-        { s: `${i1 - i0} bar${hari == null ? '' : `, ${hari} hari`}${v ? `, vol ${satuan(v)}` : ''}`, x: (L.x + K.x) / 2, y: y - 13, rata: 'center', latar: w }];
+        { s: `${i1 - i0} bar${hari == null ? '' : `, ${hari} hari`}${v ? `, vol ${satuan(v)} ${satuanVolume}` : ''}`, x: (L.x + K.x) / 2, y: y - 13, rata: 'center', latar: w }];
     },
   },
   highlighter: { nama: 'Stabilo', kuas: true, bentuk: ({ P, w, tebal }) => [{ g: P, w, tebal: 8 + tebal * 4, alfa: 0.32 }] },
@@ -131,7 +131,7 @@ export const LANJUT = {
 export const KUAS = new Set(['brush', ...Object.keys(LANJUT).filter(k => LANJUT[k].kuas)]);
 
 function siapkan(alat, g) {
-  const { xAt, yAt, kanan, panel, T, data, teksHarga, a = 0, b = data.close.length - 1 } = alat, L = LANJUT[g.type], h = { g, xAt, yAt, kanan, panel, T, data, teksHarga, a, b, w: g.color || '#e0a940', tebal: g.w || 2, P: g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) })) };
+  const { xAt, yAt, kanan, panel, T, data, teksHarga, satuanVolume = 'lembar', a = 0, b = data.close.length - 1 } = alat, L = LANJUT[g.type], h = { g, xAt, yAt, kanan, panel, T, data, teksHarga, satuanVolume, a, b, w: g.color || '#e0a940', tebal: g.w || 2, P: g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) })) };
   h.H = L.pegangan ? L.pegangan(h) : h.P; return h;
 }
 export const bentukAlat = (alat, g) => { const h = siapkan(alat, g); return g.pts.length < 2 && ![1, Infinity].includes(LANJUT[g.type].titik) && !LANJUT[g.type].kuas ? [] : LANJUT[g.type].bentuk(h); };

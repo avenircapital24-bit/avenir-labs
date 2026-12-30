@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
         <p>Datanya harga harian. Mingguan dan bulanan disusun dari harga harian, jadi tidak ada interval di bawah satu hari. Sebagian saham tidak punya harga pembukaan di Ringkasan Saham, misalnya di papan Akselerasi dan Pemantauan Khusus. Di sana badan candle ditarik dari penutupan sebelumnya, dan O ditulis &ldquo;–&rdquo;. Garis datar berarti harganya tidak bergerak hari itu, atau rentangnya tidak ada di data.</p>
         <p>Harga di sini belum disesuaikan dengan stock split, jadi harga bisa tampak melompat di tanggal split.</p>
         <p>Tanda Pola dan garis ZigZag dihitung ulang tiap ada harga baru, jadi bisa muncul terlambat, bergeser, atau hilang. Jangan dibaca sebagai sinyal yang sudah pasti.</p>
-        <p>Indikator tersimpan di akunmu dan sama di semua emiten. Gambar tersimpan di akunmu untuk tiap emiten. Jenis grafik, skala, tinggi panel, dan pengaturan grafik tersimpan di perangkat ini.</p>
+        <p>Indikator dan favorit tersimpan di akunmu dan sama di semua emiten. Gambar tersimpan di akunmu untuk tiap emiten. Jenis grafik, skala, tinggi panel, dan pengaturan grafik tersimpan di perangkat ini.</p>
       </Keterangan>
     </div>
 

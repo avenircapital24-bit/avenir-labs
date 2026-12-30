@@ -249,6 +249,10 @@ Route::middleware(['auth', 'verified', 'premium:terminal'])->group(function () {
         ->name('terminal.chart-indicators.show');
     Route::put('/api/terminal/chart-indicators', [\App\Http\Controllers\Api\ChartDrawingController::class, 'updateIndicators'])
         ->name('terminal.chart-indicators.update');
+    Route::get('/api/terminal/chart-favorit', [\App\Http\Controllers\Api\ChartDrawingController::class, 'showFavorites'])
+        ->name('terminal.chart-favorit.show');
+    Route::put('/api/terminal/chart-favorit', [\App\Http\Controllers\Api\ChartDrawingController::class, 'updateFavorites'])
+        ->name('terminal.chart-favorit.update');
     Route::get('/api/terminal/proyeksi/{symbol}', [\App\Http\Controllers\Api\ProyeksiHargaController::class, 'show'])
         ->name('terminal.proyeksi');
 });

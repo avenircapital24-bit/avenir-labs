@@ -388,6 +388,7 @@
   const favSet = new Set();
   function loadFavs() {
     favSet.clear();
+    if (root.AvFavorit) { root.AvFavorit.daftar().forEach(id => { if (TARGET_SET.has(id)) favSet.add(id); }); return; }   // milik akun
     try {
       if (typeof root.localStorage === 'undefined' || !root.localStorage) return;
       const raw = root.localStorage.getItem(FAV_KEY);
@@ -422,6 +423,7 @@
 
   function toggleFav(id) {
     if (!TARGET_SET.has(id)) return false;
+    if (root.AvFavorit) { root.AvFavorit.tukar(id); loadFavs(); renderModalBody(); return favSet.has(id); }
     if (favSet.has(id)) favSet.delete(id);
     else favSet.add(id);
     saveFavs();
@@ -1076,6 +1078,7 @@
     toggleType,
     toggleFav,
     isFav,
+    favBerubah() { loadFavs(); if (typeof document !== 'undefined' && document.querySelector('.avind-overlay')) renderModalBody(); },
     getFavs,
     filterItems,
     getCategoryCounts,

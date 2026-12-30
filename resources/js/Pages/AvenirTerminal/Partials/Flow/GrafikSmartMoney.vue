@@ -165,7 +165,7 @@ onMounted(() => {
   // Warna grafik datang dari mesin Terminal, yang bisa dimuat sedikit lebih lambat daripada datanya.
   let kali = 0; const coba = () => {
     if (!window.getTerminalChartTheme) { if (++kali > 40) gagal.value = true; else tunggu = setTimeout(coba, 250); return; }
-    bagan = buatBagan(kanvas.value, {
+    bagan = buatBagan(kanvas.value, { satuanVolume: 'lot',
       ...kabar, def: DEF, hitung: x => seri.value[x.type], hias, ketukAwal: true, ruangAtas: () => dasarBaris() + (props.lapisan.dow ? LABEL + 4 : 4), lapisanLuar: true, tinggiAwal: { int: 0.21, inv: 0.2 }, penuh: () => penuh.value,
       onInfo: i => { info.value = i; }, onTata: (t, kn, kr) => { tata.value = t; sisi.value = [kn, kr]; }, onTinggi: t => { atur.panel = t; simpan(); }, onAwal: awal,
       onDraws: () => { if (kodeGambar) simpanGambar(kodeGambar, bagan.draws(), dataHarga.value.dates); },

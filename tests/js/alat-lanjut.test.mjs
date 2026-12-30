@@ -50,6 +50,6 @@ test('semua alat punya bentuk yang bisa digambar dan disentuh di tempat yang ter
 });
 
 test('rentang tanggal menghitung bar, hari kalender, dan volumenya', () => {
-  const s = bentukAlat(alat, { type: 'daterange', pts: [{ i: 0, p: 100 }, { i: 4, p: 105 }] }).find(q => q.s).s; assert.match(s, /^4 bar, 7 hari, vol 90$/);
-  assert.match(bentukAlat(alat, { type: 'daterange', pts: [{ i: 3, p: 100 }, { i: 9, p: 105 }] }).find(q => q.s).s, /^6 bar, vol 40$/);
+  const s = bentukAlat(alat, { type: 'daterange', pts: [{ i: 0, p: 100 }, { i: 4, p: 105 }] }).find(q => q.s).s; assert.match(s, /^4 bar, 7 hari, vol 90 lembar$/);
+  assert.match(bentukAlat({ ...alat, satuanVolume: 'lot' }, { type: 'daterange', pts: [{ i: 3, p: 100 }, { i: 9, p: 105 }] }).find(q => q.s).s, /^6 bar, vol 40 lot$/);
 });

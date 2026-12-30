@@ -427,7 +427,7 @@ export function buatBagan(kanvas, opsi = {}) {
   }
   const temaTerang = () => document.documentElement.dataset.theme === 'light';
   const akhirDari = d => { for (let i = d.length - 1; i >= 0; i--) if (d[i] != null && Number.isFinite(d[i])) return [i, d[i]]; return null; };
-  const alatLukis = (T, p = S.panel[0]) => ({ ctx, xAt, yAt: v => yDi(v, p), kiri: S.kiri, kanan: ujung(), a: Math.floor(S.i0), b: Math.ceil(S.i1), panel: p, T, data: S.data, huruf, teksHarga: p.ind ? p.s?.fmt || teksHarga : hargaTeks });
+  const alatLukis = (T, p = S.panel[0]) => ({ ctx, xAt, yAt: v => yDi(v, p), kiri: S.kiri, kanan: ujung(), a: Math.floor(S.i0), b: Math.ceil(S.i1), panel: p, T, data: S.data, huruf, satuanVolume: opsi.satuanVolume ?? 'lembar', teksHarga: p.ind ? p.s?.fmt || teksHarga : hargaTeks });
   /** Gambar milik satu panel. Yang di panel harga tidak bertanda; yang di panel indikator membawa kunci panelnya. */
   const diPanel = (g, p) => (g.panel ?? null) === (p.kunci ?? null);
   const panelGambar = g => S.panel.find(p => diPanel(g, p) && !p.lipat);
@@ -630,7 +630,7 @@ export function buatBagan(kanvas, opsi = {}) {
     if (sentuh && !batal && !mula.geser && !['teks', 'gambar', 'objek', 'lihat'].includes(m)) { const t = performance.now(); if (ketuk && t - ketuk[0] < 320 && Math.hypot(q.x - ketuk[1].x, q.y - ketuk[1].y) < 26) { ketuk = null; duaLalu = t; mula = null; return atasi(q); } ketuk = [t, q]; }
     if (m === 'teks') { if (!batal && !mula.geser) tulis(q); }
     else if (m === 'gambar' && S.drawing) {
-      if (batal) { S.drawing = null; draw(); } else {
+      if (batal) { S.drawing = null; kabariSambung(); draw(); } else {
         const g = S.drawing, butuh = TITIK[g.type] ?? 2;
         if (butuh === 1) selesaiGambar();
         else if (butuh === Infinity) sambung(g, sentuh);

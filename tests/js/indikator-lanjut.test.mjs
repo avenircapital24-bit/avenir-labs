@@ -24,6 +24,13 @@ test('fraktal menandai puncak dan lembah yang sama dengan pembanding', () => {
   s.forEach(m => assert.equal(m.price, m.dir === 1 ? X.low[m.i] : X.high[m.i])); assert.ok(s.every(m => m.i <= n - 3), 'dua bar terakhir belum bisa dipastikan');
 });
 
+test('puncak dan lembah rata ditandai sekali, di bar terakhirnya, seperti di TradingView', () => {
+  const R = A.fraktalRata, m = R.high.length, Y = { high: R.high, low: R.low, open: R.low, close: R.low, vol: R.low, dates: Array(m).fill('2026-01-05') }, urut = a => a.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  for (const [k, h] of Object.entries(R.hasil)) assert.deepEqual(urut(hitung({ type: 'fraktal', params: { n: +k } }, Y).marks.map(q => [q.i, q.dir])), urut(h), `n ${k}`);
+  const h = [1, 2, 5, 5, 5, 2, 1, 1], D = { high: h, low: h.map(() => 1), open: h, close: h, vol: h, dates: h.map(() => '2026-01-05') };
+  assert.deepEqual(hitung({ type: 'fraktal', params: { n: 2 } }, D).marks.map(q => q.i), [4]);
+});
+
 test('hari tanpa data dilewati, bukan memutus atau mengubah hasilnya', () => {
   const sisip = [20, 21, 150], tambah = (a, v) => { const o = [...a]; sisip.forEach(i => o.splice(i, 0, v)); return o; }, Y = Object.fromEntries(Object.entries(X).map(([k, a]) => [k, tambah(a, k === 'dates' ? '2026-01-01' : k === 'vol' ? 0 : null)]));
   Object.keys(DEFS).forEach(k => { const a = seri(pakai(k)), b = seri(pakai(k, Y)); a.forEach((d, j) => { const geser = d.length - n, isi = d.slice(geser), y = b[j].slice(geser).filter((_, i) => !sisip.includes(i)); assert.deepEqual(y, isi, k); sisip.forEach(i => assert.equal(b[j][i + geser], null, k)); }); });
