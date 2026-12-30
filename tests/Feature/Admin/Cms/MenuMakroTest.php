@@ -142,6 +142,75 @@ class MenuMakroTest extends CmsTestCase
         $this->lakukan('makro.save', $isi(['id' => 'sbn_10y', 'nilai' => 8.15]))->assertOk()->assertJsonPath('baris.nilai', 8.15);
     }
 
+    private function satu(string $id, string $per, float $nilai, array $o = []): array
+    {
+        return $o + ['id' => $id, 'per' => $per, 'nilai' => $nilai, 'sumber' => 'Sumber Uji'];
+    }
+
+    public function test_isi_banyak_seri_diperiksa_dulu_tanpa_menyimpan(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-30 18:00', 'Asia/Jakarta'));
+        $this->seri(['series_key' => 'sbn_1y', 'frequency' => 'daily', 'as_of_date' => '2026-12-29', 'period_label' => '2026-12-29', 'value' => 7.66, 'status' => 'live', 'source' => 'Penarik']);
+        $member = $this->akun('Member', 'subscriber');
+        $alamat = '/admin/cms/menu/makro?'.http_build_query(['periksa' => 'sbn_1y*2026-12-29*7.7*sbn_1y*2026-12-30*9*cpi_yoy*2026-11-30*3.01*emas*2026-12-30*1']);
+        $this->actingAs($member)->getJson($alamat)->assertForbidden();
+        $r = $this->actingAs($this->tim)->getJson($alamat)->assertOk()->json('periksa');
+        $this->assertSame([['otomatis', false], ['baru', true], ['baru', false], ['tolak', false]], array_map(fn ($x) => [$x['st'], $x['loncat']], $r));
+        $this->assertSame([7.66, 'Penarik'], [(float) $r[0]['lama'], $r[0]['sumberLama']]);
+        $this->assertSame(1, MacroSeries::count());
+        $this->assertDatabaseCount('cms_actions', 0);
+
+        $seri = collect($this->getJson('/admin/cms/menu/makro')->assertOk()->json('seri'));
+        foreach (['usdidr', 'sbn_30y', 'cds_5y', 'idx_hstech', 'ust_10y', 'us_klaim', 'bi_rate'] as $k) {
+            $this->assertCount(1, $seri->where('id', $k), $k);
+        }
+    }
+
+    public function test_isi_banyak_seri_sekaligus_dan_bisa_diurungkan(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-30 18:00', 'Asia/Jakarta'));
+        $harian = fn (string $t, float $v, array $o = []) => $this->seri($o + ['series_key' => 'sbn_1y', 'label' => 'SBN 1 Tahun', 'frequency' => 'daily', 'as_of_date' => $t, 'period_label' => $t, 'value' => $v, 'previous_value' => null, 'status' => 'live', 'source' => 'Penarik']);
+        $harian('2026-12-23', 7.70);
+        $akhir = $harian('2026-12-30', 7.67, ['previous_value' => 7.70]);
+        $semula = DB::table('macro_series')->orderBy('id')->get(['id', 'value', 'previous_value', 'status', 'updated_by', 'source'])->toJson();
+        $isi = [$this->satu('sbn_1y', '2026-12-29', 7.66), $this->satu('sbn_1y', '2026-12-28', 7.65), $this->satu('us_klaim', '2026-12-26', 190), $this->satu('cpi_yoy', '2026-11-30', 3.01, ['sumber' => 'BPS', 'catatan' => 'Uji']), $this->satu('sbn_1y', '2026-12-23', 7.70)];
+
+        $this->lakukan('makro.banyak', ['baris' => $isi], $this->akun('Member', 'subscriber'))->assertForbidden();
+        $r = $this->lakukan('makro.banyak', ['baris' => $isi], $this->tim)->assertOk()->assertJson(['urung' => true, 'jumlah' => 4]);
+        $this->assertSame(6, MacroSeries::count());
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'sbn_1y', 'value' => 7.66, 'previous_value' => 7.65, 'source' => 'Sumber Uji', 'status' => 'manual', 'updated_by' => $this->tim->id, 'label' => 'SBN 1 Tahun']);
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'cpi_yoy', 'period_label' => 'Nov 2026', 'source' => 'BPS', 'notes' => 'Uji']);
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'us_klaim', 'frequency' => 'weekly', 'value' => 190]);
+        // Angka otomatis sesudahnya: nilainya tetap, kolom sebelumnya ikut benar
+        $this->assertDatabaseHas('macro_series', ['id' => $akhir, 'value' => 7.67, 'previous_value' => 7.66, 'status' => 'live', 'updated_by' => null]);
+
+        $this->lakukan('makro.banyak.undo', ['ref' => $r->json('ref')], $this->tim)->assertOk();
+        $this->assertSame($semula, DB::table('macro_series')->orderBy('id')->get(['id', 'value', 'previous_value', 'status', 'updated_by', 'source'])->toJson());
+    }
+
+    public function test_isi_banyak_yang_meragukan_harus_dicentang_dan_tidak_tersimpan_separuh(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-30 18:00', 'Asia/Jakarta'));
+        $this->seri(['series_key' => 'sbn_1y', 'frequency' => 'daily', 'as_of_date' => '2026-12-29', 'period_label' => '2026-12-29', 'value' => 7.66, 'status' => 'live', 'source' => 'Penarik']);
+        $benar = $this->satu('sbn_2y', '2026-12-30', 7.75);
+        foreach ([$this->satu('sbn_1y', '2026-12-29', 7.7), $this->satu('sbn_1y', '2026-12-30', 9), $this->satu('sbn_1y', '2026-12-27', 7.7), $this->satu('sbn_1y', '2026-12-30', 77), $this->satu('emas', '2026-12-30', 1)] as $salah) {
+            $this->lakukan('makro.banyak', ['baris' => [$benar, $salah]])->assertStatus(409);
+        }
+        foreach ([[], array_fill(0, 151, $benar), [['sumber' => ''] + $benar], [['nilai' => 'abc'] + $benar]] as $salah) {
+            $this->lakukan('makro.banyak', ['baris' => $salah])->assertStatus(422);
+        }
+        $this->assertSame(1, MacroSeries::count());
+
+        $this->lakukan('makro.banyak', ['baris' => [$this->satu('sbn_1y', '2026-12-29', 7.7, ['yakin' => true]), $this->satu('sbn_1y', '2026-12-30', 9, ['yakin' => true])]])->assertOk();
+        $this->assertDatabaseHas('macro_series', ['series_key' => 'sbn_1y', 'value' => 9, 'status' => 'manual']);
+        // Sesudah diisi tangan, penarik otomatis tidak menimpanya
+        \App\Services\Makro\Simpanan::banyak('sbn_1y', ['2026-12-29' => 7.61, '2026-12-30' => 7.62], 'Penarik');
+        $this->assertSame([7.7, 9.0], MacroSeries::where('series_key', 'sbn_1y')->orderBy('as_of_date')->pluck('value')->all());
+        // Isian tangan boleh diganti isian tangan
+        $this->lakukan('makro.banyak', ['baris' => [$this->satu('sbn_1y', '2026-12-29', 8.9)]])->assertOk();
+        $this->assertSame(2, MacroSeries::count());
+    }
+
     public function test_kalender_ditambah_diubah_dan_dihapus(): void
     {
         $this->bolakBalik('makrojadwal.create', $this->jadwal(), 'macro_calendar', ['event_name' => 'RDG BI Rate'], ['impact' => 'high', 'updated_by' => $this->admin->id]);

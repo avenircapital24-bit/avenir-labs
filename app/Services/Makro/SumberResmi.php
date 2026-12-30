@@ -22,7 +22,7 @@ class SumberResmi
     ];
 
     /** Batas wajar supaya salah baca halaman tidak pernah masuk ke tabel. */
-    private const WAJAR = ['usdidr' => [10000, 30000], 'indonia' => [0.5, 20], 'bi_rate' => [2, 15], 'effr' => [0, 15], 'us_cpi_yoy' => [-5, 20], 'us_unrate' => [1, 25], 'ust' => [-1, 20], 'cpi_yoy' => [-5, 30], 'trade_balance' => [-20, 20],
+    public const WAJAR = ['usdidr' => [10000, 30000], 'indonia' => [0.5, 20], 'bi_rate' => [2, 15], 'effr' => [0, 15], 'us_cpi_yoy' => [-5, 20], 'us_unrate' => [1, 25], 'ust' => [-1, 20], 'cpi_yoy' => [-5, 30], 'trade_balance' => [-20, 20],
         'us_core_cpi_yoy' => [-5, 20], 'us_cpi_mom' => [-5, 5], 'us_cpi_3m' => [-20, 30], 'us_nfp' => [-25000, 10000], 'us_nfp_12b' => [-3000, 3000], 'us_jolts' => [1, 20], 'us_selisih_kerja' => [-20, 10],
         'us_klaim' => [50, 10000], 'fed_aset' => [2, 20], 'us_retail_yoy' => [-40, 80], 'us_core_pce_yoy' => [-5, 20], 'us_rpce_yoy' => [-30, 50], 'us_gdp_yoy' => [-20, 30], 'us_gdp_qoq' => [-50, 60],
         'us_m2' => [10, 60], 'us_kredit_ndfi' => [200, 10000], 'us_sloos' => [-100, 100], 'dxr_broad' => [70, 200], 'dxy_broad' => [70, 200], 'wti' => [-50, 300]];

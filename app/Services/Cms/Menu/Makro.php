@@ -9,6 +9,7 @@ use App\Models\MacroCalendar;
 use App\Services\Cms\DasborData;
 use App\Services\Cms\Modul;
 use App\Services\Makro\CatatanTarik;
+use App\Services\Makro\IsianMassal;
 use App\Services\Makro\Simpanan;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class Makro extends Modul
 
     public const AKSI = [
         'makro.save' => ['angka', true, true],
+        'makro.banyak' => ['banyak', true, true],
         'makro.sync' => ['tarik', true, false, true],
         'makrojadwal.create' => ['jadwal', true, true],
         'makrojadwal.update' => ['jadwal', true, true],
@@ -42,12 +44,17 @@ class Makro extends Modul
         if ($kunci !== '') {
             return ['riwayat' => $this->riwayat($kunci)];
         }
+        if ($request->filled('periksa')) {
+            return ['periksa' => $this->periksa((string) $request->query('periksa'))];
+        }
         $isi = $this->terbaru();
         $jadwal = DB::table('macro_calendar')->orderByDesc('event_date')->orderByDesc('id')->limit(self::JADWAL + 1)->get();
 
         return [
             'manual' => collect(MacroController::manualCatalog())->map(fn ($k) => $this->baris($isi->get($k['series_key']), $k))->values()->all(),
             'harian' => $this->terbaru('daily')->sortBy(fn ($x) => $x->region.' '.$x->label)->map(fn ($x) => $this->baris($x))->values()->all(),
+            'seri' => IsianMassal::daftar(),
+            'maksIsian' => IsianMassal::MAKS,
             'jadwal' => $jadwal->take(self::JADWAL)->map(fn ($x) => $this->barisJadwal($x))->values()->all(),
             'jadwalPenuh' => $jadwal->count() > self::JADWAL,
             'fred' => filled(config('services.fred.key')),
@@ -124,6 +131,14 @@ class Makro extends Modul
         } catch (\InvalidArgumentException $e) {
             throw new Tolak($e->getMessage());
         }
+        $this->tulis($k, $satuan, $v);
+        // Yang tampil di situs selalu baris dengan tanggal terbaru, jadi layarnya membaca ulang barisnya dari sini
+        $this->balasan['baris'] = $this->baris($this->terbaru()->get($k['series_key']), $k);
+    }
+
+    /** Satu baris disimpan lewat controller lama, dan dicatat supaya bisa diurungkan */
+    private function tulis(array $k, string $satuan, array $v): void
+    {
         $ada = DB::table('macro_series')->where('series_key', $k['series_key'])->whereDate('as_of_date', $v['tanggal'])->value('id');
         $simpan = fn () => $this->lama(MacroController::class, 'upsertSeries', [
             'series_key' => $k['series_key'], 'label' => $k['label'], 'region' => $k['region'], 'frequency' => $k['frequency'], 'unit' => $satuan, 'period_label' => $v['periode'], 'as_of_date' => $v['tanggal'],
@@ -137,8 +152,75 @@ class Makro extends Modul
             $this->rekam->catatan[] = ['t' => 'macro_series', 'w' => ['id' => $id], 'lama' => null, 'baru' => ['value' => DB::table('macro_series')->where('id', $id)->value('value')]];
         }
         $this->sasaran[] = $k['series_key'].' '.$v['tanggal'];
-        // Yang tampil di situs selalu baris dengan tanggal terbaru, jadi layarnya membaca ulang barisnya dari sini
-        $this->balasan['baris'] = $this->baris($this->terbaru()->get($k['series_key']), $k);
+    }
+
+    /* ---------- Banyak seri sekaligus ---------- */
+
+    /** Isinya kunci*tanggal*nilai berulang. Cuma membaca, jadi lewat GET dan nggak masuk log. */
+    private function periksa(string $isi): array
+    {
+        $baris = array_map(fn ($b) => ['id' => $b[0], 'per' => $b[1] ?? '', 'nilai' => $b[2] ?? ''], array_chunk(explode('*', $isi), 3));
+        if (count($baris) > IsianMassal::MAKS) {
+            abort(422, 'Kebanyakan baris.');
+        }
+
+        return IsianMassal::periksa($baris);
+    }
+
+    /**
+     * Diperiksa ulang di server dengan aturan yang sama seperti pratinjaunya. Satu baris bermasalah membatalkan semuanya, jadi nggak pernah tersimpan separuh.
+     * Baris yang menimpa angka otomatis atau meloncat jauh harus dikirim dengan yakin = true.
+     */
+    public function banyak(Request $r): void
+    {
+        $v = $this->cek($r, ['baris' => 'required|array|min:1|max:'.IsianMassal::MAKS, 'baris.*.id' => 'required|string|max:64', 'baris.*.per' => 'required|string|max:48', 'baris.*.nilai' => 'required|numeric', 'baris.*.sumber' => 'required|string|max:120', 'baris.*.catatan' => 'nullable|string|max:255', 'baris.*.yakin' => 'nullable|boolean'],
+            ['baris' => 'Barisnya', 'baris.*.id' => 'Seri', 'baris.*.per' => 'Tanggal', 'baris.*.nilai' => 'Nilai', 'baris.*.sumber' => 'Sumber', 'baris.*.catatan' => 'Catatan']);
+        $kirim = array_values($v['baris']);
+        $hasil = IsianMassal::periksa($kirim);
+        foreach ($hasil as $i => $x) {
+            $nama = ($x['nama'] ?? $x['id']).' '.($x['periode'] ?? $x['per']);
+            if ($x['st'] === 'tolak') {
+                throw new Tolak("{$nama}: {$x['pesan']} Belum ada yang disimpan.");
+            }
+            if (($x['st'] === 'otomatis' || $x['loncat']) && ! ($kirim[$i]['yakin'] ?? false)) {
+                throw new Tolak($nama.($x['loncat'] ? ' bergerak jauh dari angka sebelumnya' : ' sudah punya angka otomatis').', jadi harus dicentang dulu. Belum ada yang disimpan.');
+            }
+        }
+        $simpan = array_filter($hasil, fn ($x) => $x['st'] !== 'sama');
+        if (! $simpan) {
+            throw new Tolak('Semua angkanya sudah sama dengan yang tersimpan.');
+        }
+        uasort($simpan, fn ($a, $b) => $a['per'] <=> $b['per']);
+        $satuan = DB::table('macro_series')->whereIn('series_key', array_unique(array_column($simpan, 'id')))->orderBy('as_of_date')->orderBy('id')->pluck('unit', 'series_key');
+        foreach ($simpan as $i => $x) {
+            $k = ['series_key' => $x['id']] + array_combine(['label', 'region', 'unit', 'frequency'], Simpanan::keterangan($x['id']));
+            $this->tulis($k, $satuan[$x['id']] ?? $k['unit'], ['nilai' => $x['nilai'], 'periode' => $x['periode'], 'tanggal' => $x['per'], 'sumber' => trim($kirim[$i]['sumber']), 'catatan' => $kirim[$i]['catatan'] ?? null, 'lalu' => $this->sebelum($x['id'], $x['per'])]);
+        }
+        $this->sambung($simpan);
+        $this->balasan['jumlah'] = count($simpan);
+    }
+
+    private function sebelum(string $kunci, string $per): ?float
+    {
+        $v = DB::table('macro_series')->where('series_key', $kunci)->whereNotNull('value')->whereDate('as_of_date', '<', $per)->orderByDesc('as_of_date')->value('value');
+
+        return $v === null ? null : (float) $v;
+    }
+
+    /** Tanggal yang sudah ada tepat sesudah isian baru: kolom "sebelumnya" ikut dibetulkan. Nilainya nggak disentuh. */
+    private function sambung(array $simpan): void
+    {
+        foreach (collect($simpan)->where('frekuensi', 'daily')->groupBy('id') as $kunci => $l) {
+            $baru = $l->pluck('per')->flip();
+            $lalu = null;
+            foreach (DB::table('macro_series')->where('series_key', $kunci)->whereNotNull('value')->whereDate('as_of_date', '>=', $l->min('per'))->orderBy('as_of_date')->get(['id', 'as_of_date', 'value', 'previous_value']) as $b) {
+                $hari = substr((string) $b->as_of_date, 0, 10);
+                if (! $baru->has($hari) && $lalu !== null && $baru->has($lalu[0]) && (float) $b->previous_value !== $lalu[1]) {
+                    $this->rekam->ubah('macro_series', ['id' => $b->id], ['previous_value' => $lalu[1]]);
+                }
+                $lalu = [$hari, (float) $b->value];
+            }
+        }
     }
 
     /** Perintahnya selalu dianggap selesai walaupun sumbernya nggak menjawab, jadi hasilnya dibaca dari catatan tiap sumber */

@@ -382,6 +382,18 @@ class Simpanan
         return $n;
     }
 
+    /** Seri harian dan rilis Amerika Serikat yang dikenal di sini, di luar daftar isian bulanan dan kuartalan. @return array<int, string> */
+    public static function kunciTersimpan(): array
+    {
+        return [...array_keys(self::HARIAN), ...array_keys(self::RILIS)];
+    }
+
+    /** Bulanan atau kuartalan yang disimpan di tanggal berlakunya. EFFR harian, jadi tidak termasuk. */
+    public static function tanggalSendiri(string $kunci): bool
+    {
+        return in_array($kunci, self::TANGGAL_SENDIRI, true) && ! isset(self::HARIAN[$kunci]);
+    }
+
     /** @return array{0: string, 1: string, 2: string, 3: string} nama, wilayah, satuan, frekuensi */
     public static function keterangan(string $kunci): array
     {

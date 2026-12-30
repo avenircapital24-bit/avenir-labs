@@ -120,7 +120,7 @@ class MacroController extends Controller
             'series_key' => 'required|string|max:64',
             'label' => 'required|string|max:120',
             'region' => 'required|in:domestik,global',
-            'frequency' => 'required|in:daily,monthly,quarterly',
+            'frequency' => 'required|in:daily,weekly,monthly,quarterly',
             'unit' => 'required|string|max:32',
             'period_label' => 'required|string|max:48',
             'as_of_date' => 'required|date',
