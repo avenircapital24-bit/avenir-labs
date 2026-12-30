@@ -2964,7 +2964,7 @@ function chAggregate(D, tf){
       bursa.forEach(k=>{ if(D[k][i]!=null) B[k][j]=(B[k][j]??0)+D[k][i]; });
     }
   }
-  return {dates,open,high,low,close,vol,kosong,tanpaH,tanpaL,...B};
+  return {dates,open,high,low,close,vol,kosong,tanpaH,tanpaL,bursa:D.bursa,...B};
 }
 function chSeries(tf){
   if(tf==='D') return CH.base;
@@ -3322,6 +3322,7 @@ function chBase(D) {
   const tb = new Set(D.tanpaBuka || []), tk = new Set(D.tanpaKisaran || []);   // tanggal yang harganya tidak ada di data
   const B = { dates: (D.dates || []).slice(0, n), open: [], high: [], low: [], close: [], vol: [], kosong: [], tanpaH: [], tanpaL: [] };
   CH_BURSA.forEach(k => { const a = pas(D[k]); if (a) B[k] = a.slice(); });
+  B.bursa = B.frek ? 'ada' : D.bursa || 'muat';
   for (let i = 0; i < n; i++) {
     const x = ada(c[i]) ? c[i] : null, buka = o && ada(o[i]) && !tb.has(D.dates[i]), hilang = tk.has(D.dates[i]);
     const O = buka ? o[i] : x;
@@ -3381,7 +3382,7 @@ function loadChart(sym){
   if (siap && !AVC) {
     AVC = window.avenirBagan(cv, {
       onDraws: chOnDraws,
-      onInds: inds => { if (window.AvInd) window.AvInd.onInds(inds); },
+      onInds: inds => { if (window.AvInd) window.AvInd.onInds(inds); chMuatBursa(); },
     });
     wireGrp();
     if (window.AvInd) window.AvInd.bind({ getAVC: () => AVC, CH, headers: drHeaders });
@@ -3403,7 +3404,29 @@ function loadChart(sym){
   }
   chFillIdxSel();
   chApply();
+  chMuatBursa();
   fetchAndApplyRealtime(sym);
+}
+
+/* Data asing dan frekuensi hanya diminta kalau ada indikator menyala yang memakainya. Dipasang menurut tanggal, tanpa mengubah
+   rentang dan skala yang sedang dilihat. */
+const CH_BURSA_MINTA = {};
+function chMuatBursa() {
+  const sym = CH.sym, D = typeof RISKDATA !== 'undefined' && RISKDATA ? RISKDATA[sym] : null, def = window.AvIndLanjut && window.AvIndLanjut.DEFS;
+  if (!AVC || !D || !def || CH.show !== 'emiten' || Array.isArray(D.frek) || !AVC.inds().some(x => x.on && def[x.type] && def[x.type].bursa)) return;
+  if (Date.now() - (CH_BURSA_MINTA[sym] || 0) < 10000) return;
+  CH_BURSA_MINTA[sym] = Date.now();
+  const pasang = isi => {
+    const kini = RISKDATA[sym]; if (!kini) return;
+    delete CH_BURSA_MINTA[sym]; Object.assign(kini, isi(kini));
+    if (CH.sym !== sym || CH.show !== 'emiten' || !AVC) return;
+    CH.base = chBase(kini); CH.agg = {}; AVC.lengkapiData(chSeries(CH.tf));
+  };
+  fetch('/api/terminal/realtime-chart/' + encodeURIComponent(sym) + '?bursa=1').then(r => r.json()).then(x => {
+    if (!x || x.status !== 'success' || !Array.isArray(x.dates) || !Array.isArray(x.frek)) throw new Error('data bursa tidak terbaca');
+    const letak = new Map(x.dates.map((t, i) => [t, i]));
+    pasang(kini => Object.fromEntries(CH_BURSA.map(k => [k, kini.dates.map(t => { const i = letak.get(t); return i == null ? null : x[k][i] ?? null; })])));
+  }).catch(() => { pasang(() => ({ bursa: 'gagal' })); CH_BURSA_MINTA[sym] = Date.now(); });
 }
 
 let _rtTimer = null;
@@ -3446,8 +3469,7 @@ function fetchAndApplyRealtime(sym) {
           if ((data.high && data.high[i] !== (cur.high && cur.high[i])) ||
               (data.low && data.low[i] !== (cur.low && cur.low[i])) ||
               (data.open && data.open[i] !== (cur.open && cur.open[i])) ||
-              (data.close && data.close[i] !== (cur.close && cur.close[i])) ||
-              CH_BURSA.some(k => data[k] && data[k][i] !== (cur[k] && cur[k][i]))) {
+              (data.close && data.close[i] !== (cur.close && cur.close[i]))) {
             changed = true;
             break;
           }
@@ -3462,7 +3484,7 @@ function fetchAndApplyRealtime(sym) {
         curObj.low = data.low || data.close;
         curObj.close = data.close;
         curObj.vol = data.vol || data.close.map(() => 0);
-        CH_BURSA.forEach(k => { if (data[k]) curObj[k] = data[k]; else delete curObj[k]; });
+        if (String(cur && cur.dates) !== String(data.dates)) CH_BURSA.forEach(k => { delete curObj[k]; });   // ada tanggal baru, jadi diminta lagi kalau dipakai
         curObj.tanpaBuka = data.tanpaBuka || []; curObj.tanpaKisaran = data.tanpaKisaran || [];
         delete curObj.ret;
         delete curObj.summary;
@@ -3480,6 +3502,7 @@ function fetchAndApplyRealtime(sym) {
           CH.base = chBase(curObj);
           CH.agg = {};
           chApply();
+          chMuatBursa();
         }
         if (active === sym && view === 'risk') renderRisk();   // hitungan teknikal ikut harga yang baru datang
       }

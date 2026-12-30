@@ -458,7 +458,7 @@ export function buatBagan(kanvas, opsi = {}) {
     const ada = D.close[i] > 0, tanpa = D.kosong?.[i];
     panggil('onInfo', { i, aktif, date: D.dates[i], open: ada && !tanpa ? D.open[i] : null, high: ada && !D.tanpaH?.[i] ? D.high[i] : null, low: ada && !D.tanpaL?.[i] ? D.low[i] : null, close: ada ? D.close[i] : null, vol: D.vol[i], naik: ada && arahHari(i), x: xAt(i), y: S.cross?.y ?? null,
       beda: ada && lalu >= 0 ? D.close[i] - D.close[lalu] : null, chg: ada && lalu >= 0 ? (D.close[i] / D.close[lalu] - 1) * 100 : null,
-      inds: S.inds.map(x => { const s = deret(x), f = s.fmt || (DEF[x.type].pane === 'price' ? hargaTeks : teksHarga), v = []; (s.lines || []).forEach(g => { if (Array.isArray(g.data) && g.data[i] != null) v.push([(g.fmt || f)(g.data[i]), g.color]); }); if (s.tanpaData) v.push(['tidak ada data', null]); const d = s.hist || s.bars; if (d && d.data[i] != null) v.push([f(d.data[i]), null]); if (s.dots && s.dots.data[i] != null) v.push([f(s.dots.data[i]), s.dots.color]); return { id: x.id, nilai: v }; }) });
+      inds: S.inds.map(x => { const s = deret(x), f = s.fmt || (DEF[x.type].pane === 'price' ? hargaTeks : teksHarga), v = []; (s.lines || []).forEach(g => { if (Array.isArray(g.data) && g.data[i] != null) v.push([(g.fmt || f)(g.data[i]), g.color]); }); if (s.tanpaData) v.push([s.tanpaData, null]); const d = s.hist || s.bars; if (d && d.data[i] != null) v.push([f(d.data[i]), null]); if (s.dots && s.dots.data[i] != null) v.push([f(s.dots.data[i]), s.dots.color]); return { id: x.id, nilai: v }; }) });
   }
   let tataLalu = '';
   function kabariTata() {
@@ -702,6 +702,8 @@ export function buatBagan(kanvas, opsi = {}) {
   return {
     kanvas, state: S, draw,
     setData(D, kunci) { S.data = D; S.cacheKey = kunci; S.cache = {}; ha = null; S.drawing = null; S.objDrag = null; },
+    /** Data yang sama banyak barnya dengan isi yang dilengkapi: rentang, skala, dan gambar yang sedang dibuat tidak berubah. */
+    lengkapiData(D) { S.data = D; S.cache = {}; ha = null; minta(); },
     fit(bar) { const N = n(), t = bar ? Math.min(N, bar) : N, sisa = S.tampil.kanan ?? Math.max(3, Math.round(t * (sempit() ? 0.05 : 0.04))); S.i0 = N - t - 0.5; S.i1 = N + sisa; if (t < 12) { S.i0 -= 3; } S.yManual = false; S.rasioNilai = null; panggil('onSkala', true); batasi(); draw(); },
     addInd(type, params, lain = {}) {
       const d = DEF[type]; if (!d) return null; const ma = S.inds.filter(x => d.group === 'Moving Average' && DEF[x.type].group === d.group), palet = window.MA_COLORS || [d.color], terpakai = ma.flatMap(x => (x.type === 'macross' ? ['#e0a940', '#4d9fff'] : [x.color]));

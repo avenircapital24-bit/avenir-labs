@@ -100,7 +100,7 @@ const D = {
   hv: { name: 'Historical Volatility', abbr: 'HV', group: SEBAR, pane: 'sub', h: 0.16, p: [P(20, 2, 400)], color: '#ff9f43', warna: true, desc: 'Simpangan baku imbal hasil harian, disetahunkan dengan 252 hari bursa', hitung: ({ c, t }, { n }, w) => ({ lines: [garis(sebaran(c.map((x, i) => (i ? Math.log(x / c[i - 1]) : null)), n, true).map(x => (x == null ? null : x * Math.sqrt(barSetahun(t)) * 100)), w)], fmt: persen(1) }) },
   chop: { name: 'Choppiness Index', abbr: 'CHOP', group: SEBAR, pane: 'sub', h: 0.16, p: [P(14, 2, 200)], color: '#9aa5b1', warna: true, desc: 'Di atas 61,8 harga bergerak mendatar, di bawah 38,2 sedang tren', hitung: (B, { n }, w) => ({ lines: [garis(gabung((s, a, b) => (a > b ? 100 * Math.log10(s / (a - b)) / Math.log10(n) : null), jumlah(rentangAsli(B), n), maks(B.h, n), min(B.l, n)), w)], range: [0, 100], levels: [38.2, 61.8], fmt: koma(1) }) },
 };
-export const DEFS = Object.fromEntries(Object.entries(D).map(([k, { hitung: _h, ...d }]) => [k, { cat: 'Teknikal', ...d }]));
+export const DEFS = Object.fromEntries(Object.entries(D).map(([k, { hitung: _h, ...d }]) => [k, { cat: 'Teknikal', ...(d.group === BURSA ? { bursa: true } : {}), ...d }]));
 
 /** Bar yang punya penutupan saja, dengan letak aslinya. Dihitung sekali untuk satu data. */
 const simpan = new WeakMap();
@@ -114,7 +114,7 @@ export function hitung(ind, X) {
   const d = D[ind.type], B = padat(X), n = X.close.length, s = d.hitung(B, ind.params, ind.color ?? d.color);
   const balik = (a, geser = 0) => { const o = new Array(n + geser).fill(null); a.forEach((v, i) => { if (v != null && (typeof v === 'string' || Number.isFinite(v))) o[B.letak[i] + geser] = v; }); return o; };
   const tanpaData = d.group === BURSA && [...(s.lines ?? []).map(g => g.data), s.hist?.data ?? []].every(a => a.every(v => v == null));   // indeks, atau emiten yang datanya belum ada
-  return { ...s, ...(tanpaData ? { tanpaData } : {}), ...(s.lines ? { lines: s.lines.map(({ geser, ...g }) => ({ ...g, data: balik(g.data, geser) })) } : {}), ...(s.hist ? { hist: { data: balik(s.hist.data), ...(s.hist.warna ? { warna: balik(s.hist.warna) } : {}) } } : {}), ...(s.marks ? { marks: s.marks.map(m => ({ ...m, i: B.letak[m.i] })) } : {}) };
+  return { ...s, ...(tanpaData ? { tanpaData: { muat: 'memuat', gagal: 'gagal dimuat' }[X.bursa] ?? 'tidak ada data' } : {}), ...(s.lines ? { lines: s.lines.map(({ geser, ...g }) => ({ ...g, data: balik(g.data, geser) })) } : {}), ...(s.hist ? { hist: { data: balik(s.hist.data), ...(s.hist.warna ? { warna: balik(s.hist.warna) } : {}) } } : {}), ...(s.marks ? { marks: s.marks.map(m => ({ ...m, i: B.letak[m.i] })) } : {}) };
 }
 
 if (typeof window !== 'undefined') window.AvIndLanjut = { DEFS, hitung };

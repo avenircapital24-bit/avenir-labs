@@ -37,5 +37,5 @@ test('data bursa ikut dibawa ke grafik dan dijumlah di grafik mingguan', () => {
 
 test('emiten atau indeks tanpa data bursa tidak menghasilkan angka karangan', () => {
   const { asingBeli, asingJual, nilai, frek, ...polos } = D, B = chBase(polos); assert.ok(!('frek' in B) && !('frek' in chAggregate(B, 'M')));
-  for (const k of ['netasing', 'fflow', 'fflowu', 'porsiasing', 'frek', 'pertrans']) { const s = pakai(k, B); assert.equal(s.tanpaData, true, k); assert.ok(!pakai(k, D).tanpaData, k); [...(s.lines ?? []).map(g => g.data), ...(s.hist ? [s.hist.data] : [])].flat().forEach(v => assert.equal(v, null, k)); }
+  for (const k of ['netasing', 'fflow', 'fflowu', 'porsiasing', 'frek', 'pertrans']) { const s = pakai(k, B); assert.equal(s.tanpaData, 'memuat', k); assert.equal(pakai(k, chBase({ ...polos, bursa: 'gagal' })).tanpaData, 'gagal dimuat'); assert.equal(pakai(k, polos).tanpaData, 'tidak ada data'); assert.ok(!pakai(k, D).tanpaData, k); [...(s.lines ?? []).map(g => g.data), ...(s.hist ? [s.hist.data] : [])].flat().forEach(v => assert.equal(v, null, k)); }
 });

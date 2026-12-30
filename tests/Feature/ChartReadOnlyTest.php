@@ -74,12 +74,20 @@ class ChartReadOnlyTest extends TestCase
         $baris('2026-01-10', ['close' => 104, 'volume' => 900, 'value' => 93000, 'frequency' => 9, 'foreign_buy' => 10, 'foreign_sell' => 10]); // Sabtu
         \Illuminate\Support\Facades\Cache::put('terminal_ohlc_sync_BBCA', true, 60);
 
-        $r = app(\App\Http\Controllers\DeskBriefController::class)->realtimeChart('BBCA', request(), new MarketDataService)->getData(true);
+        $r = app(\App\Http\Controllers\DeskBriefController::class)->realtimeChart('BBCA', \Illuminate\Http\Request::create('/', 'GET', ['bursa' => 1]), new MarketDataService)->getData(true);
         $this->assertSame([42000, null, 0, null, null, null], $r['asingBeli']);
         $this->assertSame([10500, null, 5100, null, null, null], $r['asingJual']);
         $this->assertSame([105000, null, 204000, 51000, null, null], $r['nilai']);
         $this->assertSame([12, null, null, 7, null, null], $r['frek']);
         $this->assertCount(6, $r['dates']);
-        $this->assertSame([1000, 1000, 2000, 500, 0, 900], array_map('intval', $r['vol']));
+        $this->assertArrayNotHasKey('close', $r);
+        $harga = app(\App\Http\Controllers\DeskBriefController::class)->realtimeChart('BBCA', request(), new MarketDataService)->getData(true);
+        $this->assertSame([1000, 1000, 2000, 500, 0, 900], array_map('intval', $harga['vol']));
+        $this->assertSame($r['dates'], $harga['dates']);
+        $this->assertArrayNotHasKey('frek', $harga);
+
+        // saham sepi: harga, volume, dan nilainya sama dua hari berturut-turut, tetapi transaksinya berbeda
+        DB::table('stock_prices')->where('date', '2026-01-06')->update(['frequency' => 11]);
+        $this->assertSame([12, 11], array_slice(\App\Services\Harga\DataBursa::deret('BBCA')['frek'], 0, 2));
     }
 }

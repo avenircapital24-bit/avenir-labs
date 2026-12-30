@@ -225,6 +225,11 @@ class DeskBriefController extends Controller
             ], 404);
         }
 
+        // Transaksi asing dan frekuensi diminta terpisah, hanya oleh grafik yang indikatornya terpasang
+        if ($request->boolean('bursa')) {
+            return response()->json(['status' => 'success', 'symbol' => $symbol] + \App\Services\Harga\DataBursa::deret($symbol));
+        }
+
         // 1. Load existing OHLC rows from stock_prices
         $dbPrices = DB::table('stock_prices')
             ->where('kode', $symbol)
@@ -233,14 +238,11 @@ class DeskBriefController extends Controller
 
         $byDate = [];
         $hariBuatan = \App\Services\Harga\KisaranHarga::hariBuatan();
-        $sebelum = null;
         foreach ($dbPrices as $p) {
             if ((float) ($p->close ?? 0) <= 0) {
                 continue;
             }
-            $byDate[substr((string) $p->date, 0, 10)] = \App\Services\Harga\KisaranHarga::baris($p, $hariBuatan)
-                + ['vol' => (float) ($p->volume ?? 0)] + \App\Services\Harga\DataBursa::baris($p, $sebelum);
-            $sebelum = $p;
+            $byDate[substr((string) $p->date, 0, 10)] = \App\Services\Harga\KisaranHarga::baris($p, $hariBuatan) + ['vol' => (float) ($p->volume ?? 0)];
         }
         ksort($byDate);
 
@@ -321,11 +323,6 @@ class DeskBriefController extends Controller
                 'low'     => $low,
                 'close'   => $close,
                 'vol'     => $vol,
-                // transaksi asing dan nilai dalam rupiah, frekuensi dalam kali transaksi; null berarti tidak ada datanya
-                'asingBeli' => array_map(fn ($r) => $r['asing_beli'] ?? null, array_values($byDate)),
-                'asingJual' => array_map(fn ($r) => $r['asing_jual'] ?? null, array_values($byDate)),
-                'nilai'   => array_map(fn ($r) => $r['nilai'] ?? null, array_values($byDate)),
-                'frek'    => array_map(fn ($r) => $r['frek'] ?? null, array_values($byDate)),
                 'regularMarketPrice' => $lastClose,
                 'previousClose' => $prevClose,
                 'summary' => [
