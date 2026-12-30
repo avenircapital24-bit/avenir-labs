@@ -19,14 +19,18 @@ const GALAT = {
 
 export function useSuara() {
   const bisaBicara = ref(false), bisaBaca = ref(false), tanpaSuaraId = ref(false);
+  const takBisaBaca = ref(''); // 'peramban': tidak didukung, 'perangkat': tidak ada suara yang terpasang
   const mendengar = ref(false), membaca = ref(null), galat = ref('');
   const otomatis = ref(null); // null: belum pernah dipilih, jadi cuma pertanyaan lewat suara yang dijawab dengan suara
-  let kenal = null, giliran = 0, suara = null, antrean = []; // antrean dipegang, karena Chrome bisa membuang ucapan yang belum selesai
+  let hidup = true, dukung = false, tunggu = 0, kenal = null, giliran = 0, suara = null, antrean = []; // antrean dipegang, karena Chrome bisa membuang ucapan yang belum selesai
 
+  /** Cuma suara yang terpasang di perangkat, karena suara daring mengirim teks jawabannya ke layanan peramban */
   const cariSuara = () => {
-    const semua = window.speechSynthesis.getVoices();
-    suara = semua.find((v) => orangIndonesia(v) && v.localService) ?? semua.find(orangIndonesia) ?? null;
-    tanpaSuaraId.value = semua.length > 0 && !suara;
+    const semua = window.speechSynthesis.getVoices(), lokal = semua.filter((v) => v.localService);
+    suara = lokal.find(orangIndonesia) ?? lokal.find((v) => v.default) ?? lokal[0] ?? null;
+    bisaBaca.value = !!suara;
+    tanpaSuaraId.value = !!suara && !orangIndonesia(suara);
+    takBisaBaca.value = !suara && (semua.length || !tunggu) ? 'perangkat' : '';
   };
 
   /** Teks yang terdengar diserahkan ke `terima` selagi bicara. Tidak pernah dikirim sendiri. */
@@ -49,7 +53,7 @@ export function useSuara() {
   function lepas() { const k = kenal; kenal = null; mendengar.value = false; k?.abort(); }
 
   function bacakan(id, teks) {
-    if (!bisaBaca.value) return;
+    if (!hidup || !bisaBaca.value) return; // jawabannya bisa datang sesudah halamannya ditinggal
     if (membaca.value === id) return diam();
     diam();
     lepas();
@@ -59,8 +63,8 @@ export function useSuara() {
     const selesai = () => { if (ini === giliran) membaca.value = null; };
     antrean = antre.map((x, i) => {
       const u = new window.SpeechSynthesisUtterance(x);
-      u.lang = suara?.lang ?? BAHASA;
-      if (suara) u.voice = suara;
+      u.voice = suara;
+      u.lang = suara.lang;
       if (i === antre.length - 1) u.onend = selesai;
       u.onerror = (e) => { if (ini === giliran && !['canceled', 'interrupted'].includes(e.error)) { galat.value = 'Jawabannya gagal dibacakan di peramban ini.'; diam(); } };
       window.speechSynthesis.speak(u);
@@ -69,7 +73,7 @@ export function useSuara() {
   }
   /** Safari baru boleh bersuara kalau dimulai dari tekanan tombol, jadi dibuka dulu sebelum menunggu jawaban server */
   const siapkan = () => { if (bisaBaca.value) window.speechSynthesis.speak(new window.SpeechSynthesisUtterance('')); };
-  function diam() { giliran++; antrean = []; membaca.value = null; if (bisaBaca.value) window.speechSynthesis.cancel(); }
+  function diam() { giliran++; antrean = []; membaca.value = null; if (dukung) window.speechSynthesis.cancel(); }
 
   function aturOtomatis(x) {
     otomatis.value = x;
@@ -80,18 +84,25 @@ export function useSuara() {
   const pergi = () => { lepas(); diam(); };
   onMounted(() => {
     bisaBicara.value = !!(window.SpeechRecognition ?? window.webkitSpeechRecognition);
-    bisaBaca.value = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+    dukung = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+    if (!dukung) takBisaBaca.value = 'peramban';
     try { const x = localStorage.getItem(KUNCI); otomatis.value = x === null ? null : x === '1'; } catch { /* sama */ }
-    if (bisaBaca.value) { cariSuara(); window.speechSynthesis.addEventListener?.('voiceschanged', cariSuara); }
+    if (dukung) { // daftar suaranya sering baru terisi sesudah halaman dibuka
+      tunggu = setTimeout(() => { tunggu = 0; cariSuara(); }, 2000);
+      cariSuara();
+      window.speechSynthesis.addEventListener?.('voiceschanged', cariSuara);
+    }
     window.addEventListener('pagehide', pergi);
   });
   onBeforeUnmount(() => {
+    hidup = false;
+    clearTimeout(tunggu);
     pergi();
-    if (bisaBaca.value) window.speechSynthesis.removeEventListener?.('voiceschanged', cariSuara);
+    if (dukung) window.speechSynthesis.removeEventListener?.('voiceschanged', cariSuara);
     window.removeEventListener('pagehide', pergi);
   });
 
-  return { bisaBicara, bisaBaca, tanpaSuaraId, mendengar, membaca, galat, otomatis, bicara, lepas, bacakan, siapkan, diam, aturOtomatis };
+  return { bisaBicara, bisaBaca, takBisaBaca, tanpaSuaraId, mendengar, membaca, galat, otomatis, bicara, lepas, bacakan, siapkan, diam, aturOtomatis };
 }
 
 /** Kode emiten yang dieja, misalnya b b c a, disatukan jadi BBCA */

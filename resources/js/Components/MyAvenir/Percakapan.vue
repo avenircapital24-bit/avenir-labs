@@ -19,12 +19,19 @@ const terisi = (p) => p.lampiran.baris.filter((b) => b[1] !== null);
 const catatan = (p) => { const x = p.lampiran.baris.filter((b) => b[1] === null).map((b) => b[0]); return p.lampiran.catatan ?? (x.length ? `Belum terbaca waktu kartu ini dibuat: ${x.join(', ')}. Tanyakan lagi untuk data terbarunya.` : ''); };
 const uang = (x, j) => (j === 'persen' ? `${angka(x)}%` : `Rp${angka(x)} B`);
 
-const { bisaBicara, bisaBaca, tanpaSuaraId, mendengar, membaca, galat: galatSuara, otomatis, bicara, lepas, bacakan, siapkan, diam, aturOtomatis } = useSuara();
+const { bisaBicara, bisaBaca, takBisaBaca, tanpaSuaraId, mendengar, membaca, galat: galatSuara, otomatis, bicara, lepas, bacakan, siapkan, diam, aturOtomatis } = useSuara();
 let lewatSuara = false; // isi kotaknya berasal dari mikrofon
 const bacaOtomatis = computed(() => otomatis.value === true);
-const kataSuara = computed(() => (bisaBicara.value ? (bisaBaca.value ? '' : 'Jawabannya belum bisa dibacakan di peramban ini.')
-  : bisaBaca.value ? 'Peramban ini belum bisa mengubah suara jadi teks. Untuk bicara, buka di Chrome atau pakai mikrofon di keyboard HP-mu. Jawabannya tetap bisa dibacakan.'
-    : 'Peramban ini belum mendukung suara. Coba di Chrome.'));
+const kataSuara = computed(() => {
+  if (!bisaBicara.value && takBisaBaca.value === 'peramban') return 'Peramban ini belum mendukung suara. Coba di Chrome.';
+  return [
+    !bisaBicara.value && 'Peramban ini belum bisa mengubah suara jadi teks. Untuk bicara, buka di Chrome atau pakai mikrofon di keyboard HP-mu.',
+    !bisaBicara.value && bisaBaca.value && 'Jawabannya tetap bisa dibacakan.',
+    takBisaBaca.value === 'peramban' && 'Jawabannya belum bisa dibacakan di peramban ini.',
+    takBisaBaca.value === 'perangkat' && 'Belum ada suara yang terpasang di perangkat ini, jadi jawabannya belum bisa dibacakan.',
+    tanpaSuaraId.value && 'Suara bahasa Indonesia belum terpasang di perangkat ini, jadi logatnya bisa terdengar asing.',
+  ].filter(Boolean).join(' ');
+});
 
 function mulaiBicara() {
   const awal = isi.value.trim();
@@ -41,8 +48,11 @@ async function kirimkan(teks = isi.value) {
   if (!(await props.kirim(x))) { if (!isi.value) { isi.value = x; tinggiKotak(); } return; }
   await nextTick();
   const p = props.pesan.at(-1);
-  if (jawabDenganSuara && p?.peran === 'agen') bacakan(p.id, bacaanPesan(p));
+  if (jawabDenganSuara && terlihat() && p?.peran === 'agen') bacakan(p.id, bacaanPesan(p));
 }
+/** Di HP percakapannya tersembunyi waktu tab lain dibuka, dan tombol Hentikan ikut tersembunyi */
+const terlihat = () => !!daftar.value?.getClientRects().length;
+function pindahTab() { nextTick(() => { if (!terlihat()) { lepas(); diam(); } }); }
 function tinggiKotak() { nextTick(() => { const k = kotak.value; if (k) { k.style.height = 'auto'; k.style.height = `${Math.min(k.scrollHeight, 132)}px`; } }); }
 /** Mengetik menghentikan mikrofon, supaya ketikannya tidak tertimpa */
 function diketik() { lepas(); if (!isi.value.trim()) lewatSuara = false; tinggiKotak(); }
@@ -50,7 +60,7 @@ function enter(e) { if (!e.shiftKey && !e.isComposing) { e.preventDefault(); kir
 const keBawah = () => nextTick(() => { if (daftar.value) daftar.value.scrollTop = daftar.value.scrollHeight; });
 onMounted(keBawah);
 watch(() => [props.pesan.at(-1)?.id, props.terkirim], keBawah);
-defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?.focus(); } });
+defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?.focus(); } });
 </script>
 
 <template>
@@ -115,8 +125,7 @@ defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?
           <Keterangan nama="Suara">
             <p v-if="bisaBicara">Tekan mikrofon, bicara, lalu cek teksnya sebelum dikirim. Peramban baru meminta izin mikrofon waktu tombolnya ditekan.</p>
             <p v-if="bisaBicara">Suaramu diubah jadi teks oleh peramban. Di Chrome dan sebagian peramban lain, suaranya dikirim ke layanan peramban itu. Avenir cuma menerima teks yang kamu kirim, suaranya tidak kami terima atau simpan.</p>
-            <p v-if="bisaBaca">Pertanyaan lewat mikrofon dijawab dengan suara juga, kecuali pilihan ini pernah kamu matikan. Bacaannya memakai suara di HP atau komputermu, dan bisa dihentikan kapan saja.</p>
-            <p v-if="tanpaSuaraId">Suara bahasa Indonesia belum terpasang di perangkat ini, jadi logatnya bisa terdengar asing.</p>
+            <p v-if="bisaBaca">Pertanyaan lewat mikrofon dijawab dengan suara juga, kecuali pilihan ini pernah kamu matikan. Bacaannya cuma memakai suara yang terpasang di HP atau komputermu, dan bisa dihentikan kapan saja.</p>
           </Keterangan>
         </p>
       </template>

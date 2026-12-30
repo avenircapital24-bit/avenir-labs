@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import IntiAgen from '@/Components/MyAvenir/IntiAgen.vue';
@@ -30,6 +30,7 @@ onMounted(() => { if (props.asli) ma.ambilMakro(); });
 
 // Di HP dan tablet satu bagian tampil sekali. Di desktop semuanya terlihat dan pilihan ini tidak dipakai.
 const tab = ref('agent');
+watch(tab, () => obrolan.value?.pindahTab());
 const TAB = computed(() => [['agent', 'Agent', 0], ['misi', 'Misi', usulan.value.length], ['tesis', 'Tesis', 0], ['data', 'Data', 0], ['aktivitas', 'Aktivitas', alertBaru.value.length]]);
 
 const ubahMisi = (id, ke) => ma.minta(`misi-${id}`, `/misi/${id}`, { status: ke });
