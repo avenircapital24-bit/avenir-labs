@@ -1,0 +1,43 @@
+name: Isi pemegang saham Demo
+
+# Menyalin daftar pemegang saham dari Live ke Demo. Dijalankan dengan tangan, tidak ikut pemasangan.
+# Live cuma dibaca. Isi lama Demo disimpan di server sebelum diganti.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'coba menghitung yang beda saja, isi menulis ke Demo'
+        required: true
+        default: 'coba'
+        type: choice
+        options:
+          - coba
+          - isi
+
+# Satu antrean dengan pemasangan Demo, supaya tidak jalan bersamaan
+concurrency:
+  group: deploy-demo-refs/heads/master
+  cancel-in-progress: false
+
+jobs:
+  isi:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Isi lewat SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 50008
+          command_timeout: 10m
+          script_stop: true
+          script: |
+            set -e
+            cd /home/avenir/public_html
+            HASIL=0
+            timeout 420 nice -n 10 /usr/bin/php8.3 artisan pemegang:isi-demo --no-ansi ${{ inputs.mode == 'isi' && ' ' || '--coba' }} || HASIL=$?
+            chown -R avenir:avenir storage || true
+            chmod -R 775 storage || true
+            exit $HASIL
