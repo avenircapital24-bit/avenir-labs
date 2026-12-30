@@ -19,7 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(function (Request $request) {
             $request->session()->flash('error', 'Silakan masuk ke akun Anda terlebih dahulu untuk mengakses halaman ini.');
-            return route('login');
+
+            // Pengalihan ini jalan sebelum CaptureUtmAttribution dan sebelum ada halaman yang memuat GA4, jadi UTM dititipkan di alamat login
+            return route('login', \App\Http\Middleware\CaptureUtmAttribution::parameterUtm($request));
         });
 
         $middleware->web(append: [

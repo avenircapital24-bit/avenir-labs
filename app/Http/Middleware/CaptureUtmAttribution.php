@@ -39,6 +39,24 @@ class CaptureUtmAttribution
     }
 
     /**
+     * Parameter UTM di alamat yang diminta, untuk diteruskan saat pengunjung dialihkan. Parameter lain tidak ikut.
+     *
+     * @return array<string, string>
+     */
+    public static function parameterUtm(Request $request): array
+    {
+        $utm = [];
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as $nama) {
+            $isi = $request->query($nama);
+            if (is_string($isi) && trim($isi) !== '') {
+                $utm[$nama] = mb_substr(trim($isi), 0, 150);
+            }
+        }
+
+        return $utm;
+    }
+
+    /**
      * Ambil atribusi UTM terakhir dari session atau cookie.
      *
      * @return array{utm_source: ?string, utm_medium: ?string, utm_campaign: ?string, email_blast_id: ?int}
