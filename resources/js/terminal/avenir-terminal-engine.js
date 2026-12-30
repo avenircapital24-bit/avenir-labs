@@ -11914,11 +11914,16 @@ function _skJenisKeuangan(code) {
 
 const _skSyariah = code => /syariah/i.test(byCode.get(code)?.n || '') || ['BRIS', 'BTPS', 'PNBS', 'BANK'].includes(code);
 
-/* Selama pengguna belum memilih tombolnya, diagram dibuka di TTM, juga kalau segmen pendapatannya baru lengkap untuk YTD. Catatan di bawah diagram menunjuk ke YTD untuk segmennya. */
+/* Selama pengguna belum memilih tombolnya, diagram dibuka di YTD: angkanya persis satu laporan, jadi akun dan segmennya paling lengkap.
+   Emiten yang angka sejak awal tahunnya tidak ada dibuka di TTM, lalu Per kuartal. */
 let _skBasisDipilih = false;
-function _skBasisAwal() {
+function _skBasisAwal(code) {
   if (_skBasisDipilih) return;
-  FCH.snkB = 'ttm';
+  FCH.snkB = ['ytd', 'ttm', 'q'].find(b => {
+    FCH.snkB = b;
+    const m = _skBuildModel(code, 'detailed');
+    return m?.N && { ytd: /sejak awal tahun|setahun penuh/, ttm: /^TTM/, q: /./ }[b].test(m.per);
+  }) || 'ytd';
   document.getElementById('snkBasis')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.b === FCH.snkB));
 }
 
@@ -13006,7 +13011,7 @@ function drawSankey(code) {
   };
   if (!container.offsetWidth && !_skLaporan.has(code)) return;
   const lap = _skAmbilLaporan(code);
-  if (!lap.memuat) _skBasisAwal();
+  if (!lap.memuat) _skBasisAwal(code);
   const m = lap.memuat ? { memuat: true } : _skBuildModel(code);
   const pesan = !m ? 'Data Arus Laba Rugi belum tersedia untuk emiten ini.' : m.memuat ? 'Memuat laporan…' : m.ditahan ? PESAN_SATUAN : m.kosong ? m.kosong
     : !m.tunggu ? null : lap.gagal ? `Laporan ${_skEsc(code)} gagal diambil dari server, dan ringkasan kuartalannya tidak cukup untuk digambar.`

@@ -320,14 +320,17 @@ test('jenis pendapatan: TTM dan satu kuartal dari pengurangan laporan, dan hanya
   assert.equal(jenisRingkasan(usd, 105, 1, new Map([[105, 1e6]])).length, 2, 'pendapatan dari xlsx yang dipakai'); assert.equal(jenisRingkasan(usd, 105, 1, new Map([[104, 1e6]])), null);
 });
 
-test('mesin: jenis pendapatan di ringkasan, tiga tombol, dan pembukaan pertama selalu di TTM', () => {
+test('mesin: jenis pendapatan di ringkasan, tiga tombol, dan pembukaan pertama di YTD', () => {
   const labels = ['25 Q1', '25 Q2', '25 Q3', '25 Q4', '26 Q1', '26 Q2'], seg = n => jenis(['A', 700 * n], ['B', 300 * n]);
   const f = { labels, ...kuartal(6, { rev_q: 1, gp_q: 0.4, op_q: 0.2, ebt_q: 0.2, ni_q: 0.1, po_q: 0.1 }), rev_segments: [[], seg(2), [], [], seg(1), seg(2)] };
   const c = kotak({ emiten: { XX: { s: 'Energy', si: 'x' } }, ringkasan: { XX: f } }), lihat = (b, x) => { c.FCH.snkB = b; return c._skBuildModel('XX', x || 'detailed'); }, kiri = m => salin([...m.N].filter(n => /^r\d/.test(n.id)).map(n => [n.l, Math.round(n.v)]));
   assert.deepEqual(kiri(lihat('ytd')), [['A', 1400], ['B', 600]]); assert.match(lihat('ytd').per, /^6M26 · sejak awal tahun/); assert.match(lihat('ytd').sumberSegmen, /dari lembar rincian di xlsx/);
   assert.deepEqual(kiri(lihat('q')), [['A', 700], ['B', 300]]); assert.match(lihat('q').per, /^2Q26 · kuartalan/);
   assert.deepEqual(kiri(lihat('ttm')), []); assert.ok(lihat('ttm').bukaYtd && !lihat('q').bukaYtd); assert.match(lihat('ttm').sumberSegmen, /buka YTD/);
-  c.FCH.snkB = 'ytd'; c._skBasisAwal(); assert.equal(c.FCH.snkB, 'ttm');
+  c.FCH.snkB = 'ttm'; c._skBasisAwal('XX'); assert.equal(c.FCH.snkB, 'ytd');
+  // 1Q26 kosong: angka sejak awal tahun ini tidak bisa dijumlahkan, jadi setahun penuh terakhir. Tanpa itu, kuartal terakhirnya
+  const buka = (labels, buang) => { const x = { ...salin(f), labels, rev_q: f.rev_q.map((v, n) => (n === buang ? null : v)) }, d = kotak({ emiten: { XX: { s: 'Energy', si: 'x' } }, ringkasan: { XX: x } }); d._skBasisAwal('XX'); return `${d.FCH.snkB} ${d._skBuildModel('XX', 'detailed').per}`; };
+  assert.match(buka(labels, 4), /^ytd FY25 · setahun penuh/); assert.match(buka(['26 Q1', '26 Q2'], 0), /^q 2Q26/);
   f.rev_segments[3] = seg(4); assert.deepEqual(kiri(lihat('ttm')), [['A', 2800], ['B', 1200]]); assert.match(lihat('ttm').per, /^TTM/);
   assert.deepEqual(kiri(lihat('ytd', 'simple')).length > 0, true);
   f.usd = true; assert.deepEqual(kiri(lihat('ytd')), [], 'laporan dolar tanpa pendapatan aslinya'); f.rev_lapor = [null, null, null, null, 1000, 2000]; assert.equal(kiri(lihat('ytd')).length, 2);
