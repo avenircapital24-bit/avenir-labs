@@ -144,6 +144,8 @@ const isi = computed(() => {
     T.fase && ['Fase', FASE[r.fase][1], FASE[r.fase][0]],
   ].filter(Boolean) };
 });
+/** Angka di judul panel bawah: hari yang ditunjuk, atau hari terakhir kalau tidak ada yang ditunjuk. */
+const nilaiBawah = computed(() => { const r = info.value && baris.value[info.value.i]?.r; return r ? { int: rasio(r.intensitas), warna: HARI[r.hari][1], inv: ringkas(r.inv), avg: r.cost ? angka(r.cost) : '–' } : { int: '–', warna: null, inv: '–', avg: '–' }; });
 /** Kotaknya di sisi yang berseberangan dengan jari, dan di HP turun kalau yang ditahan bagian atas grafik. */
 const letak = computed(() => { const { x, y } = info.value ?? {}, w = kanvas.value?.clientWidth ?? 0, [kn, kr] = sisi.value, panel = tata.value[0]; return [x > (w - kn + kr) / 2 ? { left: `${kr + 6}px`, right: 'auto' } : { right: `${kn + 6}px`, left: 'auto' }, hp.value && y != null && panel && y < panel.top + panel.h * 0.8 ? { top: 'auto', bottom: '30px' } : { top: hp.value ? '44px' : '30px' }]; });
 const status = computed(() => (info.value ? { kiri: sisi.value[1], isi: { info: info.value, kode: props.kode }, ind: diBawah.value.slice(0, 1).map(t => ({ nama: JUDUL[t.id], nilai: t.id === 'int' ? [['↑ net beli', HIJAU], ['↓ net jual', MERAH]] : [['lot', LPM], ['avg cost', MODAL]] })) } : null)), CIRI = { jenis: 'candle', vol: true, sme: true };
@@ -208,7 +210,7 @@ watch(() => props.lapisan, () => { if (bagan) { pasangLapisan(); bagan.draw(); }
         </div>
         <div v-for="t in diBawah" :key="t.id" class="gt-leg sub" :class="{ lipat: t.lipat }" :style="{ top: `${t.top + 2}px`, left: `${sisi[1] + 7}px` }">
           <div class="gt-ind"><button type="button" class="gt-buka" :aria-expanded="!t.lipat" :aria-label="t.lipat ? `Buka panel ${JUDUL[t.id]}` : `Lipat panel ${JUDUL[t.id]}`" @click="bagan.lipat(t.id)"><Ikon n="lipat" /></button><span v-if="tampil.judul" class="gt-nm">{{ JUDUL[t.id] }}</span>
-            <span v-if="tampil.nilai && t.id === 'int' && !t.lipat" class="gt-nl"><b class="naik">↑ <s class="lb">net </s>beli</b><b class="turun">↓ <s class="lb">net </s>jual</b></span><span v-else-if="tampil.nilai && !t.lipat" class="gt-nl"><b :style="{ color: LPM }">lot</b><b :style="{ color: MODAL }">avg cost</b></span></div>
+            <span v-if="tampil.nilai && t.id === 'int' && !t.lipat" class="gt-nl"><b class="naik">↑ <s class="lb">net </s>beli</b><b class="turun">↓ <s class="lb">net </s>jual</b><b :style="{ color: nilaiBawah.warna }">{{ nilaiBawah.int }}</b></span><span v-else-if="tampil.nilai && !t.lipat" class="gt-nl"><b :style="{ color: LPM }">{{ nilaiBawah.inv }} lot</b><b :style="{ color: MODAL }">avg cost {{ nilaiBawah.avg }}</b></span></div>
         </div>
         <div v-if="isi" class="flw-nilai" :style="letak">
           <b>{{ hariIni(isi.d) }}</b>

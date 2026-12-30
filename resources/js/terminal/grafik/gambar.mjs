@@ -1,6 +1,7 @@
 /**
  * Alat lukis grafik Technical: cara menggambar tiap bentuk dan cara mengenali ketukan di atasnya.
  * Titiknya disimpan sebagai { i: indeks bar, p: harga }, jadi gambar ikut bergeser dan menskala bersama grafik.
+ * Gambar di panel indikator membawa kunci panelnya di `panel`, dan `p`-nya nilai indikator itu.
  */
 export const ALAT = {
   trend: 'Garis tren', ray: 'Sinar', arrow: 'Panah', hline: 'Garis horizontal', hray: 'Sinar horizontal', vline: 'Garis vertikal',
@@ -42,8 +43,9 @@ export function lukisGambar(alat, g, { pilih = false } = {}) {
     ctx.fillStyle = ctx.strokeStyle = x; isi(sudut([A, { x: B.x, y: A.y }, B, { x: A.x, y: B.y }]), 0.16); ctx.lineWidth = 1.2;
     const panah = (a, b) => { garis(a, b); const s = Math.atan2(b.y - a.y, b.x - a.x); [0.5, -0.5].forEach(d => garis(b, { x: b.x - 6 * Math.cos(s - d), y: b.y - 6 * Math.sin(s - d) })); };
     if (Math.abs(B.y - A.y) > 8) panah({ x: tx, y: A.y }, { x: tx, y: B.y }); if (t === 'measure' && x2 - x1 > 8) panah({ x: A.x, y: ty }, { x: B.x, y: ty });
-    const p0 = g.pts[0].p, d = g.pts[1].p - p0, i0 = Math.round(Math.min(g.pts[0].i, g.pts[1].i)), i1 = Math.round(Math.max(g.pts[0].i, g.pts[1].i)), bar = i1 - i0; let vol = 0; for (let i = Math.max(0, i0 + 1); i <= Math.min(data.vol.length - 1, i1); i++) vol += data.vol[i] || 0;
-    const baris = [`${d >= 0 ? '+' : '−'}${teksHarga(Math.abs(d))}${p0 > 0 ? ` (${d >= 0 ? '+' : '−'}${koma(Math.abs(d / p0) * 100, 2)}%)` : ''}`]; if (bar) baris.push(`${bar} bar${vol && window.avenirSatuan ? `, vol ${window.avenirSatuan.satuan(vol, { desimal: 1 })}` : ''}`);
+    const p0 = g.pts[0].p, d = g.pts[1].p - p0, i0 = Math.round(Math.min(g.pts[0].i, g.pts[1].i)), i1 = Math.round(Math.max(g.pts[0].i, g.pts[1].i)), bar = i1 - i0; let vol = 0; for (let i = Math.max(0, i0 + 1); i <= Math.min(data.vol.length - 1, i1); i++) vol += (!panel.ind && data.vol[i]) || 0;
+    // di panel indikator yang ditulis nilai awal dan akhirnya, karena selisih atau persennya tidak selalu berarti di satuan itu
+    const tanda = d >= 0 ? '+' : '−', baris = [panel.ind ? `${teksHarga(p0)} → ${teksHarga(p0 + d)}` : `${tanda}${teksHarga(Math.abs(d))}${p0 > 0 ? ` (${tanda}${koma(Math.abs(d / p0) * 100, 2)}%)` : ''}`]; if (bar) baris.push(`${bar} bar${vol && window.avenirSatuan ? `, vol ${window.avenirSatuan.satuan(vol, { desimal: 1 })}` : ''}`);
     ctx.font = huruf(600); const lebar = Math.max(...baris.map(b => ctx.measureText(b).width)) + 16, tinggi = baris.length * 15 + 8, by = naik ? Math.min(A.y, B.y) - tinggi - 6 : Math.max(A.y, B.y) + 6, yy = Math.max(panel.top + 2, Math.min(dasar - tinggi - 2, by)), xx = Math.max(2, Math.min(kanan - lebar - 2, tx - lebar / 2));
     ctx.beginPath(); ctx.roundRect(xx, yy, lebar, tinggi, 4); ctx.fill(); ctx.fillStyle = document.documentElement.dataset.theme === 'light' ? '#fff' : '#07110c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; baris.forEach((b, k) => ctx.fillText(b, xx + lebar / 2, yy + 12 + k * 15));
   } else if (t === 'fib' || t === 'fibext') {
@@ -70,7 +72,7 @@ export function kenaGambar({ xAt, yAt, kanan, panel }, daftar, x, y, tol, terpil
   if (y < panel.top || y > panel.top + panel.h) return null;
   const urut = daftar.map((_, k) => k).reverse(); if (terpilih != null && daftar[terpilih]) urut.unshift(terpilih);
   for (const k of urut) {
-    const g = daftar[k], t = g.type; if (g.hide) continue;
+    const g = daftar[k], t = g.type; if (g.hide || (g.panel ?? null) !== (panel.kunci ?? null)) continue;
     const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) })), [A, B, C] = P, dekat = (a, b) => jarakGaris(x, y, a, b) <= tol;
     if (t !== 'brush' && t !== 'text') for (let q = 0; q < P.length; q++) if (Math.hypot(x - P[q].x, y - P[q].y) <= tol + 3) return { k, pegang: q };
     const jauh = (a, b) => { const r = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: a.x + (b.x - a.x) * 8000 / r, y: a.y + (b.y - a.y) * 8000 / r }; };

@@ -296,6 +296,29 @@ class ChartDrawingTest extends TestCase
         $this->assertSame('hline', $row->drawings[0]['type']);
     }
 
+    public function test_drawings_in_indicator_panels_keep_their_panel_and_large_values(): void
+    {
+        $titik = [['t' => '2026-10-01', 'o' => 0, 'p' => -2450000000000.5]];
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [
+                ['type' => 'hline', 'panel' => 'rsi#1', 'pts' => [['t' => '2026-10-01', 'o' => 0, 'p' => 70]]],
+                ['type' => 'hline', 'panel' => 'value', 'pts' => $titik],
+                ['type' => 'hline', 'pts' => [['t' => '2026-10-01', 'o' => 0, 'p' => 9500]]],
+            ]])
+            ->assertOk()
+            ->assertJson(['count' => 3]);
+
+        $gambar = $this->actingAs($this->userA)->getJson('/api/terminal/chart-drawings/BBCA')->assertOk()->json('drawings');
+        $this->assertSame(['rsi#1', 'value', null], array_map(fn (array $g) => $g['panel'] ?? null, $gambar));
+        $this->assertEqualsWithDelta(-2450000000000.5, $gambar[1]['pts'][0]['p'], 0.01);
+
+        foreach (['RSI', 'rsi#0', '<b>', 'rsi#1#2', ['rsi']] as $salah) {
+            $this->actingAs($this->userA)
+                ->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [['type' => 'hline', 'panel' => $salah, 'pts' => $titik]]])
+                ->assertStatus(422);
+        }
+    }
+
     public function test_indicators_persist_per_symbol_user_and_preserve_order_for_duplicates(): void
     {
         $indicators = [

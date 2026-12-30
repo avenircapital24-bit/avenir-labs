@@ -34,6 +34,7 @@ html[data-theme=light] .terminal-page-wrapper .gt{--gt:#f5f8f6;--gt-k:rgba(16,25
 .gt-ohlc u{margin:0 2px 0 7px;color:var(--text-dim);text-decoration:none}.gt-ohlc u:first-child{margin-left:0}.gt-ohlc em{font-variant-numeric:tabular-nums;font-style:normal}
 .gt-ohlc .naik{color:var(--gt-naik,#34d399)}.gt-ohlc .turun{color:var(--gt-turun,#f87171)}html[data-theme=light] .gt-ohlc .naik{color:var(--gt-naik,#15803d)}html[data-theme=light] .gt-ohlc .turun{color:var(--gt-turun,#b91c1c)}
 .gt-ind{display:flex;width:max-content;max-width:calc(100% + 5px);align-items:center;gap:7px;margin-left:-5px;padding:0 5px;border-radius:4px;pointer-events:auto;cursor:default}
+.gt-leg .gt-ind,.gt-leg button,.gt-navi,.gt-navi button{touch-action:pan-y}
 .gt-ind .gt-nm{color:var(--text-dim);white-space:nowrap}.gt-ind.mati{opacity:.5}
 .gt-ind .gt-nl{display:flex;gap:7px;min-width:0;overflow:hidden;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}.gt-ind .gt-nl b{font-weight:500}
 html[data-theme=light] .gt-ind .gt-nl b{filter:brightness(.72) saturate(1.3)}

@@ -494,7 +494,7 @@
     applying = true;
     try {
       const existingTargets = chart.inds().filter(x => TARGET_SET.has(x.type));
-      existingTargets.forEach(x => chart.removeInd(x.id));
+      existingTargets.forEach(x => chart.removeInd(x.id, true));
       safeList.forEach(item => {
         if (!item || !TARGET_SET.has(item.id)) return;
         const added = chart.addInd(item.id, clampParams(item.id, item.params, null), { color: WARNA.test(item.color || '') ? item.color : null, w: item.w });

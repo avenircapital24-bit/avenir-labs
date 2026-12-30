@@ -125,10 +125,12 @@ class ChartDrawingController extends Controller
             'drawings.*.w' => ['nullable', 'integer', 'between:1,6'],
             'drawings.*.lock' => ['nullable', 'boolean'],
             'drawings.*.hide' => ['nullable', 'boolean'],
+            // panel indikator tempat gambarnya, misalnya `rsi` atau `rsi#1` untuk RSI kedua; tanpa ini gambarnya di panel harga
+            'drawings.*.panel' => ['nullable', 'string', 'regex:/^[a-z]{2,12}(#[1-9]\d?)?$/D'],
             'drawings.*.pts' => ['required', 'array', 'min:1', 'max:400'],
             'drawings.*.pts.*.t' => ['required', 'string', 'date_format:Y-m-d'],
             'drawings.*.pts.*.o' => ['required', 'numeric', 'between:-100000,100000'],
-            'drawings.*.pts.*.p' => ['required', 'numeric', 'between:-1000000000,1000000000'],
+            'drawings.*.pts.*.p' => ['required', 'numeric', 'between:-1000000000000000,1000000000000000'],
         ];
 
         $hasIndicatorsKey = array_key_exists('indicators', $request->all());
@@ -154,6 +156,9 @@ class ChartDrawingController extends Controller
             }
             if (!empty($item['w'])) {
                 $entry['w'] = (int) $item['w'];
+            }
+            if (!empty($item['panel'])) {
+                $entry['panel'] = $item['panel'];
             }
             foreach (['lock', 'hide'] as $tanda) {
                 if (!empty($item[$tanda])) {

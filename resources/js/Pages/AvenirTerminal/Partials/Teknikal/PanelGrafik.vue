@@ -107,6 +107,7 @@ onBeforeUnmount(() => {
       <Keterangan nama="Grafik">
         <p>Geser untuk mundur, cubit atau putar roda tetikus untuk memperbesar. Di layar sentuh, tahan sebentar untuk melihat harga satu hari.</p>
         <p>Tarik sumbu harga atau sumbu tanggal untuk mengubah skalanya, dan garis antarpanel untuk mengubah tingginya. Tarik sampai habis atau tekan panah di judul panelnya untuk melipat. Ketuk dua kali untuk kembali.</p>
+        <p>Panel indikator punya skala sendiri: tarik angka di sumbunya untuk memperbesar, atau geser isinya naik turun. Di HP, geser naik turun berlaku sesudah skalanya diperbesar. Ketuk dua kali di panelnya, atau tekan Auto di sumbunya, untuk kembali. Alat gambar juga bisa dipakai di sana.</p>
         <p>Datanya harga harian. Mingguan dan bulanan disusun dari harga harian, jadi tidak ada interval di bawah satu hari. Sebagian saham tidak punya harga pembukaan di Ringkasan Saham, misalnya di papan Akselerasi dan Pemantauan Khusus. Di sana badan candle ditarik dari penutupan sebelumnya, dan O ditulis &ldquo;–&rdquo;. Garis datar berarti harganya tidak bergerak hari itu, atau rentangnya tidak ada di data.</p>
         <p>Harga di sini belum disesuaikan dengan stock split, jadi harga bisa tampak melompat di tanggal split.</p>
         <p>Tanda Pola dan garis ZigZag dihitung ulang tiap ada harga baru, jadi bisa muncul terlambat, bergeser, atau hilang. Jangan dibaca sebagai sinyal yang sudah pasti.</p>

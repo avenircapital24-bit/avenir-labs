@@ -3230,6 +3230,7 @@ function chTampilkan(daftar, dates) {
       if (g.w) v.w = g.w;
       if (g.lock) v.lock = true;
       if (g.hide) v.hide = true;
+      if (g.panel) v.panel = g.panel;
       v.asal = { pts: g.pts, tanda: JSON.stringify(pts) };
       vis.push(v);
     }
@@ -3273,6 +3274,7 @@ function chOnDraws(reason) {
     if (g.w) o.w = g.w;
     if (g.lock) o.lock = true;
     if (g.hide) o.hide = true;
+    if (g.panel) o.panel = g.panel;
     if (g.text) o.text = String(g.text).slice(0, 200);
     return o;
   });
