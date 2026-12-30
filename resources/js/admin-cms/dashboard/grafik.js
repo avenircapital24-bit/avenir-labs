@@ -22,7 +22,7 @@ const jumlahKe = (o, i) => o.jenis === 'batang' ? sum(o.seri, s => s.v[i]) : o.s
 const diam = () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch { return true; } };
 function grafik(o) {
   GR[o.id] = o; const t = wide() ? o.d || o.h : o.h, n = o.seri[0].v.length, ujung = o.sorot ?? n - 1, tumpuk = o.seri.length > 1;
-  const leg = [...(tumpuk ? o.seri.map((s, k) => `<span><i style="--c:var(--${s.c})"></i>${s.l} <b data-k="${k}">${o.fx(s.v[ujung])}</b></span>`) : []), ...(o.target ? [`<span><i class="ds" style="--c:var(--mute)"></i>Target ${o.f ? o.f(o.target) : o.fx(o.target)}</span>`] : [])];
+  const leg = [...(tumpuk ? o.seri.map((s, k) => `<span><i style="--c:var(--${s.c})"></i>${s.l} <b data-k="${k}">${o.fx(s.v[ujung])}</b></span>`) : []), ...(tumpuk && o.legHari ? [`<span data-hari>${o.lab(ujung)}</span>`] : []), ...(o.target ? [`<span><i class="ds" style="--c:var(--mute)"></i>Target ${o.f ? o.f(o.target) : o.fx(o.target)}</span>`] : [])];
   /* Satu titik nggak membentuk cerita, jadi cukup angkanya */
   const isi = o.tabel && S.tbl.has(o.id) ? `<div class="scroll tabel-g">${o.tabel()}</div>` : n < 2 ? '<p class="petunjuk">Periode satu hari cuma punya satu angka. Pilih yang lebih panjang buat melihat grafiknya.</p>' : `<div class="plot" id="p-${o.id}" data-gr="${o.id}" data-h="${t}" style="min-height:${t}px"></div>${leg.length ? `<div class="legend" id="l-${o.id}">${leg.join('')}</div>` : ''}`;
   return `<div class="gr${o.medan ? ' medan' : ''}">${o.v == null ? '' : `<p class="angka${o.kecil ? ' kecil' : ''}" id="a-${o.id}">${angka(o)}</p>`}${isi}${o.medan && n > 1 && !load('geser') ? '<p class="petunjuk">Geser di grafiknya buat lihat angka per tanggal, tekan buat rinciannya.</p>' : ''}</div>`;
@@ -80,7 +80,7 @@ function gambar(el, o) {
 /* Jari, tetikus, dan tombol panah memakai jalan yang sama. Geser ke samping membaca grafik, geser ke atas atau bawah tetap menggulir halaman (touch-action: pan-y). */
 function geserGrafik(el, o, g) {
   const a = $('a-' + o.id), leg = $('l-' + o.id), b = $('b-' + o.id), ujung = o.sorot ?? g.n - 1; let kini = ujung, aktif = false, mulai = null, tahan_ = 0, batal = false;
-  const nama = i => `${o.head(i)}, ${o.fx(jumlahKe(o, i))}`, isiLeg = i => { if (leg) for (const e of all('b[data-k]', leg)) e.textContent = o.fx(o.seri[+e.dataset.k].v[i]); if (b && o.lawan) b.textContent = o.fx(o.lawan[i]); }, diamkan = () => { isiLeg(ujung); if (b && o.lawan) b.textContent = lawanDiam(o); if (a) a.innerHTML = angka(o); };
+  const nama = i => `${o.head(i)}, ${o.fx(jumlahKe(o, i))}`, isiLeg = i => { if (leg) for (const e of all('b[data-k]', leg)) e.textContent = o.fx(o.seri[+e.dataset.k].v[i]); const h = leg?.querySelector('[data-hari]'); if (h) h.textContent = o.lab(i); if (b && o.lawan) b.textContent = o.fx(o.lawan[i]); }, diamkan = () => { isiLeg(ujung); if (b && o.lawan) b.textContent = lawanDiam(o); if (a) a.innerHTML = angka(o); };
   const aria = i => { el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuetext', nama(i)); };
   el.tabIndex = 0; el.setAttribute('role', 'slider'); el.setAttribute('aria-label', `${o.aria}. Panah buat pindah${o.pick ? ', Enter buat membuka rinciannya' : ''}`); diamkan(); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', g.n); aria(ujung);
   el.classList.toggle('bisa', !!o.pick);

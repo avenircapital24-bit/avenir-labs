@@ -29,4 +29,8 @@ return [
     'maks_pesan' => 1000,   // huruf per pesan
     'pesan_tampil' => 60,
     'kejadian_tampil' => 40,
+
+    // Training Studio di dashboard admin. Kunci jawaban dan kasus contoh di Live tertutup sampai dibuka, soal dan peran sudah bisa disiapkan.
+    'studio_kunci' => filter_var(env('MY_AVENIR_STUDIO_KUNCI', false), FILTER_VALIDATE_BOOLEAN),
+    'studio_contoh' => filter_var(env('MY_AVENIR_STUDIO_CONTOH', false), FILTER_VALIDATE_BOOLEAN),
 ];

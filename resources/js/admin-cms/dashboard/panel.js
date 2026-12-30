@@ -115,7 +115,7 @@ const DET = {
 /* Isian yang belum disimpan ditahan per panel, jadi filter, putar layar, ganti mode, atau panel yang ketutup nggak menghapusnya.
    Waktu halaman ditinggal, isian disimpan di tab ini saja (sessionStorage) dan kembali kalau halamannya dibuka lagi. */
 const DRAF = (() => { try { const o = JSON.parse(sessionStorage.getItem('avenir-dash-draf')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } })();
-addEventListener('pagehide', () => { try { tahan(); sessionStorage.setItem('avenir-dash-draf', JSON.stringify({ ...DRAF, 'form:setrek': undefined, 'form:tim': undefined })); } catch { /* mode privat */ } });
+addEventListener('pagehide', () => { try { tahan(); sessionStorage.setItem('avenir-dash-draf', JSON.stringify(Object.fromEntries(Object.entries(DRAF).filter(([k]) => !/^form:(setrek|tim|studio.*)$/.test(k))))); } catch { /* mode privat */ } });
 /* File dan rahasia nggak pernah ikut disimpan sebagai draf */
 const isian = () => all('input[id]:not([type=file],[type=password]),textarea[id],select[id]', $('insp'));
 function tahan() {

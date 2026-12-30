@@ -14,7 +14,7 @@ function seriAi(u) {
 }
 function grafikAi() {
   const d = BA(), u = S.pakaiukur || 'biaya', k = UKUR_AI[u], seri = seriAi(u), tot = d.hari.map((_, i) => sum(seri, s => s.v[i])), semua = sum(tot);
-  return grafik({ id: 'pakaiai', h: 190, d: 250, jenis: 'batang', seri, fx: k.f, sumbu: k.s, v: k.f(semua), sub: `${rentangAi()}${u === 'biaya' && d.kurs && semua ? `, setara ${rupiahAi(semua)}` : ''}`, head: i => tglx(d.hari[i]), ket: i => `${nf(sum(d.harian, h => h.minta[i]))} permintaan`, lab: i => tgl(d.hari[i]), aria: `${k.l} AI per hari`,
+  return grafik({ id: 'pakaiai', legHari: true, h: 190, d: 250, jenis: 'batang', seri, fx: k.f, sumbu: k.s, v: k.f(semua), sub: `${rentangAi()}${u === 'biaya' && d.kurs && semua ? `, setara ${rupiahAi(semua)}` : ''}`, head: i => tglx(d.hari[i]), ket: i => `${nf(sum(d.harian, h => h.minta[i]))} permintaan`, lab: i => tgl(d.hari[i]), aria: `${k.l} AI per hari`,
     tabel: () => table([['Tanggal'], ...seri.map(s => [s.l, 1]), ['Total', 1]], tot.map((v, i) => `<tr>${td(tgl(d.hari[i]))}${seri.map(s => num(k.f(s.v[i]))).join('')}${num(k.f(v))}</tr>`).reverse()) });
 }
 /* Dari yang paling mahal. Kalau belum ada biayanya, batangnya memakai jumlah permintaan. */
@@ -37,7 +37,7 @@ function biayaAi() {
     sec('Bulan ini', `${nf(b.sisa)} hari lagi. Perkiraannya dari rata-rata tujuh hari terakhir.`, `<ul class="batas-ai">${[b.semua, ...b.batas].map(barisBatas).join('')}</ul>`, '', 'w4'),
     sec('Per fitur', '', batangAi(d.fitur, x => x.nama), '', 'w6'), sec('Per model', '', batangAi(d.model.slice(0, 12), x => x.model || '-', x => namaAi(x.provider)), '', 'w6'),
     sec('Per admin', 'Member digabung, tanpa nama.', batangAi(d.orang, x => x.nama), '', 'w6'),
-    sec('Yang gagal', g ? `${nf(g)} dari ${nf(minta)} permintaan, ${rentangAi()}.` : '', d.gagal.length ? `<ul class="batas-ai">${d.gagal.slice(0, 8).map(x => `<li><div><b>${esc(x.sebab)}</b><span>${nf(x.n)} kali</span></div><small>${esc(x.fitur)}, terakhir ${tglJam(x.day, x.jam)}</small></li>`).join('')}</ul>` : empty('Nggak ada yang gagal', `Semua permintaan ${d.rentang === 'bulan' ? 'bulan ini' : `dalam ${rentangAi()}`} terjawab.`), '', 'w6'),
+    sec('Yang gagal', g ? `${nf(totalAi('gagal'))} dari ${nf(minta)} permintaan, ${rentangAi()}.${totalAi('gagal') > g ? ` Rinciannya cuma dari ${nf(g)} yang terbaru.` : ''}` : '', d.gagal.length ? `<ul class="batas-ai">${d.gagal.slice(0, 8).map(x => `<li><div><b>${esc(x.sebab)}</b><span>${nf(x.n)} kali</span></div><small>${esc(x.fitur)}, terakhir ${tglJam(x.day, x.jam)}</small></li>`).join('')}</ul>` : empty('Nggak ada yang gagal', `Semua permintaan ${d.rentang === 'bulan' ? 'bulan ini' : `dalam ${rentangAi()}`} terjawab.`), '', 'w6'),
     sec('Menurut OpenRouter', 'Tagihan sebenarnya ada di sana, termasuk pemakaian kunci ini di luar situs.', `<div id="saldo-ai">${saldoAi()}</div>`),
     sec('Catatan permintaan', 'Isi pertanyaan dan jawabannya nggak ditampilkan di sini.', daftar('ailog'), `<button type="button" class="btn" data-do="pakai.unduh">${ic('save')}<span>Unduh semua</span></button>`));
 }

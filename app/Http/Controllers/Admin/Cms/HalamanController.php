@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Cms;
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\BukaMyAvenir;
 use App\Services\Honor\HonorMitra;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -67,6 +68,7 @@ class HalamanController extends Controller
             'pedoman' => HonorMitra::aktif(),
             // Bukan situs asli: konfirmasi kirim email mengingatkan bahwa alamat penerimanya bisa asli
             'demo' => $request->getHost() === 'demo.researchavenir.com' || ! app()->isProduction(),
+            'studio' => BukaMyAvenir::terbuka($user),
             'saya' => ['nama' => $user->name, 'email' => $user->email, 'admin' => $user->hasRole('admin')],
         ];
     }

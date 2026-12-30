@@ -231,7 +231,8 @@ const BAGIAN = {
     'Pantau': [
       ['sistem-data', 'pulse', 'Sumber data', 'Kapan tiap data terakhir masuk', { admin: 1, cari: 'status sinkron error gagal kesehatan koneksi', tanda: () => nunggu_(D.sources.filter(s => s.runs.at(-1) === 2).length, 'perlu dicek') }],
       ['sistem-log', 'list', 'Log aktivitas', 'Siapa mengubah apa, dan pembatalannya', { admin: 1, cari: 'riwayat history aktivitas urungkan batalkan perubahan' }],
-      ['kelola-ai', 'pulse', 'AI Usage & Logs', 'Pemakaian dan token model AI', { cari: 'token openrouter biaya log audit' }]],
+      ['kelola-ai', 'pulse', 'AI Usage & Logs', 'Pemakaian dan token model AI', { cari: 'token openrouter biaya log audit' }],
+      ...(CMS.studio ? [['kelola-studio', 'check', 'Training Studio', 'Soal, kunci, dan nilai agent', { cari: 'my avenir agent latihan ujian kasus rubrik reviewer analis peran' }]] : [])],
     'Atur': [
       ['kelola-tim', 'users', 'Tim Internal', 'Akun dan peran tim', { admin: 1, cari: 'admin editor pengguna user staf hak akses password' }],
       ['kelola-mcp', 'code', 'MCP dan Sektor Engine', 'Sambungan Claude dan indeks sektor', { cari: 'connector konektor token api ai pe sektor' }],

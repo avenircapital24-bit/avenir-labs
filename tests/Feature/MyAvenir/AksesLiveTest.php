@@ -23,9 +23,9 @@ class AksesLiveTest extends CmsTestCase
         $u = (string) Str::ulid();
         $x = collect(app('router')->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'my-avenir') && ! str_contains($r->uri(), '{x?}'))
             ->flatMap(fn ($r) => array_map(fn ($c) => [$c, '/'.strtr($r->uri(), ['{kode}' => 'SIDO', '{id}' => str_contains($r->uri(), 'kejadian') ? '1' : $u])], $r->methods()));
-        $this->assertCount(24, $x, 'Ada alamat baru, pastikan aksesnya ikut diuji'); // 17 alamat, 7 di antaranya GET yang juga menjawab HEAD
+        $this->assertCount(42, $x, 'Ada alamat baru, pastikan aksesnya ikut diuji'); // 32 alamat, 10 di antaranya GET yang juga menjawab HEAD
 
-        return [...$x->all(), ['POST', '/my-avenir'], ['OPTIONS', '/my-avenir'], ['GET', '/my-avenir/studio'], ['GET', '/api/my-avenir'], ['GET', '/api/my-avenir/pesan'], ['OPTIONS', '/api/my-avenir/pesan'], ['PUT', '/api/my-avenir/keadaan'], ['GET', '/api/my-avenir/studio'], ['GET', '/api/my-avenir/data/DEMO'], ['PATCH', '/api/my-avenir/asal/saja']];
+        return [...$x->all(), ['POST', '/my-avenir'], ['OPTIONS', '/my-avenir'], ['GET', '/my-avenir/studio'], ['GET', '/api/my-avenir'], ['GET', '/api/my-avenir/pesan'], ['OPTIONS', '/api/my-avenir/pesan'], ['PUT', '/api/my-avenir/keadaan'], ['GET', '/api/my-avenir/data/DEMO'], ['PATCH', '/api/my-avenir/asal/saja']];
     }
 
     public function test_semua_selain_admin_mendapat_404_di_semua_alamat(): void
