@@ -2,7 +2,7 @@
 import { angka, batang, csv, nada, saklar, strip, tabel, unduh } from '../WatchlistV3/tampilan/alat.js';
 import { garisKecil } from '../WatchlistV3/tampilan/grafik.js';
 import { esc } from '../WatchlistV3/format.js';
-import { arah, bacaan, barisProyeksi, daftar, kartu, pilahan, utama, wadah } from './alat.js';
+import { LAMA, arah, bacaan, barisProyeksi, daftar, kartu, pilahan, utama, wadah } from './alat.js';
 import { bendera } from './bendera.js';
 import { deret, kuadran, kurva, peta } from './grafik.js';
 import { hariBulan, hariKuartal, hariTgl, keHari, keIso, kunciBulan, num, tanda } from './format.js';
@@ -48,8 +48,8 @@ export function buatGlobal(ctx, { statis: X, live }) {
   const silang = buatSilang(X.silang);
 
   /* Indeks saham dunia */
-  const indeks = X.indeks.map(r => ({ nama: r[1], v: r[4], nilai: r[3], tgl: r[5].replace('*', ''), grup: r[6].split(' '), lon: r[7], lat: r[8], pendek: r[9], dx: r[10], dy: r[11], jangkar: r[12], bendera: r[2] }));
-  const daftarIndeks = L => `<ul class="dm-indeks">${L.map(r => `<li>${bendera(r.bendera)}<div><b>${esc(r.nama)}</b><small>${esc(r.tgl)}</small></div><div><b>${num(r.nilai, 2)}</b>${warna(r.v, 2, '%')}</div></li>`).join('')}</ul>`;
+  const indeks = X.indeks.map(r => ({ nama: r[1], v: r[4], nilai: r[3], tgl: r[5].replace('*', ''), grup: r[6].split(' '), lon: r[7], lat: r[8], pendek: r[9], dx: r[10], dy: r[11], jangkar: r[12], bendera: r[2], lama: r[13] }));
+  const daftarIndeks = L => `<ul class="dm-indeks">${L.map(r => `<li>${bendera(r.bendera)}<div><b>${esc(r.nama)}</b><small>${esc(r.tgl)}${r.lama ? LAMA : ''}</small></div><div><b>${num(r.nilai, 2)}</b>${warna(r.v, 2, '%')}</div></li>`).join('')}</ul>`;
   const lukisPeta = h => peta(g(h, 'peta'), { MP: X.peta, titik: indeks.filter(r => r.lon != null) });
 
   /** Tiap baris menulis tanggal datanya sendiri, karena rilisnya tidak terbit bersamaan. */

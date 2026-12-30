@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Seri pemerintah Amerika Serikat lewat FRED API. Hanya seri milik lembaga pemerintah yang ditarik. Seri milik pihak lain,
- * seperti VIX dari Cboe, butuh izin pemiliknya, jadi tidak ada di sini.
+ * Seri pemerintah Amerika Serikat lewat FRED API. Seri milik pihak lain, seperti VIX dari Cboe, butuh izin pemiliknya,
+ * jadi baru ditarik bila pemiliknya tercantum di MAKRO_IZIN.
  */
 class SumberFred
 {
@@ -28,6 +28,12 @@ class SumberFred
         'RTWEXBGS' => ['dxr_broad', 'tetap', 1, 4, 'Federal Reserve', 'DXR', 1],
     ];
 
+    /** Seri FRED milik swasta => [kunci di tabel, pemilik, namanya di MAKRO_IZIN] */
+    private const BERIZIN = [
+        'SP500' => ['idx_spx', 'S&P Dow Jones Indices', 'spdji'], 'DJIA' => ['idx_dji', 'S&P Dow Jones Indices', 'spdji'], 'NASDAQCOM' => ['idx_ixic', 'Nasdaq', 'nasdaq'],
+        'NIKKEI225' => ['idx_n225', 'Nikkei Inc.', 'nikkei'], 'VIXCLS' => ['vix', 'Cboe', 'cboe'],
+    ];
+
     /** Cadangan bila US Treasury gagal ditarik. */
     private const UST = ['DGS3MO' => 'ust_3m', 'DGS2' => 'ust_2y', 'DGS5' => 'ust_5y', 'DGS10' => 'ust_10y', 'DGS30' => 'ust_30y'];
 
@@ -41,6 +47,12 @@ class SumberFred
         $gagal = [];
         $berkas = json_decode(file_get_contents(resource_path('data-makro/global.json')), true, 512, JSON_THROW_ON_ERROR);
         $daftar = self::SERI + ($denganUst ? array_map(fn ($k) => [$k, 'tetap', 1, 2, 'US Treasury', null, 0], self::UST) : []);
+        // Satu seri satu sumber. Bila penyedia indeks sudah nyala, FRED tidak ikut menulis seri yang sama.
+        foreach (SumberIndeks::nyala() ? [] : self::BERIZIN as $id => [$k, $pemilik, $izin]) {
+            if (Kesegaran::berizin($izin)) {
+                $daftar[$id] = [$k, 'tetap', 1, 2, $pemilik, null, 0];
+            }
+        }
         foreach ($daftar as $id => [$k, $hitung, $kali, $desimal, $pemilik, $banding, $toleransi]) {
             try {
                 [,,, $per] = Simpanan::keterangan($k);

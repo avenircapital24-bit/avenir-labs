@@ -28,7 +28,7 @@ class Internasional
         try {
             $tanda = [MacroSeries::max('updated_at'), MacroSeries::count(), DB::table('market_snapshots')->where('symbol_or_metric', 'IHSG')->max('updated_at'), now()->toDateString(), filemtime(__FILE__), md5_file(resource_path('data-makro/internasional.json'))];
 
-            return Cache::remember('makro:global:'.md5(json_encode($tanda)), now()->addHours(12), fn () => (new self)->rakit($dasar, self::baris(), self::berkas('internasional'), self::ihsg(), now()->timezone('Asia/Jakarta')->toDateString()));
+            return Cache::remember('makro:global:'.md5(json_encode($tanda)), now()->addHours(12), fn () => (new self)->rakit($dasar, self::baris(), self::berkas('internasional'), self::ihsg(), now()->timezone('Asia/Jakarta')->toDateString(), self::sumberIndeks(), Kesegaran::sehat()));
         } catch (\Throwable $e) {
             Log::warning('Dashboard Makro Global memakai data riset terakhir: '.$e->getMessage());
 
@@ -48,6 +48,17 @@ class Internasional
             ->get(['series_key', 'frequency', 'period_label', 'as_of_date', 'value', 'status', 'updated_by']));
     }
 
+    /** Sumber tiap penutupan indeks. @return array<string, array<string, string>> seri => tanggal => sumber */
+    private static function sumberIndeks(): array
+    {
+        $r = [];
+        foreach (MacroSeries::where('series_key', 'like', 'idx_%')->whereNotNull('value')->whereDate('as_of_date', '>=', now()->subDays(40)->toDateString())->get(['series_key', 'as_of_date', 'source']) as $x) {
+            $r[$x->series_key][$x->as_of_date->format('Y-m-d')] = (string) $x->source;
+        }
+
+        return $r;
+    }
+
     /** Dua penutupan IHSG terakhir. @return array<string, float> */
     private static function ihsg(): array
     {
@@ -60,8 +71,10 @@ class Internasional
      * @param  array<string, array<string, float>>  $B  baris macro_series
      * @param  array  $K  isi internasional.json
      * @param  array<string, float>  $ihsg
+     * @param  array<string, array<string, string>>  $sumber  seri indeks => tanggal => sumber
+     * @param  array<int, string>  $sehat  sumber yang penarikan terakhirnya berhasil
      */
-    public function rakit(array $X, array $B, array $K, array $ihsg, string $kini): array
+    public function rakit(array $X, array $B, array $K, array $ihsg, string $kini, array $sumber = [], array $sehat = []): array
     {
         $S = &$X['seri'];
         $Y = [];
@@ -86,7 +99,8 @@ class Internasional
         $this->hitungan($X, $Y, $wti);
         $this->resesi($X, $Y);
         $this->proyeksi($X, $Y);
-        $this->pasar($X, self::indeks($K, $B), $ihsg);
+        $this->pasar($X, self::indeks($K, $B, $sumber), $ihsg);
+        self::tandaiLama($X, $K, $B, $ihsg, $sumber, $sehat, $kini);
         $this->jadwal($X, $K, $kini);
         $this->lintasAset($X, $B, $Y, $wti);
 
@@ -473,7 +487,7 @@ class Internasional
     /* ---------- Pasar dan jadwal ---------- */
 
     /** Penutupan yang diisi tim menggantikan angka di berkas bila tanggalnya lebih baru. */
-    private static function indeks(array $K, array $B): array
+    private static function indeks(array $K, array $B, array $sumber = []): array
     {
         foreach (['spx', 'ixic', 'dji', 'n225', 'hsi', 'ks11', 'sx5e', 'hstech', 'csi', 'sti', 'asx', 'sxxp', 'ftse', 'dax', 'cac'] as $k) {
             $m = $B['idx_'.$k] ?? [];
@@ -490,12 +504,24 @@ class Internasional
             unset($m[$per]);
             ksort($m);
             $lalu = array_key_last($m);
-            // Lebih dari lima hari berarti ada hari bursa yang tidak diisi, jadi perubahan hariannya dikosongkan.
-            $dekat = $lalu && Domestik::hari($per) - Domestik::hari($lalu) <= 5;
+            // Lebih dari lima hari berarti ada hari bursa yang tidak diisi, jadi perubahan hariannya dikosongkan. Kecuali keduanya
+            // dari penarik otomatis yang sama, yang selalu menarik rentang utuh: jaraknya memang libur bursa, misalnya Imlek.
+            $s = $sumber['idx_'.$k] ?? [];
+            $utuh = $lalu && isset($s[$per], $s[$lalu]) && $s[$per] === $s[$lalu] && preg_match('/lewat FRED|'.SumberIndeks::NAMA.'/', $s[$per]);
+            $dekat = $lalu && ($utuh || Domestik::hari($per) - Domestik::hari($lalu) <= 5);
             $K['indeks'][$k] = ['nilai' => $nilai, 'harian' => $dekat ? round(($nilai / $m[$lalu] - 1) * 100, 2) : null, 'per' => $per] + (isset($i['ytd']) ? ['ytd' => round(($nilai / $i['nilai'] * (1 + $i['ytd'] / 100) - 1) * 100, 2)] : []);
         }
 
         return $K;
+    }
+
+    /** Kolom ke-14 tiap indeks: true bila penutupannya sudah lama tidak diperbarui. Angkanya tetap tampil. */
+    private static function tandaiLama(array &$X, array $K, array $B, array $ihsg, array $sumber, array $sehat, string $kini): void
+    {
+        foreach ($X['indeks'] as &$r) {
+            $per = max(array_filter([$K['indeks'][$r[0]]['per'] ?? null, $r[0] === 'jkse' ? array_key_last($ihsg) : null, ...array_keys($B['idx_'.$r[0]] ?? [])]) ?: ['2026-12-02']);
+            $r[13] = Kesegaran::basi($per, $sumber['idx_'.$r[0]][$per] ?? '', $kini, $sehat);
+        }
     }
 
     private function pasar(array &$X, array $K, array $ihsg): void

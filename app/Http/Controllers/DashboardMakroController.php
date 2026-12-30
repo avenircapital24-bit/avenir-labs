@@ -6,6 +6,7 @@ use App\Models\MacroCalendar;
 use App\Models\MacroSeries;
 use App\Services\Makro\Domestik;
 use App\Services\Makro\Internasional;
+use App\Services\Makro\Kesegaran;
 use App\Services\Makro\Penyegar;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -169,7 +170,8 @@ HTML;
             // Table might not exist yet prior to migration
         }
 
-        $latest = $seriesRows->unique('series_key')->mapWithKeys(function (MacroSeries $s) {
+        [$kini, $sehat] = [now('Asia/Jakarta')->toDateString(), Kesegaran::sehat()];
+        $latest = $seriesRows->unique('series_key')->mapWithKeys(function (MacroSeries $s) use ($kini, $sehat) {
             $isAvailable = $s->status !== 'unavailable' && $s->value !== null;
             return [
                 $s->series_key => [
@@ -186,6 +188,7 @@ HTML;
                     'notes' => $isAvailable ? $s->notes : null,
                     'status' => $isAvailable ? $s->status : 'unavailable',
                     'is_optional' => (bool) $s->is_optional,
+                    'lama' => $isAvailable && $s->frequency === 'daily' && $s->as_of_date && Kesegaran::basi($s->as_of_date->format('Y-m-d'), (string) $s->source, $kini, $sehat),
                     'display_value' => $isAvailable ? ($s->value . ' ' . $s->unit) : 'Data belum tersedia',
                 ],
             ];

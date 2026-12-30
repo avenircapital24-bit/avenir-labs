@@ -5,7 +5,9 @@ namespace App\Console\Commands;
 use App\Models\MacroSeries;
 use App\Services\Makro\CatatanTarik;
 use App\Services\Makro\Simpanan;
+use App\Services\Makro\SumberDjppr;
 use App\Services\Makro\SumberFred;
+use App\Services\Makro\SumberIndeks;
 use App\Services\Makro\SumberResmi;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -64,7 +66,19 @@ class SyncMacroDailyCommand extends Command
         $fred = SumberFred::tarik(! is_int($resmi['US Treasury']), $historyLimit);
         $this->line('  FRED: '.(is_int($fred) ? "{$fred} baris baru" : $fred));
 
-        CatatanTarik::simpan($resmi + ($tv === null ? [] : ['TradingView' => $tv]) + ['FRED' => $fred]);
+        // 4. Sumber yang pemiliknya minta izin tayang. Tanpa izin di MAKRO_IZIN keduanya dilewati dan angka lamanya tidak disentuh.
+        $berizin = [];
+        foreach ([SumberIndeks::NAMA => SumberIndeks::tarik(...), 'DJPPR' => SumberDjppr::tarik(...)] as $nama => $f) {
+            try {
+                $berizin[$nama] = $f();
+            } catch (\Throwable $e) {
+                $berizin[$nama] = 'gagal: '.mb_substr($e->getMessage(), 0, 160);
+                Log::warning("Sumber makro {$nama} {$berizin[$nama]}");
+            }
+            $this->line("  {$nama}: ".(is_int($berizin[$nama]) ? "{$berizin[$nama]} baris baru" : $berizin[$nama]));
+        }
+
+        CatatanTarik::simpan($resmi + ($tv === null ? [] : ['TradingView' => $tv]) + ['FRED' => $fred] + $berizin);
         $this->info('Sinkronisasi makro harian selesai.');
         return self::SUCCESS;
     }

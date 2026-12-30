@@ -126,6 +126,16 @@ return [
         'key' => env('BPS_API_KEY'),
     ],
 
+    // Penutupan indeks saham dunia untuk Data Makro.
+    'fmp' => [
+        'key' => env('FMP_API_KEY'),
+    ],
+
+    // Sumber makro yang pemiliknya sudah memberi izin tayang, dipisah koma: fmp, djppr, spdji, nasdaq, nikkei, cboe.
+    'makro' => [
+        'izin' => env('MAKRO_IZIN', ''),
+    ],
+
     // Menu Finansial Terminal: `fs:isi` mengisi tabelnya dari file xlsx yang sudah ada, tiap lima menit sampai antreannya habis.
     'laporan_keuangan' => [
         // Matikan dengan mengubah true di bawah ini menjadi false, atau di server dengan LAPKEU_ISI_MATI=true lalu `php artisan config:cache`.

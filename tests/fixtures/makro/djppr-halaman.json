@@ -1,0 +1,7 @@
+{
+ "Data": {
+  "Title": "Daftar Kuotasi Harga SBN Seri Benchmark Mingguan",
+  "PageContentLive": "[{\"widgetType\": \"section\", \"rows\": [{\"widgetType\": \"row\", \"cols\": [{\"widgetType\": \"col\", \"modules\": [{\"widgetType\": \"repeater\", \"data\": [{\"@judul\": \"SUN Seri Benchmark Tahun 2026\", \"@link\": \"https://api-djppr.kemenkeu.go.id/web/api/v1/media/E9527963-F616-433F-9397-2A1AD03D768B\"}]}, {\"widgetType\": \"repeater\", \"data\": [{\"@judul\": \"Daftar Kuotasi Harga SUN Seri Benchmark 2026\", \"@deskripsi\": \"per 23 Desember 2026\", \"@link\": \"https://api-djppr.kemenkeu.go.id/web/api/v1/media/694A892B-62BE-4FFC-BF21-7DE391E08357\"}, {\"@judul\": \"Daftar Kuotasi Harga SBSN Seri Benchmark 2026\", \"@deskripsi\": \"per 23 Desember 2026\", \"@link\": \"https://api-djppr.kemenkeu.go.id/web/api/v1/media/42CED153-2DBB-4238-8CE7-281D5A04652C\"}, {\"@judul\": \"Daftar Kuotasi Harga SUN Seri Benchmark 2025\", \"@deskripsi\": \"per 31 Desember 2025\", \"@link\": \"https://api-djppr.kemenkeu.go.id/web/api/v1/media/6AFE5AF2-CD9C-406C-8D0F-9DBCD6DF1830\"}, {\"@judul\": \"Daftar Kuotasi Harga SUN Seri Benchmark 2024 (Format Ms. Excel)\", \"@deskripsi\": \"per 31 Desember 2024\", \"@link\": \"https://api-djppr.kemenkeu.go.id/web/api/v1/media/365E46F3-1E88-4BBF-8FE1-751C9F76A830\"}]}]}]}]}]",
+  "DPublishedID": "29 Dec 2026"
+ }
+}

@@ -150,7 +150,7 @@ class SumberResmi
     /** @param array<string, float> $isi tanggal => nilai. Satu angka di luar batas wajar membatalkan seluruh serinya. */
     public static function tulisBanyak(string $kunci, array $isi, string $sumber, ?string $wajar = null): int
     {
-        [$min, $maks] = self::WAJAR[$wajar ?? $kunci];
+        [$min, $maks] = self::WAJAR[$wajar ?? $kunci] ?? Simpanan::TANGAN[$kunci];
         foreach ($isi as $d => $v) {
             if ($v < $min || $v > $maks || substr($d, 0, 7) > now()->format('Y-m')) {
                 throw new \RuntimeException("{$kunci} {$d} di luar batas wajar: {$v}");

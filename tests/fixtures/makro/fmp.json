@@ -1,0 +1,60 @@
+{
+ "^GSPC": [
+  {
+   "symbol": "^GSPC",
+   "date": "2026-12-29",
+   "price": 7390.5,
+   "volume": 0
+  },
+  {
+   "symbol": "^GSPC",
+   "date": "2026-12-28",
+   "price": 7420.25,
+   "volume": 0
+  },
+  {
+   "symbol": "^GSPC",
+   "date": "2026-12-24",
+   "price": 7430.93,
+   "volume": 0
+  },
+  {
+   "symbol": "^GSPC",
+   "date": "2026-12-23",
+   "price": 7378.4,
+   "volume": 0
+  },
+  {
+   "symbol": "^GSPC",
+   "date": "2026-12-22",
+   "price": 7318,
+   "volume": 0
+  }
+ ],
+ "^FTSE": [
+  {
+   "symbol": "^FTSE",
+   "date": "2026-12-30",
+   "price": 10970.5,
+   "volume": 0
+  },
+  {
+   "symbol": "^FTSE",
+   "date": "2026-12-29",
+   "price": 10945.5,
+   "volume": 0
+  },
+  {
+   "symbol": "^FTSE",
+   "date": "2026-12-24",
+   "price": 10940,
+   "volume": 0
+  },
+  {
+   "symbol": "^FTSE",
+   "date": "2026-12-23",
+   "price": 10907.4,
+   "volume": 0
+  }
+ ]
+}
