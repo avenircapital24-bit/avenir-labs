@@ -8,6 +8,9 @@ import Navbar from '@/Components/V2/Navbar.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useToast } from '@/Composables/useToast';
+import { dalamBrowserAplikasi } from '@/Utils/browserAplikasi';
+
+const diBrowserAplikasi = dalamBrowserAplikasi();
 
 const form = useForm({
     name: '',
@@ -149,6 +152,9 @@ const submit = () => {
                             </svg>
                             Lanjutkan dengan Google
                         </a>
+                        <p v-if="diBrowserAplikasi" class="register-app-note">
+                            Google menolak login dari browser di dalam aplikasi. Daftar pakai email di atas, atau buka halaman ini di Chrome atau Safari.
+                        </p>
 
                         <p class="register-login">Sudah punya akun? <Link :href="route('login')">Masuk di sini</Link></p>
                     </form>
@@ -228,6 +234,7 @@ const submit = () => {
 .google-button:active { transform: translateY(1px); }
 .google-mark { width: 16px; height: 16px; }
 
+.register-app-note { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .register-login { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; text-align: center; }
 .register-login a { color: var(--brand-link); font-weight: 900; text-decoration: none; }
 

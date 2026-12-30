@@ -3,6 +3,9 @@ import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast';
+import { dalamBrowserAplikasi } from '@/Utils/browserAplikasi';
+
+const diBrowserAplikasi = dalamBrowserAplikasi();
 
 defineProps({
     canResetPassword: {
@@ -118,6 +121,9 @@ const submit = () => {
                         </svg>
                         <span>Lanjutkan dengan Google</span>
                     </a>
+                    <p v-if="diBrowserAplikasi" class="av-app-note">
+                        Google menolak login dari browser di dalam aplikasi. Masuk pakai email, atau buka halaman ini di Chrome atau Safari.
+                    </p>
 
                     <div class="av-divider" role="separator"><span>atau</span></div>
 
@@ -419,6 +425,13 @@ const submit = () => {
 .av-google-btn:hover {
     background: var(--av-google-hover);
     border-color: var(--av-primary);
+}
+
+.av-app-note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--av-muted);
 }
 
 .av-google-icon {
