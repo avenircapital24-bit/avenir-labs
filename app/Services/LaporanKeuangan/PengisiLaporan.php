@@ -166,6 +166,8 @@ class PengisiLaporan
         $hitung = ['ok' => 0, 'exists' => 0, 'gagal' => 0];
         $beruntun = 0;
         $this->giliran = [];
+        // Ditolak pembaca lama karena bentuk filenya belum dikenal. Pesan yang baru berbeda, jadi masing-masing hanya diulang sekali.
+        DB::table('fs_fill_items')->where('status', 'gagal')->where('pesan', 'like', '%metadata not found%')->update(['status' => 'menunggu', 'percobaan' => 0, 'pesan' => null, 'updated_at' => now()]);
         while (microtime(true) < $selesai) {
             if ($sebab = $this->alasanBerhenti()) {
                 if (Cache::add(self::TANDA_PENUH, $sebab, now()->addDay())) {

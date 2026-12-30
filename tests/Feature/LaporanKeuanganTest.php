@@ -354,6 +354,47 @@ class LaporanKeuanganTest extends TestCase
         $this->assertSame(['catatan' => 0], $pengisi->daftar(null, 'catatan'));
     }
 
+    /** Ubah semua xml di dalam satu xlsx, untuk meniru program lain yang menyimpannya. */
+    private function ubah(string $jalur, callable $ganti): string
+    {
+        $zip = new \ZipArchive();
+        $zip->open($jalur);
+        foreach (range(0, $zip->numFiles - 1) as $i) {
+            $nama = $zip->getNameIndex($i);
+            $zip->addFromString($nama, $ganti($zip->getFromName($nama), $nama));
+        }
+        $zip->close();
+
+        return $jalur;
+    }
+
+    public function test_xlsx_dengan_bentuk_lain_tetap_terbaca_dan_yang_dulu_ditolak_diulang_sekali(): void
+    {
+        config(['services.laporan_keuangan.folder_drive' => '', 'services.laporan_keuangan.sisa_disk_gb' => 0]);
+        $layanan = app(DynamicFinancialStatementService::class);
+        $bentuk = [
+            'strict' => fn ($x) => str_replace(['http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'],
+                ['http://purl.oclc.org/ooxml/spreadsheetml/main', 'http://purl.oclc.org/ooxml/officeDocument/relationships'], $x),
+            'alamat penuh' => fn ($x) => str_replace('Target="worksheets/', 'Target="/xl/worksheets/', $x),
+            'spasi di nama' => fn ($x) => preg_replace('/sheet name="(\d+)"/', 'sheet name="$1 "', $x),
+            'nama tab diganti' => fn ($x, $nama) => str_ends_with($nama, 'workbook.xml') ? preg_replace('/sheet name="\d(\d+)"/', 'sheet name="Lembar $1"', $x)
+                : preg_replace_callback('/<sheetData>/', fn () => '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>[' . ['sheet1' => '1000000', 'sheet2' => '1210000', 'sheet3' => '1312000', 'sheet4' => '1510000'][basename($nama, '.xml')] . '] Judul</t></is></c></row>', $x),
+        ];
+        foreach (array_keys($bentuk) as $i => $nama) {
+            $jalur = $this->ubah($this->xlsx("bentuk{$i}.xlsx", $this->info(2020 + $i, 'I'), $this->isiFile(1)), $bentuk[$nama]);
+            $this->assertSame('ok', $layanan->ingestXlsx($jalur, 'FinancialStatement-' . (2020 + $i) . '-I-UJIX.xlsx', null, true)['status'], $nama);
+        }
+        $this->assertSame([100e6, 100e6, 100e6, 100e6, 80e6], array_values(array_filter($this->baris('kumulatif', 'income')[1]['penjualan_dan_pendapatan_usaha']['nilai'])));
+
+        $asing = $this->ubah($this->xlsx('asing.xlsx', $this->info(2026, 'I'), $this->isiFile(1)), fn ($x) => preg_replace('/sheet name="(\d+)"/', 'sheet name="Rasio $1"', $x));
+        DB::table('fs_fill_items')->insert(['sumber' => 'unggahan', 'kunci' => $asing, 'nama_file' => 'FinancialStatement-2026-I-UJIX.xlsx', 'kode' => 'UJIX', 'status' => 'gagal', 'percobaan' => 3, 'pesan' => 'Sheet [1000000] metadata not found']);
+        app(PengisiLaporan::class)->kerjakan(30);
+        app(PengisiLaporan::class)->kerjakan(30);
+        $sesudah = DB::table('fs_fill_items')->first();
+        $this->assertSame(['gagal', 1], [$sesudah->status, (int) $sesudah->percobaan]);
+        $this->assertStringContainsString('Isi filenya: Rasio 1000000, Rasio 1210000', $sesudah->pesan);
+    }
+
     public function test_arsip_rusak_tidak_menghentikan_antrean(): void
     {
         Storage::fake('s3');

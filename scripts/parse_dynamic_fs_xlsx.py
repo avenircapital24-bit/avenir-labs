@@ -18,6 +18,11 @@ from typing import Any, Dict, List, Optional, Tuple
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 NS = {"m": MAIN_NS, "r": REL_NS}
+# Excel juga bisa menyimpan sebagai "Strict Open XML": isinya sama, hanya alamat namespace-nya berbeda.
+STRICT_NS = {
+    b"http://purl.oclc.org/ooxml/spreadsheetml/main": MAIN_NS.encode(),
+    b"http://purl.oclc.org/ooxml/officeDocument/relationships": REL_NS.encode(),
+}
 
 # IDX XBRL sheet code regexes by statement type across all 8 taxonomies (1..8)
 STATEMENT_PATTERNS = {
@@ -48,10 +53,17 @@ def compute_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def read_xml(zf: zipfile.ZipFile, name: str) -> ET.Element:
+    raw = zf.read(name)
+    for strict, biasa in STRICT_NS.items():
+        raw = raw.replace(strict, biasa)
+    return ET.fromstring(raw)
+
+
 def load_shared_strings(zf: zipfile.ZipFile) -> List[str]:
     if "xl/sharedStrings.xml" not in zf.namelist():
         return []
-    root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+    root = read_xml(zf, "xl/sharedStrings.xml")
     out = []
     for si in root.findall("m:si", NS):
         out.append("".join(t.text or "" for t in si.iter(f"{{{MAIN_NS}}}t")))
@@ -59,19 +71,20 @@ def load_shared_strings(zf: zipfile.ZipFile) -> List[str]:
 
 
 def resolve_sheets(zf: zipfile.ZipFile) -> List[Dict[str, str]]:
-    wb = ET.fromstring(zf.read("xl/workbook.xml"))
-    rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+    wb = read_xml(zf, "xl/workbook.xml")
+    rels = read_xml(zf, "xl/_rels/workbook.xml.rels")
     rel_map = {el.attrib["Id"]: el.attrib["Target"] for el in rels}
 
     sheets = []
     for s in wb.findall(".//m:sheet", NS):
         rid = s.attrib.get(f"{{{REL_NS}}}id", "")
         target = rel_map.get(rid, "")
+        target = target.lstrip("/") if target.startswith("/") else target
         if target and not target.startswith("xl/"):
-            target = "xl/" + target.lstrip("/")
+            target = "xl/" + target
         sheets.append({
             "sheet_id": s.attrib.get("sheetId", ""),
-            "name": s.attrib.get("name", ""),
+            "name": s.attrib.get("name", "").strip(),
             "state": s.attrib.get("state", "visible"),
             "target": target,
         })
@@ -81,7 +94,7 @@ def resolve_sheets(zf: zipfile.ZipFile) -> List[Dict[str, str]]:
 def load_style_indents(zf: zipfile.ZipFile) -> Dict[int, int]:
     if "xl/styles.xml" not in zf.namelist():
         return {}
-    root = ET.fromstring(zf.read("xl/styles.xml"))
+    root = read_xml(zf, "xl/styles.xml")
     indents: Dict[int, int] = {}
     for idx, xf in enumerate(root.findall(".//m:cellXfs/m:xf", NS)):
         al = xf.find("m:alignment", NS)
@@ -96,7 +109,7 @@ def load_style_indents(zf: zipfile.ZipFile) -> Dict[int, int]:
 def read_sheet_rows(zf: zipfile.ZipFile, target: str, shared_strings: List[str]) -> List[Tuple[int, Dict[str, Tuple[str, str]]]]:
     if target not in zf.namelist():
         return []
-    root = ET.fromstring(zf.read(target))
+    root = read_xml(zf, target)
     rows: List[Tuple[int, Dict[str, Tuple[str, str]]]] = []
     for r_el in root.findall(".//m:sheetData/m:row", NS):
         row_no_str = r_el.attrib.get("r", "")
@@ -430,11 +443,19 @@ def parse_xlsx(file_path: Path) -> Dict[str, Any]:
         shared_strings = load_shared_strings(zf)
         style_indents = load_style_indents(zf)
         sheets = resolve_sheets(zf)
-        by_name = {s["name"]: s for s in sheets}
+        if not any(s["name"] == "1000000" for s in sheets):
+            # Nama tab-nya diganti, tapi judul di dalam tiap lembar IDX tetap diawali kodenya, misalnya "[1000000] General information".
+            for s in sheets:
+                kode = re.match(r"\s*\[(\d{7}[a-z]?)", sheet_title(zf, s["target"], shared_strings))
+                s["name"] = kode.group(1) if kode else s["name"]
+        by_name = {}
+        for s in sheets:
+            by_name.setdefault(s["name"], s)
 
         meta_sheet = by_name.get("1000000")
         if not meta_sheet:
-            return {"status": "error", "message": "Sheet [1000000] metadata not found"}
+            ada = ", ".join(s["name"] for s in sheets)[:300] or "tidak ada lembar yang terbaca"
+            return {"status": "error", "message": f"Lembar informasi umum [1000000] tidak ditemukan. Isi filenya: {ada}"}
         meta_rows = read_sheet_rows(zf, meta_sheet["target"], shared_strings)
         meta = extract_metadata(meta_rows)
         meta["declared_scale"] = meta["raw_scale"]
