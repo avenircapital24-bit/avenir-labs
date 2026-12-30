@@ -11847,9 +11847,9 @@ function satuanMeragukan(code) {
 
 /* Jenis pendapatan dari catatan xlsx (rev_segments), untuk "banyak" kuartal yang berakhir di "nomor". Aturan cocoknya ada di arus-laba-rugi.mjs.
    Laporan dolar di ringkasan sudah dirupiahkan dengan kurs tiap kuartal, jadi baru bisa dicocokkan kalau pendapatan aslinya (rev_lapor) ikut dikirim. */
-function _skJenisPendapatan(f, nomor, banyak, acuan) {
+function _skJenisPendapatan(f, nomor, banyak, acuan, lembar) {
   if (!Array.isArray(f?.rev_segments) || !Array.isArray(f.labels) || (!acuan && f.usd && !f.rev_lapor?.length)) return null;
-  return window.avenirArus?.jenisRingkasan?.({ nomor: f.labels.map((_, j) => nomorKuartal(f, j)), pendapatan: f.rev_q || [], segmen: f.rev_segments, lapor: f.usd ? f.rev_lapor : null }, nomor, banyak, acuan) || null;
+  return window.avenirArus?.jenisRingkasan?.({ nomor: f.labels.map((_, j) => nomorKuartal(f, j)), pendapatan: f.rev_q || [], segmen: f.rev_segments, lapor: f.usd ? f.rev_lapor : null }, nomor, banyak, acuan, lembar) || null;
 }
 
 /* ---------- Sankey dari xlsx IDX ----------
@@ -11864,13 +11864,12 @@ function _skAmbilLaporan(code) {
   fetch(`/api/terminal/laporan-keuangan/${encodeURIComponent(code)}?periode=kumulatif`, { headers: { Accept: 'application/json' }, signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     // Neraca dan arus kas tidak dipakai di sini, jadi tidak ikut disimpan
-    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, segmen_operasi: d.segmen_operasi, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income } } : null, segmen: d.segmen_operasi, masuk: !!d.sedang_dimasukkan }))
+    .then(d => selesai({ data: d.ada_xlsx ? { ada_xlsx: true, mata_uang: d.mata_uang, kurs: d.kurs, jenis_pendapatan: d.jenis_pendapatan, laporan: { income: d.laporan?.income } } : null, masuk: !!d.sedang_dimasukkan }))
     .catch(() => selesai({ gagal: Date.now() }));
   return isi;
 }
 
 const _skEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const _skMataUang = u => (u === 'USD' ? 'US$' : !u || u === 'IDR' ? 'Rp' : u + ' ');
 
 /* Laporan di antaranya yang belum masuk, sehingga satu kuartal atau TTM sampai laporan terbaru tidak bisa dihitung dari xlsx. null = tidak ada yang bolong. */
 function _skLaporanBolong(periode, m) {
@@ -11882,23 +11881,22 @@ function _skLaporanBolong(periode, m) {
 
 function _skBuildDariLaporan(code, data, isDetailed) {
   // Rincian dari lembar xlsx-nya sendiri didahulukan susunArus. Ini cadangan dari ringkasan, hanya dipakai kalau kuartalnya sama dan jumlahnya cocok dengan pendapatan di laporan
-  const segmen = ({ akhir, kuartal, acuan }) => {
+  const segmen = ({ akhir, kuartal, acuan, lembar }) => {
     const f = getOrBuildFinData(code), n = (f?.labels || []).findIndex(l => trQ(l) === akhir);
-    return n < 0 ? null : _skJenisPendapatan(f, nomorKuartal(f, n), kuartal, acuan);
+    return n < 0 ? null : _skJenisPendapatan(f, nomorKuartal(f, n), kuartal, acuan, lembar);
   };
   const m = window.avenirArus.susunArus(data, { basis: ['q', 'ytd'].includes(FCH.snkB) ? FCH.snkB : 'ttm', rinci: isDetailed, padat: !isDetailed && _skHp(), segmen });
-  if (!m || m.kosong) return null;
-  const kurs = m.kurs || 1, mu = m.kurs ? 'Rp' : _skMataUang(m.uang); // Laporan dolar ditampilkan dalam rupiah, seperti menu lain di Terminal
+  // Semua yang tampil rupiah dengan kurs dari CMS. Selama kurs periodenya belum ada, diagramnya dari ringkasan yang sudah dirupiahkan, bukan angka dolar.
+  if (!m || m.kosong || (m.uang && m.uang !== 'IDR' && !m.kurs)) return null;
+  const kurs = m.kurs || 1, mu = 'Rp';
   m.fmt = (v, signed) => { const x = signed != null && !isNaN(signed) ? signed : v; return (x < 0 ? '-' : '') + mu + _skSatuan(x * kurs); };
   m.per += ' \u00b7 ' + mu.trim();
   m.padat = !isDetailed && _skHp();
   m.bolong = _skLaporanBolong(data.laporan.income.periode, m);
   const segmenYtd = !m.rincian && !m.padat && FCH.snkB !== 'ytd' && window.avenirArus.susunArus(data, { basis: 'ytd', segmen });
   m.bukaYtd = !!(segmenYtd && segmenYtd.rincian);
-  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian === 'segmen' ? `Segmen operasi dari ${m.sumberSegmen}.`
-    : m.rincian === 'jenis' ? 'Kolom paling kiri adalah jenis pendapatan dari catatan xlsx, bukan segmen operasi.'
-    : segmenYtd?.rincian === 'segmen' ? 'Segmen operasi emiten ini ada untuk angka sejak awal tahun, buka YTD.'
-    : segmenYtd?.rincian === 'jenis' ? 'Jenis pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : 'Segmen operasi tidak dimuat di xlsx IDX, jadi baru tampil kalau catatan laporan keuangannya sudah dimasukkan.');
+  m.sumber = `Sumber: xlsx IDX, lembar ${m.lembar}, ${m.cara}. ` + (m.kurs ? `Laporannya dalam dolar, dikonversi dengan kurs rata-rata di CMS, Rp${Math.round(m.kurs).toLocaleString('id-ID')}. ` : '') + (m.rincian ? 'Kolom paling kiri adalah segmen pendapatan dari lembar rincian di xlsx.'
+    : segmenYtd?.rincian ? 'Segmen pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : 'Lembar rincian pendapatan untuk periode ini belum ada atau jumlahnya tidak sama dengan pendapatan, jadi segmennya tidak ditampilkan.');
   return m;
 }
 
@@ -12001,24 +11999,13 @@ function _skBuildDariRingkasan(code, isDetailed, lap) {
 
         let c0 = 0;
         const nomorAkhir = nomorKuartal(f, qIdxs[qIdxs.length - 1]);
-        // Segmen operasi dari catatan laporan keuangan didahulukan. Kuartal dan pendapatannya harus sama dengan ringkasan ini.
-        const operasi = !bank && !padat && window.avenirArus?.segmenRingkasan?.(lap?.segmen, nomorAkhir, qIdxs.length, rev * 1e6);
-        if (operasi) {
-          const jumlah = operasi.eliminasi < 0 ? "jumlah_segmen" : "rev", el = -operasi.eliminasi / 1e6;
-          [...operasi.segmen].sort((a, b) => b.v - a.v).forEach((x, idx) => { addN("r" + idx, x.nama, 0, x.v / 1e6, "p", idx); L.push(["r" + idx, jumlah, x.v / 1e6]); });
-          c0 = 1;
-          if (el > 0) {
-            addN(jumlah, "Jumlah segmen", 1, rev + el, "p", 0); addN("eliminasi", "Eliminasi antarsegmen", 2, el, "c", 0);
-            L.push([jumlah, "eliminasi", el], [jumlah, "rev", rev]);
-            c0 = 2;
-          }
-        }
-        const jenis = !operasi && !bank && !padat ? _skJenisPendapatan(f, nomorAkhir, qIdxs.length) : null;
+        const lembar = lap?.data?.jenis_pendapatan || [];
+        const jenis = !bank && !padat ? _skJenisPendapatan(f, nomorAkhir, qIdxs.length, null, lembar) : null;
         if (jenis) {
           jenis.forEach((x, idx) => { addN("r" + idx, x.nama, 0, x.porsi * rev, "p", idx); L.push(["r" + idx, "rev", x.porsi * rev]); });
           c0 = 1;
         }
-        const jenisYtd = !operasi && !jenis && !bank && !padat && FCH.snkB !== 'ytd' && _skJenisPendapatan(f, nomorKuartal(f, akhirQ), (nomorKuartal(f, akhirQ) - 1) % 4 + 1);
+        const jenisYtd = !jenis && !bank && !padat && FCH.snkB !== 'ytd' && _skJenisPendapatan(f, nomorKuartal(f, akhirQ), (nomorKuartal(f, akhirQ) - 1) % 4 + 1, null, lembar);
         addN("rev", dariLaba ? "Laba sebelum pajak" : bank ? namaBunga : "Pendapatan", c0, rev, "p", 0);
 
         const stages = [];
@@ -12180,8 +12167,7 @@ function _skBuildDariRingkasan(code, isDetailed, lap) {
         const qFirst = f.labels[qIdxs[0]] || "";
         const qLast = f.labels[qIdxs[qIdxs.length - 1]] || "";
         const perLabel = FCH.snkB === 'ytd' && qIdxs.length === (nomorAkhir - 1) % 4 + 1 ? `${qIdxs.length === 4 ? 'FY' : qIdxs.length * 3 + 'M'}${String(qFirst).match(/\d{2}(?=\s*Q)/)?.[0] ?? ''} \u00b7 ${qIdxs.length === 4 ? 'setahun penuh' : 'sejak awal tahun'}` : qIdxs.length === 4 ? `TTM (${trQ(qFirst)}–${trQ(qLast)})` : qIdxs.length > 1 ? `${trQ(qFirst)}–${trQ(qLast)}` : `${trQ(qLast)} · kuartalan`;
-        return { N, L, per: perLabel + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, akhir: trQ(qLast), kuartal: qIdxs.length, bukaYtd: !!jenisYtd, sumberSegmen: operasi ? `Segmen operasi dari ${operasi.sumber}` + (operasi.kurs ? `, dirupiahkan dengan kurs yang sama seperti pendapatan di ringkasan, sekitar Rp${Math.round(operasi.kurs).toLocaleString('id-ID')} per dolar.` : '.')
-          : jenis ? 'Kolom paling kiri adalah jenis pendapatan dari catatan xlsx, bukan segmen operasi.' : jenisYtd ? 'Jenis pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : null,
+        return { N, L, per: perLabel + " \u00b7 Rp", dasar: dariLaba ? 'laba sebelum pajak' : bank ? namaBunga.toLowerCase() : null, ringkasan: true, padat, akhir: trQ(qLast), kuartal: qIdxs.length, bukaYtd: !!jenisYtd, sumberSegmen: jenis ? 'Kolom paling kiri adalah segmen pendapatan dari lembar rincian di xlsx.' : jenisYtd ? 'Segmen pendapatan emiten ini baru cocok untuk angka sejak awal tahun, buka YTD.' : null,
           kurang: dariLaba ? namaBunga.toLowerCase() : rinci === 2 ? namaBebanBunga.toLowerCase() : rinci === 1 ? 'laba operasional' : null };
       }
     }

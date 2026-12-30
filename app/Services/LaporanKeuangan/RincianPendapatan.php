@@ -14,6 +14,10 @@ class RincianPendapatan
 {
     public const COCOK = 'cocok';
 
+    private const BUNGA = ['pendapatan_bunga', 'pendapatan_pengelolaan_dana_oleh_bank_sebagai_mudharib'];
+
+    private const USAHA = ['penjualan_dan_pendapatan_usaha'];
+
     /**
      * @param  array<string, mixed>  $catatan  hasil "notes" dari pembaca xlsx
      * @param  array<string, float|null>  $labaRugi  kunci akun laba rugi => angka periode berjalan, seperti tertulis di file
@@ -22,9 +26,7 @@ class RincianPendapatan
     public static function susun(array $catatan, array $labaRugi): array
     {
         $bank = isset($catatan['pendapatan_bunga']);
-        $pendapatan = $bank
-            ? self::jumlahkan($labaRugi, ['pendapatan_bunga', 'pendapatan_pengelolaan_dana_oleh_bank_sebagai_mudharib'])
-            : self::jumlahkan($labaRugi, ['penjualan_dan_pendapatan_usaha']);
+        $pendapatan = self::jumlahkan($labaRugi, $bank ? self::BUNGA : self::USAHA);
         $calon = $bank ? ['pendapatan_bunga'] : ['pendapatan_jenis', 'pendapatan_sumber'];
         $terbaik = null;
         foreach ($calon as $k) {
@@ -131,17 +133,44 @@ class RincianPendapatan
         return preg_match('/\pL/u', $nama) ? mb_substr($nama, 0, 160) : null;
     }
 
-    /** @return list<array> rincian tiap laporan yang tayang, terbaru dulu, hanya yang jumlahnya sama dengan pendapatan di laba ruginya */
+    /** Rincian setahun sebelumnya dari kolom pembanding di file yang sama, dengan aturan yang sama. $labaRugi = angka pembanding di laba ruginya. */
+    public static function pembanding(array $catatan, array $labaRugi): array
+    {
+        return self::susun(array_map(fn ($x) => is_array($x) && isset($x['pembanding']) ? ['berjalan' => $x['pembanding']] + $x : $x, $catatan), $labaRugi);
+    }
+
+    /**
+     * Rincian tiap periode, terbaru dulu, hanya yang jumlahnya sama dengan pendapatan di laba ruginya. Satu periode bisa punya dua:
+     * dari laporannya sendiri, lalu dari kolom pembanding laporan setahun sesudahnya.
+     *
+     * @return list<array>
+     */
     public static function untuk(string $kode): array
     {
         if (!Schema::hasTable('fs_notes')) {
             return [];
         }
+        $laporan = DB::table('fs_notes as n')->join('fs_filings as f', 'f.id', '=', 'n.filing_id')->where('f.kode', $kode)->where('f.is_current_published', true)
+            ->get(['f.id', 'f.fiscal_year', 'f.quarter', 'f.currency', 'f.raw_scale', 'n.isi', 'n.hasil', 'n.rincian', 'n.total', 'n.pendapatan', 'n.lembar_rincian']);
+        $lalu = DB::table('fs_filing_sheets as s')->join('fs_source_lines as l', 'l.filing_sheet_id', '=', 's.id')->join('fs_account_identities as i', 'i.id', '=', 'l.account_identity_id')
+            ->join('fs_fact_values as v', 'v.source_line_id', '=', 'l.id')->whereIn('s.filing_id', $laporan->pluck('id'))->where('s.statement_type', 'income')->where('s.chosen', true)
+            ->whereIn('i.stable_key', [...self::BUNGA, ...self::USAHA])->where('v.is_comparative', true)->whereNotNull('v.raw_numeric')
+            ->get(['s.filing_id', 'i.stable_key', 'v.raw_numeric'])->groupBy('filing_id');
 
-        return DB::table('fs_notes as n')->join('fs_filings as f', 'f.id', '=', 'n.filing_id')->where('f.kode', $kode)->where('f.is_current_published', true)->where('n.hasil', self::COCOK)
-            ->get(['f.fiscal_year', 'f.quarter', 'f.currency', 'f.raw_scale', 'n.rincian', 'n.total', 'n.pendapatan', 'n.lembar_rincian'])
-            ->map(fn ($r) => ['periode' => $r->fiscal_year . '-' . (['Q1' => 1, 'Q2' => 2, 'Q3' => 3][$r->quarter] ?? 4), 'mata_uang' => $r->currency, 'satuan' => (int) $r->raw_scale ?: 1,
-                'jenis' => json_decode($r->rincian, true), 'total' => (float) $r->total, 'pendapatan' => (float) $r->pendapatan, 'lembar' => $r->lembar_rincian])
-            ->sortByDesc('periode')->values()->all();
+        $hasil = [];
+        foreach ($laporan as $r) {
+            $q = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3][$r->quarter] ?? 4;
+            $dasar = ['mata_uang' => $r->currency, 'satuan' => (int) $r->raw_scale ?: 1];
+            if ($r->hasil === self::COCOK) {
+                $hasil[] = ['periode' => "{$r->fiscal_year}-{$q}", 'asal' => 'laporan', 'jenis' => json_decode($r->rincian, true), 'total' => (float) $r->total, 'pendapatan' => (float) $r->pendapatan, 'lembar' => $r->lembar_rincian] + $dasar;
+            }
+            $c = self::pembanding(json_decode($r->isi, true) ?: [], ($lalu[$r->id] ?? collect())->pluck('raw_numeric', 'stable_key')->map(fn ($v) => (float) $v)->all());
+            if ($c['hasil'] === self::COCOK) {
+                $hasil[] = ['periode' => ($r->fiscal_year - 1) . "-{$q}", 'asal' => 'pembanding'] + array_diff_key($c, ['hasil' => 1]) + $dasar;
+            }
+        }
+        usort($hasil, fn ($a, $b) => [$b['periode'], $a['asal']] <=> [$a['periode'], $b['asal']]);
+
+        return $hasil;
     }
 }

@@ -37,4 +37,13 @@ class RincianPendapatanTest extends TestCase
             ['pendapatan_bunga' => 90.0, 'pendapatan_pengelolaan_dana_oleh_bank_sebagai_mudharib' => 10.0]);
         $this->assertSame(['cocok', ['Kredit yang diberikan', 'Pendapatan bunga lainnya', 'Pendapatan syariah lainnya']], [$r['hasil'], array_column($r['jenis'], 'nama')]);
     }
+
+    public function test_kolom_pembanding_dicocokkan_dengan_pendapatan_tahun_lalu(): void
+    {
+        $catatan = ['pendapatan_jenis' => ['lembar' => '3617000', 'berjalan' => [[7, 'Pendapatan dari jasa 1', 'Jasa', 60], [8, 'Pendapatan dari jasa 2', 'Baru', 40]], 'pembanding' => [[7, 'Pendapatan dari jasa 1', 'Jasa', 80]]], 'lain' => ['3999000' => 'Other income']];
+        $r = RincianPendapatan::pembanding($catatan, ['penjualan_dan_pendapatan_usaha' => 80.0]);
+        $this->assertSame(['cocok', [['nama' => 'Jasa', 'nilai' => 80.0]]], [$r['hasil'], $r['jenis']]);
+        $this->assertSame('jumlahnya beda', RincianPendapatan::pembanding($catatan, ['penjualan_dan_pendapatan_usaha' => 100.0])['hasil']);
+        $this->assertSame('pendapatan tidak ada', RincianPendapatan::pembanding($catatan, [])['hasil']);
+    }
 }
