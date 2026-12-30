@@ -2,12 +2,13 @@
 /**
  * Pengganti <select> di Terminal: tombol dengan menu kecil di bawahnya, supaya HP tidak membuka pemilih bawaannya.
  * Perilakunya mengikuti <select>: fokus tetap di tombol, panah, Home, End, Enter, Escape, dan ketik awal kata.
+ * `bintang` (kalau diisi) memberi tombol bintang di tiap pilihan; pemakainya yang menyimpan dan mengurutkannya.
  * `pilihan` berisi [nilai, teks]; nilai dikirim apa adanya, dan hanya kalau berubah.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue';
 
-const props = defineProps({ modelValue: { type: [String, Number], default: null }, pilihan: { type: Array, required: true }, nama: { type: String, required: true } });
-const emit = defineEmits(['update:modelValue']);
+const props = defineProps({ modelValue: { type: [String, Number], default: null }, pilihan: { type: Array, required: true }, nama: { type: String, required: true }, bintang: { type: Array, default: null } });
+const emit = defineEmits(['update:modelValue', 'bintang']);
 
 const JARAK = 4, TEPI = 8, TINGGI = 440;
 const id = useId(), tombol = ref(null), daftar = ref(null), buka = ref(false), sorot = ref(-1), letak = ref({}), wadah = ref('body');
@@ -71,7 +72,7 @@ onBeforeUnmount(() => { clearTimeout(jeda); tutup(); });
     <Teleport v-if="buka" :to="wadah">
       <div class="pilih-latar" @mousedown.prevent @click.stop="tutup"></div>
       <ul :id="`${id}-daftar`" ref="daftar" class="pilih-daftar" role="listbox" :aria-label="nama" :style="letak" @mousedown.prevent>
-        <li v-for="([v, t], i) in pilihan" :id="`${id}-${i}`" :key="v" role="option" :aria-selected="i === terpilih" :class="{ sorot: i === sorot }" @click.stop="ambil(i)" @mousemove="sorot = i">{{ t }}</li>
+        <li v-for="([v, t], i) in pilihan" :id="`${id}-${i}`" :key="v" role="option" :aria-selected="i === terpilih" :class="{ sorot: i === sorot }" @click.stop="ambil(i)" @mousemove="sorot = i">{{ t }}<button v-if="bintang" type="button" tabindex="-1" class="pilih-bintang" :aria-pressed="bintang.includes(v)" :aria-label="`Favoritkan ${t}`" @click.stop="emit('bintang', v)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z" /></svg></button></li>
       </ul>
     </Teleport>
   </button>
@@ -88,5 +89,7 @@ onBeforeUnmount(() => { clearTimeout(jeda); tutup(); });
 .pilih-daftar li.sorot{background:var(--panel-alt)}
 .pilih-daftar li[aria-selected=true]{color:var(--green);font-weight:600}
 .pilih-daftar li[aria-selected=true]::after{content:'';position:absolute;right:12px;top:50%;width:4px;height:8px;margin-top:-6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+.pilih-daftar li:has(.pilih-bintang){padding-right:64px}.pilih-bintang{position:absolute;right:28px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;width:32px;padding:0;border:0;background:none;color:var(--text-dim);cursor:pointer}
+.pilih-bintang svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}.pilih-bintang[aria-pressed=true]{color:#e0a940}.pilih-bintang[aria-pressed=true] svg{fill:currentColor}
 @media(pointer:coarse){.pilih-daftar{font-size:13px}.pilih-daftar li{padding-top:10px;padding-bottom:10px}}
 </style>

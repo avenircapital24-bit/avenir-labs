@@ -3,15 +3,20 @@
  * Titiknya disimpan sebagai { i: indeks bar, p: harga }, jadi gambar ikut bergeser dan menskala bersama grafik.
  * Gambar di panel indikator membawa kunci panelnya di `panel`, dan `p`-nya nilai indikator itu.
  */
+import { KUAS, kenaBentuk, LANJUT, lukisBentuk, pegangan } from './alat-lanjut.mjs';
+
+export { KUAS };
 export const ALAT = {
   trend: 'Garis tren', ray: 'Sinar', arrow: 'Panah', hline: 'Garis horizontal', hray: 'Sinar horizontal', vline: 'Garis vertikal',
   channel: 'Kanal paralel', pitch: 'Pitchfork', fib: 'Fibonacci retracement', fibext: 'Fibonacci extension',
   rect: 'Persegi panjang', ellipse: 'Elips', tri: 'Segitiga', brush: 'Kuas', text: 'Teks', measure: 'Ukur', range: 'Rentang harga',
+  ...Object.fromEntries(Object.entries(LANJUT).map(([k, v]) => [k, v.nama])),
 };
 /** Banyak titik yang dipasang pemakai; yang tidak disebut butuh dua. */
-export const TITIK = { hline: 1, hray: 1, vline: 1, text: 1, brush: 1, channel: 3, pitch: 3, tri: 3, fibext: 3 };
+export const TITIK = { hline: 1, hray: 1, vline: 1, text: 1, brush: 1, channel: 3, pitch: 3, tri: 3, fibext: 3, ...Object.fromEntries(Object.entries(LANJUT).filter(([, v]) => v.titik || v.kuas).map(([k, v]) => [k, v.titik ?? 1])) };
 /** Dikelompokkan seperti di bilah alat. */
-export const KELOMPOK = [['Garis', ['trend', 'ray', 'arrow', 'hline', 'hray', 'vline', 'channel', 'pitch']], ['Fibonacci', ['fib', 'fibext']], ['Bentuk', ['rect', 'ellipse', 'tri', 'brush']], ['Teks', ['text']], ['Ukur', ['measure', 'range']]];
+export const KELOMPOK = [['Garis', ['trend', 'ray', 'arrow', 'hline', 'hray', 'vline', 'channel', 'pitch']], ['Fibonacci', ['fib', 'fibext']], ['Posisi dan volume', ['long', 'short', 'avwap', 'frvp']],
+  ['Kuas dan panah', ['brush', 'highlighter', 'marker', 'markup', 'markdown', 'markleft', 'markright']], ['Bentuk', ['rect', 'rotrect', 'circle', 'ellipse', 'tri', 'path', 'polyline']], ['Teks', ['text']], ['Ukur', ['measure', 'range', 'daterange']]];
 
 const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1], FIBX = [0, 0.618, 1, 1.272, 1.618, 2, 2.618];
 const WARNA_FIB = ['#9aa5b1', '#ff5c72', '#ff9f43', '#22c98d', '#2fb5a5', '#4d9fff', '#9aa5b1'];
@@ -27,7 +32,8 @@ export function lukisGambar(alat, g, { pilih = false } = {}) {
   const sudut = d => () => d.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
   /** Diperpanjang sampai keluar layar, berapa pun dekatnya kedua titik. */
   const jauh = (a, b) => { const r = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = 8000 / r; return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
-  if (t === 'hline') garis({ x: 0, y: A.y }, { x: kanan, y: A.y });
+  if (LANJUT[t]) lukisBentuk(alat, g);
+  else if (t === 'hline') garis({ x: 0, y: A.y }, { x: kanan, y: A.y });
   else if (t === 'hray') garis(A, { x: Math.max(kanan, A.x), y: A.y });
   else if (t === 'vline') garis({ x: A.x, y: panel.top }, { x: A.x, y: dasar });
   else if (t === 'brush') { ctx.beginPath(); sudut(P)(); ctx.stroke(); }
@@ -62,19 +68,21 @@ export function lukisGambar(alat, g, { pilih = false } = {}) {
   else if (t === 'pitch') { const m = { x: (B.x + C.x) / 2, y: (B.y + C.y) / 2 }, d = { x: m.x - A.x, y: m.y - A.y }; garis(A, jauh(A, m)); [B, C].forEach(q => garis(q, jauh(q, { x: q.x + d.x, y: q.y + d.y }))); garis(B, C); }
   ctx.restore();
   if (!pilih || t === 'text') return;
-  ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = w; ctx.fillStyle = T.bg; (t === 'brush' ? [P[0], P.at(-1)] : P).forEach(q => { ctx.beginPath(); ctx.arc(q.x, q.y, g.lock ? 3 : 5, 0, 7); ctx.fill(); ctx.stroke(); }); ctx.restore();
+  ctx.save(); ctx.lineWidth = 1.6; ctx.strokeStyle = w; ctx.fillStyle = T.bg; (KUAS.has(t) ? [P[0], P.at(-1)] : LANJUT[t] ? pegangan(alat, g) : P).forEach(q => { ctx.beginPath(); ctx.arc(q.x, q.y, g.lock ? 3 : 5, 0, 7); ctx.fill(); ctx.stroke(); }); ctx.restore();
 }
 
 const jarakGaris = (x, y, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L)) : 0; return Math.hypot(x - a.x - t * dx, y - a.y - t * dy); };
 
 /** Gambar teratas di bawah penunjuk: { k, pegang } dengan pegang = titik yang dipegang atau -1. */
-export function kenaGambar({ xAt, yAt, kanan, panel }, daftar, x, y, tol, terpilih = null) {
+export function kenaGambar(alat, daftar, x, y, tol, terpilih = null) {
+  const { xAt, yAt, kanan, panel } = alat;
   if (y < panel.top || y > panel.top + panel.h) return null;
   const urut = daftar.map((_, k) => k).reverse(); if (terpilih != null && daftar[terpilih]) urut.unshift(terpilih);
   for (const k of urut) {
     const g = daftar[k], t = g.type; if (g.hide || (g.panel ?? null) !== (panel.kunci ?? null)) continue;
     const P = g.pts.map(q => ({ x: xAt(q.i), y: yAt(q.p) })), [A, B, C] = P, dekat = (a, b) => jarakGaris(x, y, a, b) <= tol;
-    if (t !== 'brush' && t !== 'text') for (let q = 0; q < P.length; q++) if (Math.hypot(x - P[q].x, y - P[q].y) <= tol + 3) return { k, pegang: q };
+    if (!KUAS.has(t) && t !== 'text') { const d = LANJUT[t] ? pegangan(alat, g) : P; for (let q = 0; q < d.length; q++) if (Math.hypot(x - d[q].x, y - d[q].y) <= tol + 3) return { k, pegang: q }; }
+    if (LANJUT[t]) { if (kenaBentuk(alat, g, x, y, tol, k === terpilih)) return { k, pegang: -1 }; continue; }
     const jauh = (a, b) => { const r = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: a.x + (b.x - a.x) * 8000 / r, y: a.y + (b.y - a.y) * 8000 / r }; };
     let kena = false;
     if (t === 'hline') kena = Math.abs(y - A.y) <= tol;

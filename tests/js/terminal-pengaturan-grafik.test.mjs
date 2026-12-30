@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BAGIAN, BAWAAN, DAFTAR, TEGAS, TEMPLAT_MAKS, WARNA, alasPekat, bacaTampilan, bacaTemplat, barisTampil, bawaan, gabungWarna, hapusTemplat, letakLabel, rapikan, simpanTampilan, simpanTemplat, teksTanggal, teksVolume, temaDengan, tintaDi, uraiWarna } from '../../resources/js/terminal/grafik/pengaturan.mjs';
+import { BAGIAN, BAWAAN, DAFTAR, TEGAS, TEMPLAT_MAKS, WARNA, alasPekat, warnaJarang, bacaTampilan, bacaTemplat, barisTampil, bawaan, gabungWarna, hapusTemplat, letakLabel, rapikan, simpanTampilan, simpanTemplat, teksTanggal, teksVolume, temaDengan, tintaDi, uraiWarna } from '../../resources/js/terminal/grafik/pengaturan.mjs';
 import { lukisCandle } from '../../resources/js/terminal/grafik/candle.mjs';
 
 const gudang = () => { const m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; return m; };
@@ -86,4 +86,9 @@ test('candle: badan, tepi, dan sumbu bisa berbeda warna atau dimatikan', () => {
   assert.deepEqual(rekam({ isi: true, tepi: false, sumbu: 'S' }), ['S,10,10,1,10', 'S,10,30,1,20', 'B,7,20,7,10']);
   assert.deepEqual(rekam({ isi: false, tepi: 'T', sumbu: false }), ['T,7,20,7,1', 'T,7,29,7,1', 'T,7,20,1,10', 'T,13,20,1,10']);
   assert.deepEqual(rekam({ isi: false, tepi: false, sumbu: 'S' }), ['S,10,10,1,40']);
+});
+
+test('warna garis baru memakai yang paling jarang dipakai', () => {
+  const p = ['a', 'b', 'c', 'd'], pakai = ['a', 'b'], hasil = []; for (let i = 0; i < 6; i++) { const w = warnaJarang(p, pakai); pakai.push(w); hasil.push(w); }
+  assert.deepEqual(hasil, ['c', 'd', 'a', 'b', 'c', 'd']);
 });

@@ -15,6 +15,8 @@ class ChartDrawingController extends Controller
         'trend', 'ray', 'arrow', 'hline', 'hray', 'vline',
         'channel', 'pitch', 'rect', 'range', 'ellipse', 'tri',
         'fib', 'fibext', 'brush', 'text', 'measure',
+        'long', 'short', 'avwap', 'frvp', 'daterange', 'highlighter', 'marker',
+        'markup', 'markdown', 'markleft', 'markright', 'rotrect', 'circle', 'path', 'polyline',
     ];
 
     /**

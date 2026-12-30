@@ -514,4 +514,19 @@ class ChartDrawingTest extends TestCase
             $this->assertEquals($set($n), ChartDrawing::where('symbol', $sym)->first()->indicators);
         }
     }
+
+    public function test_alat_lanjutan_diterima_dan_jenis_asing_ditolak(): void
+    {
+        $titik = [['t' => '2026-10-01', 'o' => 0, 'p' => 100], ['t' => '2026-10-05', 'o' => 0.4, 'p' => 110], ['t' => '2026-10-05', 'o' => 0.4, 'p' => 95]];
+        $jenis = ['long', 'short', 'avwap', 'frvp', 'daterange', 'highlighter', 'marker', 'markup', 'markdown', 'markleft', 'markright', 'rotrect', 'circle', 'path', 'polyline'];
+
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => array_map(fn ($t) => ['type' => $t, 'color' => '#4d9fff', 'pts' => $titik], $jenis)])
+            ->assertOk();
+        $this->assertSame($jenis, array_column(ChartDrawing::where('user_id', $this->userA->id)->where('symbol', 'BBCA')->firstOrFail()->drawings, 'type'));
+
+        $this->actingAs($this->userA)
+            ->putJson('/api/terminal/chart-drawings/BBCA', ['drawings' => [['type' => 'tidakada', 'pts' => $titik]]])
+            ->assertStatus(422);
+    }
 }

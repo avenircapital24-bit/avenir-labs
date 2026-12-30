@@ -14,6 +14,7 @@ import GambarTerpilih from './GambarTerpilih.vue';
 import Ikon from './Ikon.vue';
 import NavigasiGrafik from './NavigasiGrafik.vue';
 import PengaturanGrafik from './PengaturanGrafik.vue';
+import { bintang, tukarBintang } from './pakaiBintang';
 import { pakaiLukis, pakaiPenuh } from './pakaiLukis';
 import { pakaiTampilan } from './pakaiTampilan';
 import './grafik.css';
@@ -47,7 +48,8 @@ const diBawah = computed(() => tata.value.filter(t => t.id).map(t => ({ ...t, in
 const namaInterval = computed(() => INTERVAL.find(x => x[0] === keadaan.tf)?.[1] ?? '');
 const status = computed(() => (info.value ? { kiri: sisi.value[1], isi: { info: info.value, kode: keadaan.sym, interval: namaInterval.value, denganRupiah: true }, ind: inds.value.filter(x => x.on).slice(0, 2).map(x => ({ ...x, nilai: (nilai.value.get(x.id) || []).slice(0, 3) })) } : null));
 const ciri = computed(() => ({ jenis: atur.jenis, vol: inds.value.some(x => x.type === 'vol' && x.on), sme: false }));
-const pilihanJenis = JENIS.map(([k, t]) => [k, t]);
+/** Jenis berbintang di atas, sisanya menurut urutan biasa. */
+const pilihanJenis = computed(() => { const f = bintang.jenis.map(k => JENIS.find(j => j[0] === k)).filter(Boolean); return [...f, ...JENIS.filter(j => !f.includes(j))]; });
 
 function bacaInd(daftar) {
   inds.value = daftar.map(x => { const d = window.IND_DEFS[x.type]; return { id: x.id, type: x.type, on: x.on, color: x.color, pane: d.pane, atur: d.p.length > 0 || ['obv', 'ad'].includes(x.type), nama: d.abbr || d.name, isian: [...d.p.filter(p => !p.pilihan).map(p => x.params[p.k]), ...d.p.filter(p => p.pilihan && x.params[p.k] !== 0).map(p => p.pilihan.find(q => q[0] === x.params[p.k])?.[1])].join(' ') }; });
@@ -95,7 +97,7 @@ onBeforeUnmount(() => {
     <div class="gt-atas">
       <strong class="gt-kode">{{ keadaan.sym || '–' }}</strong>
       <div class="gt-seg" role="group" aria-label="Interval"><button v-for="[k, t] in INTERVAL" :key="k" type="button" :class="{ on: keadaan.tf === k }" :aria-pressed="keadaan.tf === k" :title="t" @click="G()?.interval(k)">{{ k }}</button></div>
-      <PilihMenu class="gt-jenis" nama="Jenis grafik" :model-value="atur.jenis" :pilihan="pilihanJenis" @update:model-value="gantiJenis" />
+      <PilihMenu class="gt-jenis" nama="Jenis grafik" :model-value="atur.jenis" :pilihan="pilihanJenis" :bintang="bintang.jenis" @bintang="tukarBintang('jenis', $event)" @update:model-value="gantiJenis" />
       <button id="avIndBtn" type="button" class="gt-t" aria-haspopup="dialog" title="Indikator"><Ikon n="indikator" /><span>Indikator</span></button>
       <span v-if="!hp" class="gt-sela"></span>
       <button v-if="!hp" type="button" class="gt-t" :disabled="!l.mundur" title="Urungkan" aria-label="Urungkan" @click="bagan.undo()"><Ikon n="undo" /></button>

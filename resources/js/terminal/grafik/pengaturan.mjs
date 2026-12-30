@@ -101,17 +101,17 @@ export function teksVolume(v) {
  * Isi dialognya. Satu baris: { t: nama, k: saklar atau pilihan, jenis, warna: [kunci warna], ket }.
  * `kalau(p)` menyembunyikan baris yang tidak berpengaruh ke grafik itu; `p` = { jenis, vol, sme, tampil }.
  */
-const candle = p => ['candle', 'hollow', 'heikin'].includes(p.jenis);
+const candle = p => ['candle', 'hollow', 'heikin', 'volcandle'].includes(p.jenis);
 export const BAGIAN = [
   { k: 'simbol', nama: 'Simbol', ikon: 'candle', isi: [
     { judul: 'Candle', kalau: candle },
-    { t: 'Warna menurut penutupan sebelumnya', k: 'lalu', jenis: 'saklar', ket: 'Bawaannya hijau kalau penutupan di atas pembukaan hari itu.', kalau: p => candle(p) || p.jenis === 'bars' || p.jenis === 'columns' },
+    { t: 'Warna menurut penutupan sebelumnya', k: 'lalu', jenis: 'saklar', ket: 'Bawaannya hijau kalau penutupan di atas pembukaan hari itu.', kalau: p => candle(p) || ['bars', 'hlcbars', 'columns'].includes(p.jenis) },
     { t: 'Badan', k: 'badan', jenis: 'saklar', warna: ['naik', 'turun'], kalau: candle },
     { t: 'Garis tepi', k: 'tepi', jenis: 'saklar', warna: ['tepiNaik', 'tepiTurun'], kalau: candle },
     { t: 'Sumbu', k: 'sumbu', jenis: 'saklar', warna: ['sumbuNaik', 'sumbuTurun'], kalau: candle },
-    { t: 'Naik dan turun', jenis: 'warna', warna: ['naik', 'turun'], kalau: p => !candle(p) && p.jenis !== 'columns' },
-    { t: 'Garis harga', jenis: 'warna', warna: ['garis'], ket: 'Selama kosong, warnanya mengikuti arah harga di layar.', kalau: p => ['line', 'step', 'area'].includes(p.jenis) },
-    { t: 'Tebal garis', k: 'tebal', jenis: 'pilih', kalau: p => ['line', 'step', 'area', 'baseline'].includes(p.jenis) },
+    { t: 'Naik dan turun', jenis: 'warna', warna: ['naik', 'turun'], kalau: p => !candle(p) && !['columns', 'highlow'].includes(p.jenis) },
+    { t: 'Garis harga', jenis: 'warna', warna: ['garis'], ket: 'Selama kosong, warnanya mengikuti arah harga di layar.', kalau: p => ['line', 'markers', 'step', 'area', 'hlcarea', 'highlow'].includes(p.jenis) },
+    { t: 'Tebal garis', k: 'tebal', jenis: 'pilih', kalau: p => ['line', 'markers', 'step', 'area', 'hlcarea', 'baseline'].includes(p.jenis) },
     { t: 'Batang volume', jenis: 'warna', warna: ['volNaik', 'volTurun'], kalau: p => p.vol || p.jenis === 'columns' },
     { judul: 'Harga' },
     { t: 'Desimal harga', k: 'desimal', jenis: 'pilih' },
@@ -210,3 +210,6 @@ export function simpanTemplat(akun, nama, isi) {
   return d.length <= TEMPLAT_MAKS && taruh(kunciUntuk('templat', akun), d) ? d : null;
 }
 export function hapusTemplat(akun, nama) { const d = bacaTemplat(akun).filter(x => x.nama !== nama); taruh(kunciUntuk('templat', akun), d); return d; }
+
+/** Warna palet yang paling jarang dipakai; kalau sama banyak, yang paling depan di palet. */
+export const warnaJarang = (palet, terpakai) => { const n = palet.map(c => terpakai.filter(x => x === c).length); return palet[n.indexOf(Math.min(...n))]; };

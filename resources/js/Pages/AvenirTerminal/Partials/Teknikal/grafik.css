@@ -26,6 +26,8 @@ html[data-theme=light] .terminal-page-wrapper .gt{--gt:#fff;--gt-k:rgba(16,25,20
 .gt-menu.bawah{top:auto;bottom:-4px}
 .gt-menu h4{margin:4px 8px 5px;color:var(--text-dim);font-size:10.5px;font-weight:600}
 .gt-alat .gt-menu button{justify-content:flex-start;gap:9px;width:100%;height:32px;padding:0 9px;color:var(--text);font-weight:500;white-space:nowrap}.gt-alat .gt-menu button.on{color:var(--green)}
+.gt-pil{display:flex}.gt-pil>button:first-child{flex:1;min-width:0}.gt-pil span{overflow:hidden;text-overflow:ellipsis}.gt-alat .gt-menu .gt-bin{flex:none;justify-content:center;width:30px;padding:0;color:var(--text-dim)}.gt-bin svg{width:15px;height:15px}.gt-alat .gt-menu .gt-bin[aria-pressed=true]{color:#e0a940}.gt-bin[aria-pressed=true] svg{fill:currentColor}
+.gt-ajak{padding:0 8px;color:var(--text);font-size:12px;white-space:nowrap}.gt-lepas .gt-usai{width:auto;padding:0 10px;color:var(--green)}
 .gt-wadah{position:relative;flex:1;min-width:0;overflow:hidden;background:var(--gt);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .gt-wadah canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.gt-wadah .gt-silang{pointer-events:none}
 .gt-pesan{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:20px;color:var(--text-dim);font-size:13px;text-align:center}
@@ -53,13 +55,16 @@ html[data-theme=light] .gt-ind .gt-nl b{filter:brightness(.72) saturate(1.3)}
 .gt.penuh .gt-badan{flex:1;height:auto}
 html.gt-penuh :is(#v-risk,#v-flow){animation:none !important;transform:none !important;will-change:auto !important}
 html.gt-penuh,html.gt-penuh body{overflow:hidden !important;overscroll-behavior:none}html.gt-penuh .mobile-bottom-nav{display:none !important}
+@media(min-width:769px) and (max-height:800px){.gt:not(.penuh) .gt-alat{padding:3px 0;gap:0}.gt:not(.penuh) .gt-alat>button,.gt:not(.penuh) .gt-kel>button:first-child,.gt:not(.penuh) .gt-lagi{height:31px}}
 @media(max-width:768px){
   .gt-atas{gap:0;height:44px;padding:0 4px 0 8px;overflow:hidden}.gt-kode{margin-right:4px;font-size:13px}
   .gt-atas button{height:36px;min-width:30px;padding:0 5px}.gt-atas .gt-jenis{max-width:108px;padding:0 6px}.gt-atas #avIndBtn span,.gt-sela{display:none}.gt-atas .gt-seg button{min-width:26px;padding:0 4px}
   .gt .ket-ikon{margin:0 4px 0 6px}
   .gt-badan{flex-direction:column;height:clamp(430px,64dvh,600px)}.gt.penuh .gt-badan{height:auto}
   .gt-alat{flex-direction:row;width:100%;height:42px;padding:0 4px;gap:0;border-right:0;border-bottom:1px solid var(--border);justify-content:space-between}
-  .gt-alat>button,.gt-kel>button:first-child{width:32px;height:38px}.gt-alat hr{width:1px;height:20px;margin:0 2px;border:0;border-left:1px solid var(--border)}.gt-alat .gt-lagi{display:none}
+  .gt-alat>button,.gt-kel>button:first-child{width:32px;height:38px}.gt-alat .gt-kel>button.semua{width:44px;gap:3px}.gt-kel>button.semua::after{content:'';width:5px;height:5px;margin-top:-3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.7}
+  .gt-menu.banyak{grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(400px,56dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.gt-menu.banyak h4{position:sticky;top:-4px;z-index:1;margin:0 -4px;padding:8px 12px 5px;background:var(--panel)}.gt-alat .gt-menu.banyak .gt-pil>button:first-child{padding:0 0 0 8px;gap:7px;font-size:12px;line-height:1.2;text-align:left;white-space:normal}.gt-alat .gt-menu .gt-bin{width:32px}
+ .gt-alat hr{width:1px;height:20px;margin:0 2px;border:0;border-left:1px solid var(--border)}.gt-alat .gt-lagi{display:none}
   .gt-alat .gt-kel{position:static}.gt-alat{position:relative}.gt-menu,.gt-menu.bawah{left:6px;top:46px;bottom:auto;display:grid;grid-template-columns:1fr 1fr;width:calc(100% - 12px)}.gt-menu h4{grid-column:1/-1}.gt-alat .gt-menu button{height:40px}.gt-menu.bawah{grid-template-columns:1fr}
   .gt-wadah{width:100%}.gt-leg{left:6px;top:5px;font-size:11px;line-height:16px}.gt-ohlc{gap:0 6px}.gt-ohlc .tgl{margin-right:40%}.gt-ohlc u{margin-left:5px}.gt-ind .gt-tb button{width:28px;height:18px}.gt-ind.sorot .gt-tb button{width:34px;height:28px}.gt-ind.sorot{min-height:28px}.gt-ind .gt-tb svg{width:15px;height:15px}.gt-ind.sorot .gt-tb svg{width:17px;height:17px}.gt-ind .gt-nl{gap:5px}
   .gt-lipat{height:20px;padding:0 6px 0 3px;font-size:10.5px !important}.gt-lipat::after{content:'';position:absolute;inset:-9px -10px}.gt-lepas{top:auto;bottom:32px;max-width:calc(100% - 12px)}.gt-lepas button{width:32px;height:36px}.gt-lepas .w{width:24px}

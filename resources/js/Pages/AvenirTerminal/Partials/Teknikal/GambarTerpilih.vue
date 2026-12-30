@@ -18,5 +18,6 @@ watch(() => props.l.teks, t => { if (t) nextTick(() => { isian.value?.focus({ pr
     <button type="button" :class="{ on: l.pilih.lock }" :title="l.pilih.lock ? 'Buka kunci' : 'Kunci gambar'" :aria-label="l.pilih.lock ? 'Buka kunci gambar' : 'Kunci gambar'" @click="l.ubah({ lock: !l.pilih.lock })"><Ikon :n="l.pilih.lock ? 'kunci' : 'buka'" /></button>
     <button v-if="!l.pilih.lock && !l.kunci" type="button" title="Hapus gambar" aria-label="Hapus gambar" @click="l.hapusPilihan()"><Ikon n="hapus" /></button>
   </div>
+  <div v-if="l.sambung" class="gt-lepas" role="toolbar" aria-label="Garis banyak titik"><span class="gt-ajak">{{ l.sambung < 2 ? 'Ketuk titik berikutnya' : `${l.sambung} titik` }}</span><button v-if="l.sambung > 1" type="button" class="gt-usai" @click="l.selesaiSambung()">Selesai</button></div>
   <form v-if="l.teks" class="gt-isian" @mousedown.self.prevent :style="{ left: `${Math.max(4, l.teks.x)}px`, top: `${l.teks.y > 60 ? l.teks.y - 54 : l.teks.y + 14}px` }" @submit.prevent="l.tutupTeks(true)"><input ref="isian" v-model="l.teks.isi" maxlength="200" placeholder="Tulis catatan" aria-label="Tulisan di grafik" @keydown.esc.stop="l.tutupTeks(false)"><button type="submit">Pasang</button></form>
 </template>
