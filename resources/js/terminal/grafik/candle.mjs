@@ -62,6 +62,21 @@ function candleBergaya(ctx, { kiri, tengah, yh, yl, atas, tinggi, badan, sumbu, 
   if (tepi) { kotak(tepi, kiri, atas, badan, sumbu); kotak(tepi, kiri, bawah - sumbu, badan, sumbu); kotak(tepi, kiri, atas, sumbu, tinggi); kotak(tepi, kiri + badan - sumbu, atas, sumbu, tinggi); }
 }
 
+/**
+ * Pembukaan pengganti untuk menggambar badan candle di hari yang pembukaannya tidak ada (`D.kosong`). Ringkasan Saham menulis
+ * nol di Open Price dan First Trade untuk papan Akselerasi, Pemantauan Khusus, dan saham yang tidak terbentuk harga pembukaannya,
+ * jadi badannya ditarik dari penutupan sebelumnya, dibatasi rentang hari itu. Hanya untuk gambar: keterangan O tetap kosong
+ * dan hitungan indikator tidak memakainya. null berarti digambar datar (harganya tidak bergerak, atau rentangnya tidak ada).
+ */
+export function bukaPengganti(D, i) {
+  const h = D.high[i], l = D.low[i]; if ((D.tanpaH?.[i] && D.tanpaL?.[i]) || !(h > l)) return null;
+  let j = i - 1; while (j >= 0 && !(D.close[j] > 0)) j--;
+  return j < 0 ? null : Math.min(h, Math.max(l, D.close[j]));
+}
+
+/** Harga tidak pernah di bawah nol: skala yang digeser atau diperlebar pemakai ditahan di nol, lebar rentangnya tetap. */
+export const tahanNol = (lo, hi) => (lo < 0 ? [0, hi - lo] : [lo, hi]);
+
 /** Kotak batang (volume, histogram) yang selebar dan setengah candle di atasnya. */
 export function lukisBatang(ctx, dpr, x, y0, y1, badan, warna) {
   const a = Math.round(Math.min(y0, y1) * dpr), b = Math.round(Math.max(y0, y1) * dpr);

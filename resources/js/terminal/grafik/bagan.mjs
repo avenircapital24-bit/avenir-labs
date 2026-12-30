@@ -8,7 +8,7 @@
  * Dua kanvas bertumpuk: `kanvas` untuk isi, dan satu lagi di atasnya hanya untuk garis silang,
  * supaya menggerakkan kursor tidak menggambar ulang seluruh grafik.
  */
-import { angkaBulat, dalamPiksel, lukisBatang, lukisCandle, tandaWaktu, ukuranCandle } from './candle.mjs';
+import { angkaBulat, bukaPengganti, dalamPiksel, lukisBatang, lukisCandle, tahanNol, tandaWaktu, ukuranCandle } from './candle.mjs';
 import { ALAT, kenaGambar, lukisGambar, TITIK } from './gambar.mjs';
 import { bawaan, letakLabel, rapikan, teksTanggal, temaDengan, tintaDi } from './pengaturan.mjs';
 
@@ -209,8 +209,9 @@ export function buatBagan(kanvas, opsi = {}) {
       dalamPiksel(ctx, () => {
         for (let i = a; i <= b; i++) {
           const c = X.c[i]; if (!(c > 0)) continue;
-          const tanpa = S.type !== 'heikin' && D.kosong?.[i], naik = S.type !== 'heikin' ? arahHari(i) : t.lalu ? c >= (tutupLalu(X.c, i) ?? c) : c >= X.o[i];
-          lukisCandle(ctx, dpr, { x: xAt(i), o: tanpa ? null : yAt(X.o[i]), h: yAt(X.h[i]), l: yAt(X.l[i]), c: yAt(c), badan, sumbu, warna: naik ? T.up : T.dn, jenis: S.type === 'bars' ? 'bar' : 'penuh', berongga: S.type === 'hollow' && !tanpa && c >= X.o[i], gaya: gaya && S.type !== 'bars' ? gaya[+naik] : null });
+          // jenis Bar menandai pembukaan dengan sirip kiri, jadi harga penggantinya tidak dipakai di sana
+          const tanpa = S.type !== 'heikin' && D.kosong?.[i], o = tanpa ? (S.type === 'bars' ? null : bukaPengganti(D, i)) : X.o[i], naik = S.type !== 'heikin' ? arahHari(i) : t.lalu ? c >= (tutupLalu(X.c, i) ?? c) : c >= X.o[i];
+          lukisCandle(ctx, dpr, { x: xAt(i), o: o == null ? null : yAt(o), h: yAt(X.h[i]), l: yAt(X.l[i]), c: yAt(c), badan, sumbu, warna: naik ? T.up : T.dn, jenis: S.type === 'bars' ? 'bar' : 'penuh', berongga: S.type === 'hollow' && o != null && c >= o, gaya: gaya && S.type !== 'bars' ? gaya[+naik] : null });
         }
       });
       return;
@@ -272,7 +273,7 @@ export function buatBagan(kanvas, opsi = {}) {
     const diLain = P.filter(q => q.lain.kiri && !q.lipat).map(q => q.lain.kiri), kedua = diLain.length ? Math.min(besar ? 110 : 74, Math.ceil(Math.max(...diLain.flatMap(q => [q.lo, q.hi, akhirDari(q.data)?.[1] ?? 0].map(v => ctx.measureText(q.fmt(v)).width).concat(ctx.measureText(q.nama || '').width)))) + 12) : 0;
     const [kiri, kanan] = balik() ? [utama, kedua] : [kedua, utama];
     if (Math.abs(kanan - S.kanan) > 3 || Math.abs(kiri - S.kiri) > 3 || !kiri !== !S.kiri || !kanan !== !S.kanan) { S.kanan = kanan; S.kiri = kiri; skalai(); }
-    kunciRasio(p);
+    kunciRasio(p); if (!S.logY) { [S.yMin, S.yMax] = tahanNol(S.yMin, S.yMax); p.lo = S.yMin; p.hi = S.yMax; }
 
     const K = S.kiri, L = ujung(), dasar = H() - BAWAH, [a, b] = dilihat();
     let alas = T.bg; if (tp.latar === 'gradasi') { alas = ctx.createLinearGradient(0, 0, 0, H()); alas.addColorStop(0, T.bg); alas.addColorStop(1, T.bg2); }
