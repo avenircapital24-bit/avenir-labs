@@ -7,6 +7,16 @@ class FinancialScalingService
     /** Pos penyusutan sering hanya ada di laporan tahunan, jadi boleh dibagi rata ke kuartalnya. */
     public const POS_PENYUSUTAN = ['depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total'];
 
+    /** Di atas ini P/E dan P/BV hanya masuk akal kalau labanya sudah dibagi seribu. Contoh 29 Des 2026: POLU 1.189 kali (penuh), SSMS 4.458 kali (ribuan). */
+    private const PER_WAJAR = 2300.0;
+    private const PBV_WAJAR = 100.0;
+
+    /** Di bawah Rp10 miliar, angka berlabel 'full' hampir pasti ribuan atau jutaan, jadi tidak diperiksa ulang. */
+    private const ACUAN_PENUH = 1e10;
+
+    /** Aset Rp300 T ke atas hanya dimiliki bank besar dan ASII, dan mereka melapor dalam jutaan. Jadi angka mentah sebesar ini bukan ribuan. */
+    private const BATAS_RIBUAN = 3e11;
+
     /**
      * Tentukan faktor pembagi (scale factor) untuk menormalisasi nilai keuangan
      * dari format input ke format standar sistem Avenir: MILIAR IDR.
@@ -164,6 +174,155 @@ class FinancialScalingService
     }
 
     /**
+     * Petunjuk satuan dari satu laporan berlabel 'full', dihitung seolah angkanya rupiah penuh:
+     * 'penuh'   laba dibagi laba per saham sama dengan jumlah saham, dan P/E-nya masuk akal.
+     * 'dibagi'  laba dibagi laba per saham hanya seperseribu jumlah saham atau kurang, jadi angkanya ribuan atau jutaan.
+     * 'mahal'   P/E dan P/BV dua-duanya terlalu besar. Biasanya ribuan (AKRA, laba per sahamnya ikut dibagi), tapi emiten yang harganya
+     *           sangat tinggi juga bisa begini (CLAY), jadi petunjuk ini kalah dari dua yang di atas.
+     * null      tidak ada petunjuk.
+     *
+     * Aset terhadap kapitalisasi saja tidak cukup: PGUN (rupiah penuh, harganya jauh di atas asetnya) terlihat sama dengan BVIC (bank kecil, ribuan).
+     */
+    public static function petunjukSatuan(object $r, ?float $kapitalisasiMiliar, ?float $saham): ?string
+    {
+        $laba = abs((float) (($r->net_profit_parent ?? null) ?: ($r->net_profit ?? 0)));
+        if (!$kapitalisasiMiliar || $kapitalisasiMiliar <= 0 || !$saham || $saham <= 0 || $laba == 0.0) {
+            return null;
+        }
+        $eps = abs((float) ($r->eps ?? 0));
+        $pangkat = $eps > 0 ? log10($laba / ($eps * $saham)) : null;
+        if ($pangkat !== null && $pangkat <= -2.5) {
+            return 'dibagi';
+        }
+        $kuartal = self::urutanLaporan($r) % 10;
+        if ($kapitalisasiMiliar / ($laba / 1e9 * 4 / $kuartal) > self::PER_WAJAR) {
+            $ekuitas = (float) ($r->total_equity ?? 0);
+
+            return $ekuitas > 0 && $kapitalisasiMiliar / ($ekuitas / 1e9) > self::PBV_WAJAR ? 'mahal' : null;
+        }
+
+        return $pangkat !== null && abs($pangkat) <= 1.2 ? 'penuh' : null;
+    }
+
+    /** Tahun dan kuartal sebagai satu angka yang bisa diurutkan, misalnya 20263. Laporan tahunan dihitung sebagai kuartal 4. */
+    private static function urutanLaporan(object $r): int
+    {
+        $q = strtolower((string) ($r->period_type ?? '')) === 'annual' ? 4 : (int) preg_replace('/\D/', '', (string) ($r->quarter ?? ''));
+
+        return (int) ($r->year ?? 0) * 10 + ($q >= 1 && $q <= 4 ? $q : 4);
+    }
+
+    /**
+     * Pembagi tiap laporan satu emiten, dengan kunci yang sama seperti $laporan. 'ragu' berarti satuannya tidak bisa dipastikan,
+     * jadi P/E dan P/BV-nya tidak boleh ditampilkan.
+     *
+     * Hanya laporan berlabel 'full' yang oleh determineScaleFactor dianggap bukan rupiah penuh yang diperiksa ulang. Yang lain tidak berubah.
+     * Laporan yang berurutan dengan aset sebesar itu juga pasti bersatuan sama (beda satuan berarti beda seribu kali), jadi diputuskan bersama
+     * supaya angka 12 bulan tidak mencampur satuan.
+     *
+     * @return array<int|string, array{skala: float, ragu: bool}>
+     */
+    public static function skalaLaporan(iterable $laporan, ?float $expectedCapOrEquity, ?float $kapitalisasiMiliar, ?float $saham): array
+    {
+        $hasil = $periksa = [];
+        foreach ($laporan as $k => $r) {
+            $acuan = abs((float) (($r->total_assets ?? 0) ?: (($r->total_equity ?? 0) ?: ($r->revenue ?? 0))));
+            $skala = self::determineScaleFactor($r->unit ?? null, $r->currency ?? 'IDR', $acuan, $expectedCapOrEquity);
+            $hasil[$k] = ['skala' => $skala, 'ragu' => false];
+            $mataUang = strtoupper((string) ($r->currency ?? 'IDR'));
+            if (strtolower(trim((string) ($r->unit ?? ''))) === 'full' && !str_contains($mataUang, 'USD') && !str_contains($mataUang, 'DOLLAR') && $acuan >= self::ACUAN_PENUH) {
+                $periksa[$k] = ['urutan' => self::urutanLaporan($r), 'acuan' => $acuan,
+                    // Kalau ribuan, asetnya jadi lebih dari seratus kali kapitalisasi. Itu tidak masuk akal, jadi pasti rupiah penuh.
+                    'petunjuk' => $skala >= 1e9 ? 'penuh' : self::petunjukSatuan($r, $kapitalisasiMiliar, $saham)];
+            }
+        }
+        foreach (self::putuskanSatuan($periksa) as $k => [$penuh, $ragu]) {
+            if ($hasil[$k]['skala'] < 1e9) {
+                $hasil[$k] = ['skala' => $penuh ? 1e9 : $hasil[$k]['skala'], 'ragu' => $ragu];
+            }
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Keputusan tiap laporan: [rupiah penuh?, masih ragu?].
+     *
+     * @param array<int|string, array{urutan: int, acuan: float, petunjuk: ?string}> $periksa
+     */
+    public static function putuskanSatuan(array $periksa): array
+    {
+        $hasil = $belum = [];
+        foreach (self::kelompokkan($periksa) as $kelompok) {
+            $isi = array_intersect_key($periksa, array_flip($kelompok));
+            $jumlah = array_count_values(array_filter(array_column($isi, 'petunjuk')));
+            $selisih = ($jumlah['penuh'] ?? 0) <=> ($jumlah['dibagi'] ?? 0);
+            // Satu kuartal yang labanya luar biasa bisa terlihat rupiah penuh, padahal kuartal lainnya jelas ribuan (SMRA, AKRA). Yang terbanyak yang dipakai.
+            if (!isset($jumlah['dibagi']) && ($jumlah['mahal'] ?? 0) > ($jumlah['penuh'] ?? 0) && isset($jumlah['penuh']) && max(array_column($isi, 'acuan')) < self::BATAS_RIBUAN) {
+                foreach ($kelompok as $k) $hasil[$k] = [false, false];
+                continue;
+            }
+            // Dalam ribuan, aset sebesar BATAS_RIBUAN berarti ratusan triliun.
+            if ($selisih !== 0 || max(array_column($isi, 'acuan')) >= self::BATAS_RIBUAN) {
+                foreach ($kelompok as $k) $hasil[$k] = [$selisih >= 0, false];
+            } else {
+                $belum[] = [$isi, isset($jumlah['mahal'])];
+            }
+        }
+        $penuh = array_intersect_key($periksa, array_filter($hasil, fn ($h) => $h[0]));
+
+        foreach ($belum as [$isi, $mahal]) {
+            $kali = self::kaliTerdekat($isi, $penuh);
+            if ($kali !== null && $kali >= 200 && $kali <= 5000) {
+                $putusan = [false, false];                 // Laporan sebelah yang rupiah penuh sekitar seribu kali lebih besar: di sini satuannya berganti.
+            } elseif ($kali !== null) {
+                $putusan = [true, true];                   // Emiten ini memang melapor rupiah penuh, tapi asetnya tidak bersambung dengan laporan sebelahnya.
+            } elseif ($mahal) {
+                $putusan = [false, false];
+            } else {
+                $putusan = [max(array_column($isi, 'acuan')) >= 1e11, true];
+            }
+            foreach ($isi as $k => $_) $hasil[$k] = $putusan;
+        }
+
+        return $hasil;
+    }
+
+    /** Berapa kali aset laporan rupiah penuh yang waktunya paling dekat, dibanding laporan di kelompok ini. */
+    private static function kaliTerdekat(array $isi, array $penuh): ?float
+    {
+        $dekat = null;
+        $ke = fn ($p) => intdiv($p['urutan'], 10) * 4 + $p['urutan'] % 10;
+        foreach ($isi as $a) {
+            foreach ($penuh as $b) {
+                $jarak = abs($ke($a) - $ke($b));
+                if ($dekat === null || $jarak < $dekat[0]) $dekat = [$jarak, $b['acuan'] / $a['acuan']];
+            }
+        }
+
+        return $dekat[1] ?? null;
+    }
+
+    /** Kelompokkan laporan yang asetnya bersambung dari kuartal ke kuartal (beda di bawah sepuluh kali dari laporan terakhir di kelompoknya). */
+    private static function kelompokkan(array $periksa): array
+    {
+        uasort($periksa, fn ($a, $b) => $a['urutan'] <=> $b['urutan']);
+        $kelompok = $ujung = [];
+        foreach ($periksa as $k => $p) {
+            $cocok = null;
+            foreach ($ujung as $n => $acuan) {
+                $jarak = abs(log10($p['acuan'] / $acuan));
+                if ($jarak < 1 && ($cocok === null || $jarak < $cocok[1])) $cocok = [$n, $jarak];
+            }
+            $n = $cocok[0] ?? count($kelompok);
+            $kelompok[$n][] = $k;
+            $ujung[$n] = $p['acuan'];
+        }
+
+        return $kelompok;
+    }
+
+    /**
      * Dapatkan kurs referensi USD ke IDR berdasarkan tahun dan kuartal/periode.
      * Mengembalikan Kurs Penutupan (Closing) untuk kompatibilitas.
      */
@@ -189,6 +348,84 @@ class FinancialScalingService
         $rates = CurrencyExchangeService::getQuarterRates((int)($year ?: 2026), $quarter, $period);
         return (float)$rates['avg'];
     }
+
+    /** Kurs bulat yang dulu dipakai menyimpan laporan dolar sebagai rupiah, per tahun laporan. Terbaca dari xlsx-nya: 15.000, 15.400, 15.800, lalu 16.000. */
+    public static function kursLama(int $tahun): float
+    {
+        return [2022 => 15000.0, 2023 => 15400.0, 2024 => 15800.0][$tahun] ?? ($tahun < 2022 ? 14500.0 : 16000.0);
+    }
+
+    /**
+     * Baris rupiah milik emiten pelapor dolar dikembalikan ke dolar, supaya semua kuartalnya dirupiahkan dengan kurs yang sama caranya.
+     * Tanpa ini neraca lama memakai kurs bulat dan neraca baru kurs penutupan, jadi asetnya terlihat naik sekitar 12% padahal hanya beda kurs.
+     *
+     * Kurs lama hanya dipakai kalau hampir semua angka di baris itu memang kelipatannya. Baris lain, dan angka lain di baris yang sama (misalnya capex
+     * dari sumber lain), dianggap sudah memakai kurs periodenya, jadi nilai rupiahnya tidak berubah.
+     *
+     * @param float|null $skala pembagi ke miliar rupiah dari skalaLaporan
+     */
+    public static function kembalikanDolar(object $r, ?float $skala): object
+    {
+        $d = clone $r;
+        $tahun = (int) ($r->year ?? 0);
+        $q = self::urutanLaporan($r) % 10;
+        $lama = self::kursLama($tahun);
+        $kurs = ['neraca' => CurrencyExchangeService::getQuarterRates($tahun, "Q{$q}")['closing'], 'arus' => CurrencyExchangeService::rataSejakAwalTahun($tahun, $q)];
+        $kali = 1e9 / ($skala ?: 1e9);
+        $bulat = function (float $v) use ($lama) {
+            $sisa = fmod(abs($v), $lama);
+
+            return min($sisa, $lama - $sisa) < 0.5;
+        };
+        $isi = array_filter(array_map(fn ($pos) => (float) ($r->$pos ?? 0) * $kali, array_combine($semua = array_merge(self::POS_NERACA, self::POS_ARUS), $semua)));
+        $barisLama = ($uji = array_diff_key($isi, ['capex' => 1, 'free_cash_flow' => 1])) && count(array_filter($uji, $bulat)) >= 0.8 * count($uji);
+        foreach ($isi as $pos => $v) {
+            $d->$pos = $v / ($barisLama && $bulat($v) ? $lama : $kurs[in_array($pos, self::POS_NERACA, true) ? 'neraca' : 'arus']);
+        }
+        foreach (['eps' => 'arus', 'bvps' => 'neraca'] as $pos => $jenis) {
+            if (isset($r->$pos) && is_numeric($r->$pos)) {
+                $d->$pos = (float) $r->$pos / ($barisLama ? $lama : $kurs[$jenis]);
+            }
+        }
+        if (isset($d->operating_cash_flow, $d->capex, $r->free_cash_flow)) {
+            $d->free_cash_flow = $d->operating_cash_flow - abs($d->capex);
+        }
+        $d->currency = 'USD';
+        $d->unit = 'full';
+
+        return $d;
+    }
+
+    /** Semua kolom emiten_financials yang berisi uang, tanpa angka per saham. */
+    public static function posUang(): array
+    {
+        return array_merge(self::POS_NERACA, self::POS_ARUS);
+    }
+
+    /** Kolom kumulatif sejak awal tahun: laba rugi dan arus kas. */
+    public static function posArus(): array
+    {
+        return self::POS_ARUS;
+    }
+
+    /** Kolom posisi akhir periode. */
+    public static function posNeraca(): array
+    {
+        return self::POS_NERACA;
+    }
+
+    private const POS_NERACA = [
+        'total_assets', 'cash_and_equivalents', 'inventory', 'accounts_receivable', 'receivables', 'current_assets', 'non_current_assets',
+        'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt', 'total_equity',
+    ];
+
+    private const POS_ARUS = [
+        'revenue', 'gross_profit', 'operating_profit', 'ebitda', 'ebitda_reported', 'profit_before_tax', 'net_profit', 'net_profit_parent',
+        'selling_expenses', 'general_admin_expenses', 'other_operating_income', 'other_operating_expenses', 'interest_expense', 'finance_income', 'finance_cost',
+        'share_profit_associate', 'share_profit_jv', 'final_tax_expense', 'other_non_operating_income', 'other_non_operating_expense',
+        'depreciation', 'depreciation_ppe', 'depreciation_rou', 'amortization_intangible', 'depletion', 'da_total',
+        'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow', 'capex', 'free_cash_flow',
+    ];
 
     /**
      * Konversi seluruh atribut keuangan objek record ke satuan MILIAR IDR.

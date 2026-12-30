@@ -6,7 +6,9 @@ use App\Http\Controllers\DeskBriefController;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\MyAvenir\Misi;
 use App\Models\User;
+use App\Services\CurrencyExchangeService;
 use App\Services\MyAvenir\DataAvenir;
+use App\Services\MyAvenir\KuartalAsli;
 use App\Services\Pasar\PemegangBawaan;
 use App\Services\Proyeksi\Teknikal;
 use Illuminate\Support\Carbon;
@@ -251,10 +253,8 @@ class DataAvenirTest extends CmsTestCase
 
     public function test_yang_gagal_dibaca_tidak_disebut_belum_ada(): void
     {
-        $this->mock(DeskBriefController::class, function ($m) {
-            $m->shouldReceive('emitenFinancials')->andThrow(new RuntimeException('uji'));
-            $m->shouldReceive('emitenProfileOwnership')->andReturn(['ownership' => ['holders' => []]]);
-        });
+        $this->mock(KuartalAsli::class, fn ($m) => $m->shouldReceive('untuk')->andThrow(new RuntimeException('uji')));
+        $this->mock(DeskBriefController::class, fn ($m) => $m->shouldReceive('emitenProfileOwnership')->andReturn(['ownership' => ['holders' => []]]));
         $k = $this->tanya('Ringkas SIDO')['lampiran'];
         $this->assertSame('Belum ada di data Avenir: daftar pemegang saham. Gagal dibaca: laporan keuangan. Coba tanya lagi sebentar lagi.', $k['catatan']);
     }
@@ -305,12 +305,16 @@ class DataAvenirTest extends CmsTestCase
         $this->assertEquals(41.7, $q['margin_bersih']);
     }
 
-    public function test_emiten_dolar_memakai_satuannya_sendiri(): void
+    /** Semua angka laporan ditampilkan dalam rupiah, dikonversi dengan kurs CMS */
+    public function test_emiten_dolar_ditampilkan_dalam_rupiah(): void
     {
         $this->laporan('ADRO', [[2026, 3, 1250e6, 400e6, 210e6]], ['currency' => 'USD', 'unit' => 'full']);
         $this->catatUlang();
-        $this->assertSame('US$ M', $this->data('ADRO')['fundamental']['satuan']);
-        $this->assertStringContainsString('pendapatan US$1,25 B, laba bersih US$210 M', $this->tanya('Laporan keuangan ADRO')['isi']);
+        $f = $this->data('ADRO')['fundamental'];
+        $kurs = CurrencyExchangeService::getQuarterRates(2026, 'Q3')['avg'];
+        $this->assertSame('Rp B', $f['satuan']);
+        $this->assertEqualsWithDelta([1.25 * $kurs, 0.21 * $kurs], [last($f['kuartal'])['pendapatan'], last($f['kuartal'])['laba_bersih']], 0.01);
+        $this->assertStringNotContainsString('US$', $this->tanya('Laporan keuangan ADRO')['isi']);
     }
 
     public function test_emiten_yang_berhenti_ditransaksikan_diberi_catatan(): void

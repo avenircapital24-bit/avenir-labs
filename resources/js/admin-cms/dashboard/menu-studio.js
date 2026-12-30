@@ -22,7 +22,7 @@ async function mintaStudio(ke, isi) {
   throw Object.assign(new Error(pesan || (r.status === 401 || r.status === 419 ? 'Sesi kamu habis. Muat ulang halaman, lalu masuk lagi.' : r.status === 429 ? 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.' : r.status === 404 ? 'Training Studio nggak bisa dibuka dari akun ini.' : 'Ada yang gagal di server. Coba lagi.')), { status: r.status });
 }
 function lupaKunci() { ST.kunci = ST.isi = null; delete DRAF['form:studiokunci']; }
-new MutationObserver(() => { if (!$('insp').dataset.key) lupaKunci(); }).observe($('insp'), { attributes: true, attributeFilter: ['data-key'] });
+new MutationObserver(() => { if ($('insp').dataset.key) return; if (ST.kunci || ST.isi) $('insp').querySelector('.body')?.replaceChildren(); lupaKunci(); }).observe($('insp'), { attributes: true, attributeFilter: ['data-key'] });
 /* Balasannya selalu keadaan terbaru, dan kasusnya kalau ada */
 function terimaStudio(d) {
   D.kel.studio = d.keadaan;

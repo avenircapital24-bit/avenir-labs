@@ -140,6 +140,12 @@ class CurrencyExchangeService
         return $results;
     }
 
+    /** Kurs untuk angka kumulatif sejak awal tahun: rata-rata dari kurs rata-rata tiap kuartalnya, sama dengan menu Finansial. */
+    public static function rataSejakAwalTahun(int $year, int $sampai): float
+    {
+        return array_sum(array_map(fn ($q) => self::getQuarterRates($year, "Q{$q}")['avg'], range(1, $sampai))) / $sampai;
+    }
+
     /**
      * Dapatkan kurs kuartal dari database atau fallback ke nilai standar.
      * Mengembalikan array ['closing' => float, 'avg' => float].

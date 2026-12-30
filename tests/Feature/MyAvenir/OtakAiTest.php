@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\MyAvenir;
 
-use App\Http\Controllers\DeskBriefController;
 use App\Models\MyAvenir\Misi;
 use App\Models\MyAvenir\Pesan;
 use App\Models\Setting;
 use App\Services\MyAvenir\AgenAvenir;
 use App\Services\MyAvenir\JatahAi;
+use App\Services\MyAvenir\KuartalAsli;
 use App\Services\MyAvenir\PenjagaJawaban;
 use App\Services\Pasar\PemegangBawaan;
 use Illuminate\Http\Client\ConnectionException;
@@ -410,7 +410,7 @@ class OtakAiTest extends CmsTestCase
 
     public function test_keuangan_gagal_dibaca_dikatakan(): void
     {
-        $this->mock(DeskBriefController::class, fn ($m) => $m->shouldReceive('emitenFinancials')->andThrow(new \RuntimeException('x')));
+        $this->mock(KuartalAsli::class, fn ($m) => $m->shouldReceive('untuk')->andThrow(new \RuntimeException('x')));
         $this->tiru($this->balas('', [['keuangan', ['kode' => 'SIDO']]]), $this->balas('Datanya gagal dibaca.'));
         $this->assertSame('Datanya gagal dibaca.', $this->tanya('laba SIDO')['teks']);
         $this->assertStringContainsString('gagal dibaca', $this->dikirim[1]->data()['messages'][3]['content']);
