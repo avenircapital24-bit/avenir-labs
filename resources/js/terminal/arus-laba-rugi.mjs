@@ -203,7 +203,7 @@ function ditambahSatuKata(a, b) {
 /**
  * Pendapatan per jenis dari catatan xlsx (kolom rev_segments). Catatannya kumulatif sejak awal tahun, jadi TTM dan satu kuartal dihitung dari
  * laporan yang sama seperti akunnya. Yang dipakai porsinya, dan tiap laporan harus cocok sendiri dengan pendapatannya. Jenis yang tidak ada
- * di satu laporan dihitung nol. Kalau hasil pengurangannya minus, misalnya karena namanya diganti, tidak ditampilkan. Paling banyak delapan jenis terbesar yang punya node sendiri, sisanya digabung.
+ * di satu laporan dihitung nol. Kalau hasil pengurangannya minus, misalnya karena namanya diganti, tidak ditampilkan. Tiap jenis punya node sendiri, hanya yang di bawah 0,5% (atau di luar 24 terbesar) yang digabung.
  * @param isi [{ segmen: [{name, value}], pendapatan, t: 1 | -1, lapor }] lapor = pendapatan dalam mata uang laporan, kalau pendapatan sudah dirupiahkan
  * @param ketat untuk campuran dua sumber yang namanya bisa ditulis beda: dua laporan yang masing-masing punya jenis di atas 2% yang tidak ada di laporan lain tidak disatukan
  * @returns [{ nama, porsi }] atau null
@@ -227,7 +227,7 @@ export function jenisPendapatan(isi, ketat = false) {
     (porsi < 0.005 ? kecil : besar).push({ nama: ada[0].nama, porsi });
   }
   besar.sort((a, b) => b.porsi - a.porsi);
-  kecil.push(...besar.splice(8));
+  kecil.push(...besar.splice(24));
   const sisa = 1 - besar.reduce((a, x) => a + x.porsi, 0), lain = besar.find(x => x.nama === 'Lainnya');
   if (sisa > 1e-6 && lain) lain.porsi += sisa;
   else if (sisa > 1e-6) besar.push({ nama: kecil.filter(x => x.porsi > 0).length === 1 ? kecil.find(x => x.porsi > 0).nama : 'Jenis lainnya', porsi: sisa });

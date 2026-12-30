@@ -12228,9 +12228,8 @@ function _skBaris(teks, maks) {
   return kata.reduce((a, x) => { const u = a.at(-1); if (u !== undefined && (u + ' ' + x).length <= maks) a[a.length - 1] = u + ' ' + x; else a.push(x); return a; }, []);
 }
 
-/* Susunan dari kiri ke kanan. Beban tiap tahap berselang-seling ke atas dan ke bawah, jadi di kolom mana pun sisi yang dilewati aliran selalu kosong
-   dan garisnya bisa melengkung penuh tanpa menabrak tulisan. Label ditaruh di sisi yang tidak dilewati aliran:
-   sumber di kolom pertama di kiri batangnya, ujung di kanan, dan yang mengalir terus di atas atau di bawah batangnya. */
+/* Susunan dari kiri ke kanan. Semua yang merah di atas jalur laba, pendapatan lain di bawahnya, jadi ruang di atas terpakai dan diagramnya pendek.
+   Label ditaruh di sisi yang tidak dilewati aliran: sumber di kolom pertama di kiri batangnya, ujung di kanan, dan yang mengalir terus di bawah batangnya. */
 function _skComputeLayout(m, o, savedPos) {
   const N = m.N.map(x => Object.assign({}, x));
   const L = m.L.map(l => l.slice());
@@ -12245,11 +12244,10 @@ function _skComputeLayout(m, o, savedPos) {
 
   const { main, isM } = _skNodeUtama(N, ins, outs, nc);
   const k = o.k / Math.max(...N.map(x => x.v)), first = Math.max(0, main.findIndex(x => x));
-  // Sisi beban tiap tahap: tahap ke-c adalah aliran dari kolom c-1 ke kolom c
-  const sisi = c => ((c - first) % 2 ? o.mulai : -o.mulai) || -1, tulis = arah => arah < 0 ? 'atas' : 'bawah';
+  const tulis = arah => arah < 0 ? 'atas' : 'bawah', merah = x => x.k === 'c';
   N.forEach(x => {
     x.h = Math.max(x.v * k, 1.5); x.x = null; x.y = null;
-    x.lb = !outs[x.id] ? 'kanan' : x.c === 0 && !isM[x.id] && first > 0 ? 'kiri' : tulis(-sisi(x.c + 1));
+    x.lb = !outs[x.id] ? 'kanan' : x.c === 0 && !isM[x.id] && first > 0 ? 'kiri' : 'bawah';
   });
   // Ruang yang dipakai label di atas dan di bawah batang
   const tLabel = (x) => (baris(x).length * 13.5 + 14) * fs, samping = (x) => Math.max(0, (tLabel(x) - x.h) / 2);
@@ -12263,13 +12261,15 @@ function _skComputeLayout(m, o, savedPos) {
   };
 
   const M0 = main[first], bukanUtama = (daftar, ujung) => (daftar || []).filter(l => !isM[l[ujung]]).map(l => by[l[ujung]]), urut = (a, b) => (a.o ?? 0) - (b.o ?? 0);
+  const melepas = main.map(M => !!M && bukanUtama(outs[M.id], 1).some(merah)), diAtas = x => merah(x) && !(outs[x.id] && melepas[x.c]);
   if (M0) M0.y = 0;
   for (let c = first + 1; c < nc; c++) {
     const M = main[c], P = main[c - 1];
     if (!M || !P) continue;
-    const keluar = bukanUtama(outs[P.id], 1).reduce((a, x) => a + x.v, 0), masuk = bukanUtama(ins[M.id], 0).reduce((a, x) => a + x.v, 0);
-    // Beban lepas dari satu sisi batang, pendapatan lain menempel di sisi seberangnya
-    M.y = sisi(c) < 0 ? P.y + Math.min(keluar, P.v) * k : P.y - masuk * k;
+    // Beban lepas dari sisi atas batang, pendapatan lain menempel di sisi bawahnya. Beban yang menambah rugi menempel di sisi atas,
+    // kecuali batang sekolomnya sendiri melepas beban ke atas (Defisit): di atas ia akan menghalangi garis beban itu.
+    const tebalMerah = d => d.filter(diAtas).reduce((a, x) => a + x.v, 0);
+    M.y = P.y + (Math.min(tebalMerah(bukanUtama(outs[P.id], 1)), P.v) - tebalMerah(bukanUtama(ins[M.id], 0))) * k;
   }
   if (M0 && first > 0) {
     const sumber = N.filter(x => x.c < first && x.y == null).sort(urut), tinggi = taruh(sumber, 0, 1), geser = M0.y + M0.h / 2 - (tinggi + gap) / 2;
@@ -12278,11 +12278,12 @@ function _skComputeLayout(m, o, savedPos) {
   for (let c = first; c < nc; c++) {
     const M = main[c]; if (!M) continue;
     for (const arah of [-1, 1]) {
-      // Dari batang utama ke luar: pendapatan lain yang masuk ke tahap berikutnya, lalu beban dari tahap ini
-      const masuk = sisi(c + 1) === -arah && main[c + 1] ? bukanUtama(ins[main[c + 1].id], 0).filter(x => x.c === c && x.y == null) : [];
-      const beban = sisi(c) === arah && c > first && main[c - 1] ? bukanUtama(outs[main[c - 1].id], 1).filter(x => x.y == null) : [];
+      // Dari batang utama ke luar: yang masuk ke tahap berikutnya, lalu yang keluar dari tahap sebelumnya
+      const sini = x => x.y == null && diAtas(x) === arah < 0;
+      const masuk = main[c + 1] ? bukanUtama(ins[main[c + 1].id], 0).filter(x => x.c === c && sini(x)) : [];
+      const beban = c > first && main[c - 1] ? bukanUtama(outs[main[c - 1].id], 1).filter(sini) : [];
       const dariDalam = d => { d.sort(urut); return arah < 0 ? d.reverse() : d; };
-      taruh([...dariDalam(masuk), ...dariDalam(beban)], arah < 0 ? M.y - ruang(M, -1) : M.y + M.h + ruang(M, 1), arah);
+      taruh([...dariDalam(masuk), ...dariDalam(beban)], arah < 0 ? M.y - ruang(M, -1) - (o.angkat?.[c] || 0) : M.y + M.h + ruang(M, 1), arah);
     }
   }
   // Yang tidak menempel ke batang utama (jarang) ditumpuk di bawah kolomnya
@@ -12301,12 +12302,13 @@ function _skComputeLayout(m, o, savedPos) {
   const kiri = 10 + Math.max(0, ...N.filter(x => x.lb === 'kiri').map(x => tw(x) + sela - 4));
   const lega = Math.max(0, (o.lebar || 0) - kiri - lebar.reduce((a, b) => a + b, 0)) / Math.max(nc - 1, 1);
   for (let c = 0; c < nc - 1; c++) lebar[c] += lega;
-  const layout = { N, L, by, ins, outs, isM, nc, W: 0, H, k, nw, fs, tw, baris, sela };
+  const layout = { N, L, by, ins, outs, isM, nc, kena: [], W: 0, H, k, nw, fs, tw, baris, sela };
   const pasang = () => { let x = kiri; lebar.forEach((l, c) => { N.forEach(n => { if (n.c === c) n.x = x; }); x += l; }); layout.W = Math.round(x); };
   pasang();
   // Kolom yang garisnya harus terlalu condong supaya bebas dari tulisan dilebarkan, bukan garisnya yang diluruskan
   for (let n = 0; n < 24; n++) {
-    const sesak = new Set(_skGaris(layout).filter(g => g.sisa > 0 || g.condong > 4).map(g => g.a.c));
+    const garis = _skGaris(layout), sesak = new Set(garis.filter(g => g.sisa > 0 || g.condong > 4).map(g => g.a.c));
+    layout.kena = garis.filter(g => g.sisa > 0).map(g => g.a.c);
     if (!sesak.size) break;
     sesak.forEach(c => { lebar[c] += 12; });
     pasang();
@@ -12361,7 +12363,7 @@ function _skGaris(layout) {
   // Berapa piksel garis ini masuk ke tulisan, dengan jarak aman 2 piksel
   const kena = ({ dekat, x0, x1, y0, y1, w, w1 }, [p, q]) => {
     let n = 0;
-    for (let t = .02; dekat.length && t < 1; t += .02) {
+    for (let t = .01; dekat.length && t < 1; t += .01) {
       const u = 1 - t, x = x0 + (x1 - x0) * (3 * u * u * t * p + 3 * u * t * t * (1 - q) + t * t * t), s = t * t * (3 - 2 * t), atas = y0 + (y1 - y0) * s, bawah = atas + w + (w1 - w) * s;
       for (const r of dekat) if (x > r.x0 - 1 && x < r.x1 + 2) n += Math.max(0, Math.min(bawah, r.y1 + 2) - Math.max(atas, r.y0 - 2));
     }
@@ -12427,14 +12429,39 @@ function _skSusun(m, jenis, tinggi, lebar) {
   const { maks: semuaMaks, rapat, ...dasar } = _SK_SUSUNAN[jenis];
   let pilih = null;
   for (const maks of semuaMaks) for (const [k, gap] of rapat) {
-    // Tahap pertama ke atas atau ke bawah, dipilih yang lebih pendek
-    const [r] = [-1, 1].map(mulai => { const o = { ...dasar, k, gap, maks, lebar, mulai }; return { o, l: _skComputeLayout(m, o, null) }; }).sort((a, b) => a.l.H - b.l.H);
+    const o = { ...dasar, k, gap, maks, lebar, angkat: {} }, r = { o, l: _skComputeLayout(m, o, null) };
+    // Beban tahap berikutnya naik terlalu curam dan masih menyentuh tulisan: beban di kolom itu dinaikkan sedikit supaya garisnya punya ruang
+    for (let n = 0; n < 6 && r.l.kena.length; n++) { for (const c of new Set(r.l.kena)) o.angkat[c] = (o.angkat[c] || 0) + 14 * o.fs; r.l = _skComputeLayout(m, o, null); }
     // Di desktop diagram yang lebih lebar dari kartunya diperkecil, jadi tingginya ikut mengecil
-    if (r.l.H * (lebar ? Math.min(1, lebar / r.l.W) : 1) <= tinggi) return r;
-    if (!pilih || r.l.H < pilih.l.H) pilih = r;
+    if (r.l.H * (lebar ? Math.min(1, lebar / r.l.W) : 1) <= tinggi && !r.l.kena.length) return r;
+    // Tidak ada yang muat: yang tulisannya bersih didahulukan, baru yang paling pendek
+    if (!pilih || (!r.l.kena.length === !pilih.l.kena.length ? r.l.H < pilih.l.H : pilih.l.kena.length)) pilih = r;
   }
   return pilih;
 }
+
+/* Lembar yang diunduh: kepala berisi emiten dan periodenya, diagram utuh, lalu catatan, sumber, dan logo di kaki. Diagram di halaman tidak ikut berubah.
+   logo = alamat data gambarnya; kosong berarti tulisan AvenirLabs saja. */
+function _skLembarUnduh({ isi, W, H, m, code, nama, isDark, logo }) {
+  const tepi = 24, w = Math.max(W, 560), lebar = w + 2 * tepi, latar = isDark ? '#070E0B' : '#FFFFFF', utama = isDark ? '#E8F2EB' : '#0F172A', redup = isDark ? '#A3BBAE' : '#475569', garis = isDark ? '#1E3326' : '#E2E8F0';
+  const tulis = (x, y, besar, tebal, warna, t, kanan) => `<text x="${x}" y="${y}" style="font-family:Inter,Arial,sans-serif;font-size:${besar}px;font-weight:${tebal};fill:${warna}"${kanan ? ' text-anchor="end"' : ''}>${_skEsc(t)}</text>`;
+  const catatan = [
+    m.ringkasan ? 'Dari ringkasan kuartalan, belum semua akun punya node.' : '',
+    m.N.some(x => / \*$/.test(x.l)) ? '* Akun ini kosong di salah satu laporan yang dijumlahkan.' : '',
+    m.kurs ? `Laporannya dalam dolar AS, dikonversi dengan kurs rata-rata Rp${Math.round(m.kurs).toLocaleString('id-ID')}.` : '',
+  ].filter(Boolean);
+  const atas = 84, bawah = atas + H + 12, kaki = bawah + catatan.length * 16 + 14, tinggi = kaki + 44;
+  const cap = logo ? `<image href="${logo}" x="${tepi}" y="${kaki + 13}" width="107" height="16"/>` : tulis(tepi, kaki + 27, 15, 700, utama, 'AvenirLabs');
+  return { lebar, tinggi, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${lebar}" height="${tinggi}" viewBox="0 0 ${lebar} ${tinggi}"><rect width="${lebar}" height="${tinggi}" fill="${latar}"/>`
+    + tulis(tepi, 38, 20, 700, utama, [code, nama].filter(Boolean).join(' \u00b7 ')) + tulis(tepi, 60, 13, 500, redup, `Arus Laba Rugi \u00b7 ${String(m.per).replace(/ \u00b7 Rp$/, '')} \u00b7 dalam rupiah`)
+    + `<svg x="${tepi + (w - W) / 2}" y="${atas}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${isi}</svg>` + catatan.map((t, n) => tulis(tepi, bawah + 12 + n * 16, 11, 400, redup, t)).join('')
+    + `<path d="M${tepi},${kaki}H${lebar - tepi}" stroke="${garis}" fill="none"/>${cap}` + tulis(lebar - tepi, kaki + 26, 11, 400, redup, 'Sumber: laporan keuangan emiten (IDX)', true) + '</svg>' };
+}
+function _skNamaUnduh(m, code, jenis) {
+  const ttm = /^TTM/.test(m.per);
+  return `${[code || 'emiten', 'arus-laba-rugi', ttm ? 'TTM' : '', ttm ? m.akhir : String(m.per).split(' ')[0]].filter(Boolean).join('-').replace(/[^\w-]+/g, '')}.${jenis}`;
+}
+const _skLogo = isDark => fetch(`/images/logo-navbar-${isDark ? 'dark' : 'light'}.png`).then(r => r.ok ? r.blob() : Promise.reject()).then(b => new Promise((ya, tidak) => { const f = new FileReader(); f.onload = () => ya(f.result); f.onerror = tidak; f.readAsDataURL(b); })).catch(() => '');
 
 // Susunan yang digeser pengguna, diingat per emiten, periode, dan tampilan selama halaman terbuka. Simpan menaruhnya di perangkat.
 const _skGeseran = new Map();
@@ -12451,11 +12478,11 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   // Di HP arahnya sama dengan desktop, dari kiri ke kanan. Kanvasnya lebih lebar dari layar supaya hurufnya terbaca, jadi digeser ke samping.
   // Ringkas menggabung tahap dan langsung muat selebar layar.
   const padat = isMobile && !!m.padat, nc = Math.max(...m.N.map(x => x.c)) + 1;
-  const lsKey = ['avn_sankey_susunan2', code || 'DEFAULT', isMobile ? 'hp' : 'desktop', FCH.snkB, _skViewMode].join('_');
+  const lsKey = ['avn_sankey_susunan3', code || 'DEFAULT', isMobile ? 'hp' : 'desktop', FCH.snkB, _skViewMode].join('_');
   const kunciGeser = lsKey;
   // Tinggi HP sementara; Detail di kartu disetel ulang di bawah begitu tinggi kartunya diketahui
   const susun = tinggi => isMobile ? _skSusun(m, padat ? 'ringkas' : 'hp', tinggi) : _skSusun(m, 'desktop', tinggi, opts.isFullscreen ? window.innerWidth - 20 : container.clientWidth || 1200);
-  let baseOpts = susun(opts.isFullscreen ? window.innerHeight - (isMobile ? 190 : 110) : isMobile ? 400 : 640).o;
+  let baseOpts = susun(opts.isFullscreen ? window.innerHeight - (isMobile ? 190 : 110) : isMobile ? 400 : 540).o;
   let savedPos = null;
   try { savedPos = JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch (e) {}
   if (_skGeseran.has(kunciGeser)) savedPos = { ...savedPos, ..._skGeseran.get(kunciGeser) };
@@ -12916,30 +12943,28 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     }
     else if (act === 'svg' || act === 'png') {
       // Yang diunduh selalu diagram utuh, bukan potongan yang sedang terlihat
-      const salinan = svg.cloneNode(true);
-      salinan.setAttribute('viewBox', `0 0 ${layout.W} ${layout.H}`); salinan.setAttribute('width', layout.W); salinan.setAttribute('height', layout.H);
-      salinan.removeAttribute('style');
+      const salinan = svg.cloneNode(true), nama = String(byCode.get(code)?.n || '');
       salinan.classList.remove('has-hover');
       salinan.querySelector('.sk-vp').removeAttribute('transform');
-      const ser = new XMLSerializer().serializeToString(salinan);
-      const blob = new Blob([ser], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      if (act === 'svg') {
-        const a = document.createElement('a'); a.href = url; a.download = `${code || 'sankey'}_income_flow.svg`; a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } else {
-        const img = new Image();
-        img.onload = () => {
-          const cv = document.createElement('canvas'); cv.width = layout.W * 2; cv.height = layout.H * 2;
-          const ctx = cv.getContext('2d');
-          ctx.fillStyle = isDark ? '#070E0B' : '#FFFFFF';
-          ctx.fillRect(0, 0, cv.width, cv.height);
-          ctx.drawImage(img, 0, 0, cv.width, cv.height);
-          const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `${code || 'sankey'}_income_flow.png`; a.click();
-          URL.revokeObjectURL(url);
-        };
-        img.src = url;
-      }
+      const isi = [...salinan.childNodes].map(x => new XMLSerializer().serializeToString(x)).join('');
+      const simpan = (blob) => {
+        const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = _skNamaUnduh(m, code, act); a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      };
+      const gambar = (alamat) => new Promise((ya, tidak) => { const i = new Image(); i.onload = () => ya(i); i.onerror = tidak; i.src = alamat; });
+      _skLogo(isDark).then(async (logo) => {
+        const { svg: lembar, lebar, tinggi } = _skLembarUnduh({ isi, W: layout.W, H: layout.H, m, code, nama, isDark, logo });
+        const berkas = new Blob([lembar], { type: 'image/svg+xml;charset=utf-8' });
+        if (act === 'svg') return simpan(berkas);
+        // Paling tajam 3 kali, dibatasi supaya kanvasnya tidak ditolak HP
+        const url = URL.createObjectURL(berkas), kali = Math.min(3, Math.sqrt(16e6 / (lebar * tinggi))), cv = document.createElement('canvas');
+        if (logo) await gambar(logo);
+        const i = await gambar(url);
+        cv.width = Math.round(lebar * kali); cv.height = Math.round(tinggi * kali);
+        cv.getContext('2d').drawImage(i, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        cv.toBlob(b => { if (b) simpan(b); }, 'image/png');
+      }).catch(() => {});
     }
   };
 

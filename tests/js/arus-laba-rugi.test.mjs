@@ -257,6 +257,30 @@ test('mesin: diagram mengalir ke samping dengan semua akun, garisnya melengkung 
   }
 });
 
+test('mesin: semua yang merah di atas jalur laba, pendapatan lain di bawahnya', () => {
+  const c = kotak();
+  for (const [nama, m] of semua) {
+    m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
+    const { l: t } = c._skSusun(m, nama.endsWith('HP') ? 'ringkas' : 'hp', 420), utama = Object.keys(t.isM).map(id => t.by[id]), melepas = x => (t.outs[x.id] || []).some(l => !t.isM[l[1]] && t.by[l[1]].k === 'c');
+    for (const x of t.N) {
+      const M = utama.find(u => u.c === x.c); if (t.isM[x.id] || !M || x.c < Math.min(...utama.map(u => u.c))) continue;
+      // Defisit masuk dari bawah: di atasnya lewat garis beban dari batang sekolomnya
+      const atas = x.k === 'c' && !(t.outs[x.id] && melepas(M));
+      assert.equal(x.y < M.y, atas, `${nama}: ${x.l} ${atas ? 'harus di atas' : 'harus di bawah'} ${M.l}`);
+    }
+  }
+});
+
+test('mesin: gambar unduhan berkepala emiten dan periode, berkaki sumber dan AvenirLabs, dan nama filenya jelas', () => {
+  const c = kotak(), m = { per: 'TTM (4Q25\u20133Q26) \u00b7 Rp', akhir: '3Q26', N: [{ l: 'Untung kurs *' }] }, isi = '<g id="isi"/>';
+  const u = c._skLembarUnduh({ isi, W: 900, H: 400, m, code: 'BUMI', nama: 'Bumi & Resources Tbk.', isDark: false, logo: '' });
+  for (const t of ['BUMI \u00b7 Bumi &amp; Resources Tbk.', 'Arus Laba Rugi \u00b7 TTM (4Q25\u20133Q26) \u00b7 dalam rupiah', 'Sumber: laporan keuangan emiten (IDX)', 'AvenirLabs', '* Akun ini kosong', isi]) assert.ok(u.svg.includes(t), t);
+  assert.ok(u.tinggi > 400 + 84 && u.lebar === 948); assert.ok(!u.svg.includes('ringkasan')); assert.ok(c._skLembarUnduh({ isi, W: 300, H: 200, m: { ...m, ringkasan: true }, code: 'BUMI', nama: '', isDark: true, logo: 'data:x' }).svg.includes('Dari ringkasan kuartalan'));
+  assert.equal(c._skNamaUnduh(m, 'BUMI', 'png'), 'BUMI-arus-laba-rugi-TTM-3Q26.png');
+  assert.equal(c._skNamaUnduh({ per: '9M26 \u00b7 sejak awal tahun \u00b7 Rp', akhir: '3Q26' }, 'BBCA', 'svg'), 'BBCA-arus-laba-rugi-9M26.svg');
+  assert.equal(c._skNamaUnduh({ per: '3Q26 \u00b7 kuartalan \u00b7 Rp', akhir: '3Q26' }, 'BBCA', 'png'), 'BBCA-arus-laba-rugi-3Q26.png');
+});
+
 // ---- jenis pendapatan dari catatan xlsx (rev_segments), kumulatif sejak awal tahun ----
 const jenis = (...x) => x.map(([name, value]) => ({ name, value })), bulat = x => x?.map(({ nama, porsi }) => [nama, Math.round(porsi * 1000) / 10]);
 
@@ -266,6 +290,8 @@ test('jenis pendapatan: porsi dari satu laporan, satuannya boleh beda kelipatan 
   assert.equal(jenisPendapatan([{ segmen: a, pendapatan: 1.02e6, t: 1 }]), null); assert.equal(jenisPendapatan([{ segmen: a, pendapatan: 5e6, t: 1 }]), null);
   assert.equal(jenisPendapatan([{ segmen: [], pendapatan: 1e6, t: 1 }]), null); assert.equal(jenisPendapatan([{ segmen: jenis(['Sawit', 1000]), pendapatan: 1000, t: 1 }]), null, 'satu jenis saja bukan rincian');
   assert.deepEqual(bulat(jenisPendapatan([{ segmen: jenis(['Alumina', 100], ['Emas', 800], ['ALUMINA', 100], ['Jumlah pendapatan', 1000]), pendapatan: 1000, t: 1 }])), [['Emas', 80], ['Alumina', 20]]);
+  // Dua belas jenis tampil semua, tidak digabung
+  assert.equal(jenisPendapatan([{ segmen: jenis(...[...'ABCDEFGHIJKL'].map(x => ['Produk ' + x, 100])), pendapatan: 1200, t: 1 }]).length, 12);
   // "Pendapatan jasa" bisa jenis tersendiri atau jumlah dari baris lain, dibedakan dari cocok tidaknya jumlahnya
   assert.deepEqual(bulat(jenisPendapatan([{ segmen: jenis(['Barang', 700], ['Pendapatan jasa', 300]), pendapatan: 1000, t: 1 }])), [['Barang', 70], ['Pendapatan jasa', 30]]);
   assert.deepEqual(bulat(jenisPendapatan([{ segmen: jenis(['Sewa', 700], ['Iklan', 300], ['Pendapatan jasa', 1000]), pendapatan: 1000, t: 1 }])), [['Sewa', 70], ['Iklan', 30]]);
