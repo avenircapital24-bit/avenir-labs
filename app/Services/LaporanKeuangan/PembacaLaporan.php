@@ -6,6 +6,7 @@ use App\Services\CurrencyExchangeService;
 use App\Services\DynamicFinancialStatementService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Laba rugi, neraca, dan arus kas satu emiten untuk menu Finansial Terminal, akun per akun seperti di xlsx IDX.
@@ -30,7 +31,10 @@ class PembacaLaporan
         $mataUang = in_array($mataUang, ['IDR', 'USD'], true) ? $mataUang : null;
         $cap = DB::table('fs_filings')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first();
 
-        return Cache::remember("laporan_keuangan_8_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        // Ringkasan mengisi periode yang xlsx-nya tidak ada, jadi simpanannya diperbarui juga kalau ringkasannya berubah.
+        $ringkas = Schema::hasTable('emiten_financials') ? DB::table('emiten_financials')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first() : null;
+
+        return Cache::remember("laporan_keuangan_9_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
@@ -41,7 +45,7 @@ class PembacaLaporan
             ->filter(fn ($f) => isset(self::URUT[$f->quarter]))
             ->sortByDesc(fn ($f) => $f->fiscal_year * 4 + self::URUT[$f->quarter])->values();
         if ($filing->isEmpty()) {
-            return ['kode' => $kode, 'ada_xlsx' => false, 'periode' => $periode];
+            return $this->tanpaXlsx($kode, $periode, $mataUang);
         }
 
         $mataUangBenar = MataUangLaporan::perFiling($kode);
@@ -51,9 +55,16 @@ class PembacaLaporan
         $this->luruskanLabaPerSaham($data);
         $asli = $filing->first()->currency;
         $tujuan = $mataUang ?? $asli;
+        // Diagram Arus Laba Rugi meminta tanpa mata uang dan menyusun akunnya sendiri dari xlsx, jadi di sana periodenya tidak ditambah.
+        $ringkasan = $mataUang ? LaporanRingkasan::baca($kode, $asli, $this->totalAset($data['balance'] ?? []), (bool) preg_match('/^[4568]/', (string) ($data['income'][0]['lembar'] ?? ''))) : null;
         $laporan = [];
         foreach (self::JENIS as $jenis) {
-            $laporan[$jenis] = $this->laporan($jenis, $data[$jenis] ?? [], $periode, $tujuan);
+            $laporan[$jenis] = $this->laporan($jenis, $data[$jenis] ?? [], $periode, $tujuan, $ringkasan);
+        }
+
+        // Hanya untuk diagram Arus Laba Rugi, yang meminta tanpa mata uang. Tabel di menu Finansial tetap persis isi xlsx-nya.
+        if ($periode === 'kumulatif' && !$mataUang && ($ttm = TtmRingkasan::susun($kode, $laporan['income'], $laporan['balance'], $asli))) {
+            $laporan['income_ttm'] = $ttm;
         }
 
         return [
@@ -65,7 +76,34 @@ class PembacaLaporan
             'terakhir' => self::label($filing->first()->fiscal_year, self::URUT[$filing->first()->quarter]),
             'jumlah_file' => $filing->count(),
             'laporan' => $laporan,
-        ] + ($asli === 'USD' && $tujuan === 'USD' && $periode === 'kumulatif' ? ['kurs' => $this->kursRata($laporan['income']['periode'])] : []);
+        ] + ($asli === 'USD' && $tujuan === 'USD' && $periode === 'kumulatif' ? ['kurs' => $this->kursRata([...$laporan['income']['periode'], ...($laporan['income_ttm']['periode'] ?? [])])] : []);
+    }
+
+    /** Emiten yang belum punya xlsx satu pun: semua periodenya dari ringkasan. */
+    private function tanpaXlsx(string $kode, string $periode, ?string $mataUang): array
+    {
+        $dasar = ['kode' => $kode, 'ada_xlsx' => false, 'periode' => $periode];
+        $keuangan = Schema::hasTable('master_stocks') && DB::table('master_stocks')->where('code', $kode)->where('sector', 'like', 'Financial%')->exists();
+        if (!$mataUang || !($ringkasan = LaporanRingkasan::baca($kode, null, [], $keuangan))->ada()) {
+            return $dasar;
+        }
+        $n = $ringkasan->terakhir();
+
+        return $dasar + ['mata_uang' => $mataUang, 'mata_uang_asli' => $ringkasan->mataUang, 'terakhir' => self::label(intdiv($n - 1, 4), ($n - 1) % 4 + 1), 'jumlah_file' => 0,
+            'laporan' => array_combine(self::JENIS, array_map(fn ($jenis) => $this->laporan($jenis, [], $periode, $mataUang, $ringkasan), self::JENIS))];
+    }
+
+    /** @return array<int, float> total aset tiap periode di neraca xlsx, termasuk kolom pembandingnya */
+    private function totalAset(array $neraca): array
+    {
+        $aset = [];
+        foreach ($neraca as $s) {
+            $r = $s['baris']['jumlah_aset'] ?? [];
+            $aset[$s['tahun'] * 4 + $s['q']] = $r['b'] ?? null;
+            $aset[($s['tahun'] - 1) * 4 + 4] ??= $r['c'] ?? null;
+        }
+
+        return array_filter($aset, fn ($v) => $v > 0);
     }
 
     /**
@@ -212,12 +250,12 @@ class PembacaLaporan
         }
     }
 
-    private function laporan(string $jenis, array $lembar, string $periode, string $tujuan): array
+    private function laporan(string $jenis, array $lembar, string $periode, string $tujuan, ?LaporanRingkasan $ringkasan = null): array
     {
-        if (!$lembar) {
+        if (!$lembar && !$ringkasan?->ada()) {
             return ['periode' => [], 'baris' => [], 'grafik' => [], 'kosong' => []];
         }
-        [$baris, $tabel] = $this->gabung($jenis, $lembar);
+        [$baris, $tabel] = $this->gabung($jenis, $lembar, $ringkasan);
         [$kolom, $kosong] = $this->kolom($jenis, $tabel, $periode);
         $kolom = array_slice($kolom, 0, self::MAKS[$periode]);
 
@@ -230,7 +268,8 @@ class PembacaLaporan
         }
         unset($r);
         $this->tahanYangTidakSebanding($baris, $kolom, $tabel, $jenis === 'income');
-        $baris = $this->tampak($baris, $jenis);
+        $dariRingkasan = array_keys(array_filter($kolom, fn ($p) => self::ringkasan($p, $tabel)));
+        $baris = $this->tampak($baris, $jenis, $dariRingkasan);
 
         return [
             'periode' => array_map(fn ($p) => $this->keterangan($p, $tabel, $jenis, $tujuan), $kolom),
@@ -238,7 +277,7 @@ class PembacaLaporan
                 + ($r['kurang'] ? ['kurang' => true] : []) + (isset($r['dihitung']) ? ['dihitung' => $r['dihitung']] : []) + ($r['tahan'] ? ['tahan' => $r['tahan']] : []) + (($r['waspada'] ?? []) ? ['waspada' => $r['waspada']] : []), $baris, array_keys($baris))),
             'grafik' => $this->grafik($jenis, $baris, count($kolom)),
             'kosong' => $kosong,
-            'tidak_seimbang' => $jenis === 'balance' ? $this->tidakSeimbang($baris, $kolom) : [],
+            'tidak_seimbang' => $jenis === 'balance' ? $this->tidakSeimbang($baris, array_diff_key($kolom, array_flip($dariRingkasan))) : [],
         ];
     }
 
@@ -246,7 +285,7 @@ class PembacaLaporan
      * Satukan daftar akun semua periode, urut seperti laporan terbaru; akun yang hanya ada di laporan lama masuk setelah tetangganya.
      * $tabel berisi angka tiap periode. Periode tanpa file sendiri diisi dari kolom pembanding laporan setahun sesudahnya dan ditandai.
      */
-    private function gabung(string $jenis, array $lembar): array
+    private function gabung(string $jenis, array $lembar, ?LaporanRingkasan $ringkasan = null): array
     {
         $urut = $info = $tabel = [];
         foreach ($lembar as $s) {
@@ -278,9 +317,10 @@ class PembacaLaporan
                 $tabel[$idx]['tambalan'] = $s['file'];
             }
         }
+        $info = $ringkasan?->lengkapi($jenis, $info, $tabel) ?? $info;
         krsort($tabel);
         foreach ($tabel as &$t) {
-            $t['tidak_pas'] = array_values(array_map(fn ($k) => $info[$k]['label'], array_filter(array_keys($kelompok), fn ($k) => array_intersect_key($kelompok[$k], $t['baris']) && !$this->pas($k, $kelompok[$k], $t['baris'], $t['skala']))));
+            $t['tidak_pas'] = isset($t['ringkasan']) ? [] : array_values(array_map(fn ($k) => $info[$k]['label'], array_filter(array_keys($kelompok), fn ($k) => array_intersect_key($kelompok[$k], $t['baris']) && !$this->pas($k, $kelompok[$k], $t['baris'], $t['skala']))));
         }
         unset($t);
 
@@ -372,6 +412,12 @@ class PembacaLaporan
         return [$kolom, $kosong];
     }
 
+    /** Kolom yang angkanya, atau pengurangnya, dari ringkasan. */
+    private static function ringkasan(array $p, array $tabel): bool
+    {
+        return isset($tabel[$p['idx']]['ringkasan']) || $p['kurangi'] !== null && isset($tabel[$p['kurangi']]['ringkasan']);
+    }
+
     private function nilai(string $k, array $r, array $p, array $tabel, string $jenis, string $tujuan): ?float
     {
         $t = $tabel[$p['idx']];
@@ -384,7 +430,8 @@ class PembacaLaporan
                 $v = $akhir ? $lalu[$akhir]['v'] : null;
             } elseif ($r['saat'] !== 'akhir') {
                 $w = $lalu[$k]['v'] ?? null;
-                $v = $v === null && $w === null ? null : ($v ?? 0) - ($w ?? 0);
+                // Kosong di ringkasan berarti tidak diketahui, bukan nol.
+                $v = $v === null && $w === null || ($v === null || $w === null) && self::ringkasan($p, $tabel) ? null : ($v ?? 0) - ($w ?? 0);
             }
         }
         if ($v === null) {
@@ -419,6 +466,9 @@ class PembacaLaporan
             foreach ($baris as $k => &$r) {
                 $v = $kini[$k]['v'] ?? null;
                 $w = $lalu[$k]['v'] ?? null;
+                if (($v === null) !== ($w === null) && self::ringkasan($p, $tabel)) {
+                    continue;
+                }
                 if ($r['saat'] === null && ($v === null) !== ($w === null) && ($v ?? $w) != 0) {
                     $r['tahan'][$i] = $w === null ? 'lalu' : 'kini';
                     $r['nilai'][$i] = null;
@@ -530,6 +580,9 @@ class PembacaLaporan
             'kolom' => $t['pembanding'] ? 'C' : 'B',
             'audit' => $t['audit'],
         ];
+        if (self::ringkasan($p, $tabel)) {
+            $k['ringkasan'] = true;
+        }
         if ($p['kurangi'] !== null) {
             $l = $tabel[$p['kurangi']];
             $k['dari'] = [($t['q'] * 3) . 'M ' . $t['tahun'], ($l['q'] * 3) . 'M ' . $l['tahun']];
@@ -550,7 +603,7 @@ class PembacaLaporan
     }
 
     /** Buang akun yang nol atau kosong di semua periode, lalu isi angka judul supaya tetap terbaca saat rinciannya ditutup. */
-    private function tampak(array $baris, string $jenis): array
+    private function tampak(array $baris, string $jenis, array $dariRingkasan = []): array
     {
         $pakai = [];
         foreach ($baris as $k => $r) {
@@ -588,6 +641,9 @@ class PembacaLaporan
                 $baris[$k]['dihitung'] = 'jumlah';
             } elseif (!array_filter($anak[$k], fn ($a) => $baris[$a]['eps'])) {
                 foreach ($baris[$k]['nilai'] as $i => $_) {
+                    if (in_array($i, $dariRingkasan, true)) {
+                        continue; // rinciannya tidak lengkap, jadi jumlahnya bukan jumlah kelompok ini
+                    }
                     // Pindahan di dalam kelompok saling menutup, jadi jumlahnya tetap benar selama kelompok itu ada di kedua laporan.
                     $isi = array_filter(array_map(fn ($a) => ($v = $baris[$a]['mentah'][$i]) === null ? null : ($baris[$a]['kurang'] ? -$v : $v), $anak[$k]), fn ($v) => $v !== null);
                     $baris[$k]['nilai'][$i] = $baris[$k]['mentah'][$i] = $isi ? array_sum($isi) : null;

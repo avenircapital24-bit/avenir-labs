@@ -48,7 +48,7 @@ async function muat(tk = kode.value) {
     const res = await fetch(alamat, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(String(res.status));
     const isi = await res.json();
-    if (isi.ada_xlsx) simpanan.set(alamat, isi);
+    if (isi.laporan) simpanan.set(alamat, isi);
     if (nomor === giliran) pasang(isi);
   } catch (e) {
     if (nomor === giliran) { gagal.value = true; data.value = null; }
@@ -59,7 +59,7 @@ async function muat(tk = kode.value) {
 function pasang(isi) {
   data.value = isi;
   // Laporan setahun penuhnya belum masuk: buka di Kumulatif, yang selalu berisi semua laporan yang ada. Sesudah itu pilihan pengguna yang diikuti.
-  if (isi.ada_xlsx && periode.value === 'tahunan' && dialihkan !== kode.value && !Object.values(isi.laporan).some(l => l.periode.length)) {
+  if (isi.laporan && periode.value === 'tahunan' && dialihkan !== kode.value && !Object.values(isi.laporan).some(l => l.periode.length)) {
     dialihkan = kode.value;
     periode.value = 'kumulatif';
     return;
@@ -178,14 +178,15 @@ function lihatAsal(b, i) {
   rinci.value = {
     nama: b.nama, periode: p.label, nilai: `${uangTampil.value} ${asli}`, asal,
     file: [p.file, p.file_lalu].filter(Boolean),
-    sel: !nomor && p.tambalan && b.peran !== 'HEADING' ? `Selnya kosong di file ini, diisi dari kolom pembanding ${p.tambalan}` : nomor ? `Lembar ${p.lembar}, sel ${p.kolom}${nomor}` : `Lembar ${p.lembar}`,
+    sel: p.ringkasan ? 'Dari ringkasan laporan keuangan, karena file xlsx periodenya tidak ada' : !nomor && p.tambalan && b.peran !== 'HEADING' ? `Selnya kosong di file ini, diisi dari kolom pembanding ${p.tambalan}` : nomor ? `Lembar ${p.lembar}, sel ${p.kolom}${nomor}` : `Lembar ${p.lembar}`,
     kurs: p.kurs ? `Kurs ${angka(p.kurs, 0)}${p.kurs_bawaan ? ' (perkiraan, kurs kuartal itu belum ada)' : ''}` : '',
     awas: peringatan(b, i),
   };
 }
 const catatan = computed(() => {
   const c = [], k = laporan.value.kosong ?? [], x = laporan.value.tidak_seimbang ?? [];
-  if (kolom.value.some(p => p.kolom === 'C')) c.push('* dari kolom pembanding di laporan setahun sesudahnya.');
+  if (kolom.value.some(p => p.kolom === 'C' && !p.ringkasan)) c.push('* dari kolom pembanding di laporan setahun sesudahnya.');
+  if (kolom.value.some(p => p.ringkasan)) c.push('° dari ringkasan, karena file xlsx-nya tidak ada. Akun yang tidak ada di ringkasan tampil -.');
   const isian = kolom.value.filter(p => p.tambalan).map(p => p.label);
   if (isian.length) c.push(`Sel yang kosong di file ${isian.join(', ')} diisi dari laporan setahun sesudahnya.`);
   const lepas = kolom.value.filter(p => p.tidak_pas && p.kolom === 'B').map(p => p.label);
@@ -315,8 +316,8 @@ onBeforeUnmount(() => { layarHp.removeEventListener('change', gantiLayar); penga
 
         <div v-else-if="!kolom.length" class="nodata">
           <template v-if="data?.sedang_dimasukkan">Laporan keuangan {{ kode }} sedang dimasukkan<span>Filenya sudah ada di arsip. Coba buka lagi nanti.</span><span v-if="data.catatan_admin">Hanya terlihat admin. {{ data.catatan_admin }}</span></template>
-          <template v-else-if="data?.ada_xlsx">Belum ada angka {{ periode }} untuk {{ kode }}<span>Pilih periode lain. {{ catatan.join(' ') }}</span></template>
-          <template v-else>Laporan keuangan {{ kode }} belum ada<span>File xlsx resminya dari IDX belum masuk, jadi tidak ada angka yang ditampilkan.</span></template>
+          <template v-else-if="data?.laporan">Belum ada angka {{ periode }} untuk {{ kode }}<span>Pilih periode lain. {{ catatan.join(' ') }}</span></template>
+          <template v-else>Laporan keuangan {{ kode }} tidak ada<span>Emiten ini belum punya data laporan keuangan di Terminal.</span></template>
         </div>
 
         <div v-else :class="{ 'fs-ganti': memuat }">
@@ -325,7 +326,7 @@ onBeforeUnmount(() => { layarHp.removeEventListener('change', gantiLayar); penga
               <thead>
                 <tr>
                   <th class="col-item">Akun ({{ mode === 'percent' ? '%' : uangTampil }})</th>
-                  <th v-for="p in kolom" :key="p.kunci" class="col-val" :title="p.file">{{ p.label }}{{ p.kolom === 'C' ? '*' : '' }}</th>
+                  <th v-for="p in kolom" :key="p.kunci" class="col-val" :title="p.file">{{ p.label }}{{ p.ringkasan ? '°' : p.kolom === 'C' ? '*' : '' }}</th>
                 </tr>
               </thead>
               <tbody>
