@@ -73,6 +73,23 @@ class CadanganDemoTest extends TestCase
         $this->assertSame(['db_uji_2026-12-03_100000.sql.gz', basename(trim($p->getOutput()))], $this->berkas());
     }
 
+    /** Disk dipakai bersama database Demo dan Live, jadi cadangannya tidak dimulai kalau sisanya kurang */
+    public function test_sisa_disk_yang_kurang_menghentikan_sebelum_cadangan_dimulai(): void
+    {
+        $this->tiruan('mysqldump', "touch $this->kerja/dijalankan; ".self::UTUH);
+        $this->lama('demo', 2);
+        foreach (['2999' => 1, 'x' => 1, '3072' => 0] as $sisa => $kode) {
+            $this->tiruan('df', "echo 'Filesystem 1048576-blocks Used Available Capacity Mounted'; echo '/dev/vda 50000 40000 $sisa 80% /'");
+            $p = $this->jalan(['buat', "$this->kerja/demo", 'db_uji']);
+            $this->assertSame($kode, $p->getExitCode(), $p->getErrorOutput());
+            $this->assertSame($kode === 0, file_exists("$this->kerja/dijalankan"));
+            if ($kode) {
+                $this->assertStringContainsString('PEMASANGAN DIHENTIKAN: sisa disknya', $p->getErrorOutput());
+                $this->assertSame(['db_uji_2026-12-01_100000.sql.gz', 'db_uji_2026-12-02_100000.sql.gz'], $this->berkas());
+            }
+        }
+    }
+
     public static function cadanganBuruk(): array
     {
         return [

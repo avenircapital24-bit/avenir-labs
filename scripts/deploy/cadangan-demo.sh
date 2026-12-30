@@ -3,7 +3,7 @@
 #
 #   cadangan-demo.sh buat <folder> <database>
 #       Membuat cadangan dan memeriksa isinya. Yang lolos ditulis lokasinya ke stdout, pesannya ke stderr.
-#       Kalau gagal, kosong, atau rusak: keluar dengan kode 1 dan cadangan lama tidak disentuh.
+#       Kalau sisa disk kurang dari MIN_SISA_MB, tidak dimulai. Kalau gagal, kosong, atau rusak: keluar dengan kode 1 dan cadangan lama tidak disentuh.
 #
 #   cadangan-demo.sh sebelum-migrasi <cadangan> <perintah artisan...>
 #       Kalau ada migrasi yang belum dijalankan, cadangannya dipindah ke folder sebelum-migrasi,
@@ -14,6 +14,7 @@ export LC_ALL=C
 SIMPAN_BIASA=${SIMPAN_BIASA:-2}
 SIMPAN_MIGRASI=${SIMPAN_MIGRASI:-5}
 MIN_BYTE=${MIN_BYTE:-1048576}
+MIN_SISA_MB=${MIN_SISA_MB:-3072} # Disknya dipakai bersama database Demo dan Live
 POLA_WAKTU='_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}\.sql\.gz'
 
 catat() { echo "[cadangan] $*" >&2; }
@@ -29,10 +30,13 @@ sisakan() {
 }
 
 buat() {
-    local folder=$1 database=$2 ukuran isi tujuan
+    local folder=$1 database=$2 ukuran isi tujuan sisa
     [[ $database =~ ^[A-Za-z0-9_]+$ ]] || batal "nama databasenya tidak dikenal."
     # Folder untuk langkah sebelum migrasi disiapkan di sini, selagi kode situs belum diganti
     { mkdir -p "$folder/sebelum-migrasi" && [ -w "$folder/sebelum-migrasi" ]; } || batal "folder cadangannya tidak bisa disiapkan."
+    sisa=$(df -Pm "$folder" | awk 'NR == 2 { print $4 }') || true
+    [[ $sisa =~ ^[0-9]+$ ]] || batal "sisa disknya tidak terbaca."
+    [ "$sisa" -ge "$MIN_SISA_MB" ] || batal "sisa disknya $sisa MB, minimal $MIN_SISA_MB MB."
     # Sisa proses yang terputus di tengah, misalnya pemasangannya dibatalkan
     find "$folder" -maxdepth 1 -type f -name '.proses-*' -mmin +120 -delete
     sementara=$(mktemp "$folder/.proses-XXXXXX") || batal "folder cadangannya tidak bisa ditulis."
