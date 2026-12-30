@@ -44,7 +44,7 @@ test('kartu menulis alasannya kalau FCF belum bisa dihitung, dan grafiknya kemba
   const Q = { labels: L, cfo: [100, 50, 80, 20], cfi: [-30, -10, -5, -40], cff: [], capex: [null, null, null, null], fcf: [null, null, null, null] };
   const r = gambar(Q);
   assert.equal(r.grafik, 'none');
-  assert.match(r.kepala, /capex\) BEEF belum ada/);
+  assert.match(r.kepala, /arus kas BEEF dari xlsx IDX belum masuk/);
   assert.match(gambar({ ...Q, capex: [null, 5, null, 5], fcf: [null, 45, null, 15] }, { b: 'ttm' }).kepala, /belum lengkap empat kuartal/);
   const operasi = gambar(Q, { m: 'cfo' });
   assert.equal(operasi.grafik, '');

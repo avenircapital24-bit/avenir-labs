@@ -11623,7 +11623,7 @@ function alasanFcfKosong(code, capex, ttm) {
   if ((capex || []).some(v => v != null)) {
     return `Capex ${code} belum lengkap ${ttm ? 'empat kuartal berurutan, jadi FCF setahun' : 'di kuartal yang ada arus kas operasinya, jadi FCF'} belum bisa dihitung.`;
   }
-  return `Angka belanja aset (capex) ${code} belum ada di data kami, jadi FCF belum bisa dihitung. Arus kas operasinya ada di pilihan Operasi.`;
+  return `Laporan arus kas ${code} dari xlsx IDX belum masuk atau tidak memuat belanja aset (capex), jadi FCF belum bisa dihitung. Arus kas operasinya ada di pilihan Operasi.`;
 }
 
 
@@ -11664,32 +11664,9 @@ function drawCashflow(code) {
     if (k === 'fcf') b.style.display = isBankEmiten ? 'none' : '';
   });
   if (isBankEmiten && FCH.cfM === 'fcf') FCH.cfM = 'all';
-  const computeFcf = (cfoArr, cfiArr, fcfArr, capexArr) => {
-    if (!cfoArr || isBankEmiten) return [];
-    return cfoArr.map((v, i) => {
-      if (v == null) return null;
-      const capexVal = (capexArr && capexArr[i] != null) ? Math.abs(capexArr[i]) : null;
-      const rawF = (fcfArr && fcfArr[i] != null) ? fcfArr[i] : null;
-      const cfiVal = (cfiArr && cfiArr[i] != null) ? cfiArr[i] : null;
-
-      // T9: FCF = CFO - Capex (tidak memakai CFO + seluruh CFI)
-      // Angka dari server dipakai kalau cocok dengan capex-nya, termasuk capex 0 dan kuartal yang capex-nya dikoreksi turun
-      if (rawF != null && capexVal != null && Math.abs(rawF - (v - capexArr[i])) <= 0.05) return rawF;
-      if (capexVal != null && capexVal > 0) {
-        return Math.round((v - capexVal) * 100) / 100;
-      }
-      if (rawF != null && (cfiVal == null || Math.abs(rawF - (v + cfiVal)) > 0.01) && Math.abs(rawF - v) > 0.01) {
-        return rawF;
-      }
-      return null;
-    });
-  };
-
-  const fcf = cfTTM
-    ? ((Q.fcf_ttm && Array.isArray(Q.fcf_ttm) && Q.fcf_ttm.length === L.length && Q.fcf_ttm.some((x, i) => x !== null && (cfo[i] == null || Math.abs(x - cfo[i]) > 0.01)))
-        ? Q.fcf_ttm.map((x, i) => i < 3 ? null : x)
-        : computeFcf(cfo, cfi, Q.fcf_ttm, Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods })))
-    : computeFcf(cfo, cfi, rawFcf, rawCapex);
+  // FCF dihitung server dari arus kas xlsx, operasi dan capex dari laporan yang sama. Tidak dihitung ulang di sini, karena CFO di ringkasan bisa beda satuan.
+  const kosong = L.map(() => null), pas = d => (d?.length === L.length ? d : kosong);
+  const fcf = isBankEmiten ? kosong : pas(cfTTM ? Q.fcf_ttm : rawFcf);
 
   let series, main, nama;
   if (FCH.cfM === 'cfo') { series = [{ type: 'bar', data: cfo, color: 'rgba(34,201,141,.8)' }]; main = cfo; nama = 'Arus kas operasi'; }
@@ -13604,25 +13581,10 @@ function ivFCF(code) {
 
   const cfoArr = (Q && Q.cfo && Q.cfo.length) ? Q.cfo : (F ? F.cfo || [] : []);
   const cfiArr = (Q && Q.cfi && Q.cfi.length) ? Q.cfi : (F ? F.cfi || [] : []);
-  const capexArr = (Q && Q.capex && Q.capex.length) ? Q.capex : (F ? F.capex || [] : []);
-  const fcfArr = (Q && Q.fcf && Q.fcf.length) ? Q.fcf : (F ? F.fcf || [] : []);
-
-  // Arus kas setahun dari empat kuartal berurutan yang terakhir lengkap, bukan kuartal kurang yang dikalikan
-  let i = ivLast(cfoArr.length ? cfoArr : fcfArr);
+  // FCF setahun terakhir yang sudah dihitung server dari arus kas xlsx
+  const ttm = Q?.fcf_ttm || F?.fcf_ttm || [], i = ivLast(ttm);
   if (i < 0) return null;
-
-  let cfo = null, cfi = null, capex = null, fcf = null;
-  for (; i >= 3 && fcf == null; i--) {
-    cfo = ttmPada(Q, cfoArr, i, Q.cfo_ttm);
-    cfi = ttmPada(Q, cfiArr, i, Q.cfi_ttm);
-    capex = ttmPada(Q, capexArr, i, Q.capex_ttm);
-    if (cfo != null && capex != null) {
-      fcf = cfo - Math.abs(capex);
-    } else if (Q.fcf_ttm?.[i] != null && (cfo == null || cfi == null || Math.abs(Q.fcf_ttm[i] - (cfo + cfi)) > 0.01)) {
-      fcf = Q.fcf_ttm[i];
-    }
-  }
-  i++;
+  const fcf = ttm[i], cfo = ttmPada(Q, cfoArr, i, Q.cfo_ttm), cfi = ttmPada(Q, cfiArr, i, Q.cfi_ttm);
 
   if (fcf == null || isNaN(fcf)) return null;
 

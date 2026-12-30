@@ -299,7 +299,6 @@ class LaporanKeuanganTest extends TestCase
     public function test_pengisian_otomatis_jalan_dengan_jeda_malam_dan_bisa_dimatikan(): void
     {
         $this->assertTrue(config('services.laporan_keuangan.isi_otomatis'));
-        $this->assertFalse(config('services.laporan_keuangan.isi_capex'), 'ringkasan yang sudah tampil tidak ditulis');
         $acara = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'fs:isi'));
         foreach (['18:20' => true, '18:25' => false, '19:10' => false, '19:59' => false, '20:05' => true, '02:00' => true] as $jam => $jalan) {
             $this->travelTo(\Illuminate\Support\Carbon::parse("2026-12-30 {$jam}:00", 'Asia/Jakarta'));

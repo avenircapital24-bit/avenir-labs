@@ -1229,6 +1229,7 @@ class BuildTerminalDataCommand extends Command
         };
 
         $isBank = strtolower(trim((string)($stock->sub_industry ?? ''))) === 'banks';
+        $arusKasBebas = \App\Services\LaporanKeuangan\ArusKasBebas::untuk($code);
 
         foreach ($allFinConverted as $f) {
             $yShort = substr((string)$f->year, -2);
@@ -1373,22 +1374,10 @@ class BuildTerminalDataCommand extends Command
             $cfoVal = $getStandaloneVal($f, 'operating_cash_flow');
             $cfiVal = $getStandaloneVal($f, 'investing_cash_flow');
             $cffVal = $getStandaloneVal($f, 'financing_cash_flow');
-            // Ada sumber yang menyimpan capex sebagai angka minus, jadi arahnya diambil dari angka kumulatifnya. Selisih antar kuartal sendiri boleh minus,
-            // misalnya saat laporan berikutnya mengoreksi capex yang sudah dilaporkan.
-            $capexVal = $getStandaloneVal($f, 'capex');
-            if ($capexVal !== null && (float)($f->capex ?? 0) < 0) {
-                $capexVal = -$capexVal;
-            }
-
-            // T9: Free Cash Flow (FCF) = CFO - |Capex| (tanpa fallback ke CFO + seluruh CFI). Capex 0 yang memang dilaporkan tetap dihitung.
-            if ($cfoVal !== null && $capexVal !== null) {
-                $fcfVal = round($cfoVal - $capexVal, 2);
-            } else {
-                $rawFcf = $getStandaloneVal($f, 'free_cash_flow');
-                $fcfVal = ($rawFcf !== null && $cfoVal !== null && abs($rawFcf - ($cfoVal + ($cfiVal ?? 0))) > 0.01)
-                    ? $rawFcf
-                    : null;
-            }
+            // Capex dan FCF hanya dari arus kas xlsx, dua-duanya dari laporan yang sama. Kuartal tanpa xlsx dibiarkan kosong.
+            $bebas = $arusKasBebas->kuartal((int) $f->year, $getQuarterNum($f));
+            $capexVal = $bebas ? round($bebas['capex'] / 1e9, 2) : null;
+            $fcfVal = $bebas ? round($bebas['fcf'] / 1e9, 2) : null;
 
             $rev[] = $revVal;
             $gp[] = $gpVal;
@@ -1529,12 +1518,8 @@ class BuildTerminalDataCommand extends Command
             $cfoT = $calcTTMField('operating_cash_flow', $k);
             $cfiT = $calcTTMField('investing_cash_flow', $k);
             $cffT = $calcTTMField('financing_cash_flow', $k);
-            $capexT = $calcTTMField('capex', $k);
-            if ($cfoT !== null && $capexT !== null) {
-                $fcfT = round($cfoT - abs($capexT), 2);
-            } else {
-                $fcfT = $calcTTMField('free_cash_flow', $k);
-            }
+            $bebasT = $arusKasBebas->ttm((int) $allFinConverted[$k]->year, $getQuarterNum($allFinConverted[$k]));
+            $fcfT = $bebasT ? round($bebasT['fcf'] / 1e9, 2) : null;
 
             $revTTM[]    = ($rT !== null && $rT > 0) ? $rT : null;
             $niTTM[]     = $nT;
@@ -1702,7 +1687,7 @@ class BuildTerminalDataCommand extends Command
             $annCfo[] = $af->operating_cash_flow;
             $annCfi[] = $af->investing_cash_flow;
             $annCff[] = $af->financing_cash_flow;
-            $annCapex[] = $af->capex;
+            $annCapex[] = ($bebasA = $arusKasBebas->tahunan((int) $af->year)) ? round($bebasA['capex'] / 1e9, 2) : null;
             $annEps[] = $isOriginallyUsd && $shares > 0 && end($annPo) !== null ? round(end($annPo) * 1e9 / $shares, 2)
                 : ((isset($af->eps) && $af->eps !== null) ? round((float)$af->eps * $annAvgRate, 2) : null);
             $annBvps[] = (isset($af->bvps) && $af->bvps !== null) ? round((float)$af->bvps * $annClosingRate, 2) : null;

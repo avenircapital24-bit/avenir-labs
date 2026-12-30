@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Services\LaporanKeuangan\PengisiCapex;
 use App\Services\LaporanKeuangan\PengisiLaporan;
 use Illuminate\Console\Command;
 
@@ -17,7 +16,7 @@ class IsiLaporanKeuanganCommand extends Command
 
     protected $description = 'Isi laporan keuangan menu Finansial Terminal dari file xlsx IDX yang sudah ada (unggahan admin, arsip R2, arsip Google Drive). Aman diulang.';
 
-    public function handle(PengisiLaporan $pengisi, PengisiCapex $capex): int
+    public function handle(PengisiLaporan $pengisi): int
     {
         if (!$pengisi->tersedia()) {
             $this->warn('Tabel laporan keuangan belum ada, jalankan php artisan migrate dulu.');
@@ -41,10 +40,6 @@ class IsiLaporanKeuanganCommand extends Command
             $this->info('File baru di antrean: ' . json_encode($pengisi->daftar($kabar, $sumber)));
         }
         $this->info('Hasil: ' . json_encode($pengisi->kerjakan(max(1, (int) $this->option('detik')), strtoupper((string) $this->option('kode')) ?: null, $kabar)));
-        // Capex dan FCF di tab Fundamental mengubah angka ringkasan yang sudah tampil, jadi bawaannya tidak ikut. Jalankan `financials:isi-capex` sendiri.
-        if (config('services.laporan_keuangan.isi_capex') && ($baru = $pengisi->kodeBaru())) {
-            $this->info('Capex: ' . json_encode($capex->isi($baru)));
-        }
 
         return self::SUCCESS;
     }
