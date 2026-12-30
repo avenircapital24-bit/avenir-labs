@@ -53,6 +53,12 @@ import Keterangan from './Keterangan.vue';
         </div>
       </section>
 
+      <section id="pfUboCard" style="display:none" aria-labelledby="pf-ubo-title">
+        <div class="profile-judul"><h2 id="pf-ubo-title">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</h2><span id="pfUboKet" hidden><Keterangan nama="cara membaca pemilik manfaat akhir" isi="pfUboKetIsi" /></span></div>
+        <p id="pfUboMeta"></p>
+        <div id="pfUboContent"></div>
+      </section>
+
       <section class="profile-group" aria-labelledby="pf-subsidiaries-title">
         <div class="profile-judul"><h2 id="pf-subsidiaries-title">Anak Usaha dan Perusahaan Asosiasi</h2><span id="pfKosongEntitas" hidden><Keterangan nama="bagian kosong di anak usaha" isi="pfKosongEntitasIsi" /></span></div>
         <p id="pfChecked"></p>
@@ -72,12 +78,6 @@ import Keterangan from './Keterangan.vue';
           <h3>Sudah dilepas</h3>
           <div id="pfDivested"></div>
         </div>
-      </section>
-
-      <section id="pfUboCard" style="display:none" aria-labelledby="pf-ubo-title">
-        <div class="profile-judul"><h2 id="pf-ubo-title">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</h2><span id="pfUboKet" hidden><Keterangan nama="cara membaca pemilik manfaat akhir" isi="pfUboKetIsi" /></span></div>
-        <p id="pfUboMeta"></p>
-        <div id="pfUboContent"></div>
       </section>
 
       <section aria-labelledby="pf-peers-title">

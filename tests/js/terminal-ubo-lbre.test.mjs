@@ -53,3 +53,9 @@ test('tanpa UBO dan tanpa porsi tidak dikarang', () => {
 });
 
 test('tanpa data, tanda serunya ikut hilang', () => assert.equal(gambar(null).pfUboKet.hidden, true));
+
+test('panel UBO di atas anak usaha, bagian lain tetap di urutannya', () => {
+  const vue = fs.readFileSync(new URL('../../resources/js/Pages/AvenirTerminal/Partials/TabProfile.vue', import.meta.url), 'utf8');
+  assert.deepEqual([...vue.matchAll(/<h2 id="(pf-[\w-]+)"/g)].map(m => m[1]),
+    ['pf-summary-title', 'pf-company-title', 'pf-ownership-title', 'pf-management-title', 'pf-ubo-title', 'pf-subsidiaries-title', 'pf-peers-title']);
+});
