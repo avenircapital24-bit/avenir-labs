@@ -927,6 +927,7 @@ class DeskBriefController extends Controller
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
             $profile = ['segments' => [], 'management' => []];
+            $periods = [];
             if ($stock) {
                 $financial = DB::table('emiten_financials')->where('kode', $symbol)
                     ->where('period_type', 'Quarterly')->whereNotNull('rev_segments')
@@ -989,6 +990,9 @@ class DeskBriefController extends Controller
                 ];
             }
 
+            // Baris manual yang kosong tidak menampilkan apa-apa, jadi tidak menghalangi isi dari LBRE.
+            $adaManual = (bool) array_filter(array_diff_key($manualData ?? [], ['ticker' => 1, 'ubo_source' => 1, 'pdf_name' => 1, 'updated_at' => 1]));
+
             $latestSnapshot = DB::table('ownership_snapshots')
                 ->orderBy('period_date', 'desc')
                 ->orderBy('id', 'desc')
@@ -1001,6 +1005,7 @@ class DeskBriefController extends Controller
 
             $disk = Storage::disk('public');
             // ponytail: batasi baca arsip per cache miss; indeks snapshot per emiten jika perlu riwayat lebih lama.
+            $semuaEdges = null;
             $snapshots = DB::table('ownership_snapshots')->whereNotNull('file_path')
                 ->orderByDesc('period_date')->orderByDesc('id')->limit(12)->get();
             foreach ($snapshots as $snapshot) {
@@ -1008,6 +1013,7 @@ class DeskBriefController extends Controller
                 $jsonData = json_decode($disk->get($snapshot->file_path), true);
                 $edges = $jsonData['edges'] ?? [];
                 if (!is_array($edges)) continue;
+                $semuaEdges ??= $edges ?: null;
 
                 $symbolEdges = array_filter($edges, function($e) use ($symbol) {
                     return (isset($e['ticker']) && strtoupper($e['ticker']) === $symbol)
@@ -1093,6 +1099,7 @@ class DeskBriefController extends Controller
                 'profile' => $profile,
                 'profileDetail' => app(\App\Services\EmitenProfileService::class)->detail($symbol),
                 'manualInput' => $manualData,
+                'uboLbre' => $adaManual || !is_array($periods) ? null : $this->uboDariLbre($symbol, $periods, $semuaEdges ?? [], $holders),
                 'peers' => $peersArr,
                 'ownership' => [
                     'asof' => $asof,
@@ -1114,6 +1121,45 @@ class DeskBriefController extends Controller
         }
 
         return $cachedData;
+    }
+
+    /** UBO dan alur pengendali dari LBRE. Isian manual di Ownership selalu menang, jadi ini hanya untuk emiten yang belum diisi. */
+    private function uboDariLbre(string $symbol, array $periods, array $edges, array $holders): ?array
+    {
+        try {
+            $pemegang = [];
+            foreach ($edges as $e) {
+                $kode = strtoupper((string) ($e['ticker'] ?? $e['issuer'] ?? ''));
+                if ($kode !== '') {
+                    $pemegang[$kode][] = ['n' => (string) ($e['investor'] ?? $e['investor_name'] ?? $e['investor_raw'] ?? ''), 'p' => (float) ($e['pct'] ?? 0)];
+                }
+            }
+            if ($holders) {
+                $pemegang[$symbol] = $holders;
+            }
+            $anakUsaha = \Illuminate\Support\Facades\Schema::hasTable('emiten_profile_entities')
+                ? DB::table('emiten_profile_entities')->where('kind', 'anak_usaha')->where('status', 'aktif')->where('ownership_pct', '>', 50)
+                    ->get(['code', 'name', 'ownership_pct', 'relation'])
+                    ->map(fn ($a) => ['code' => $a->code, 'name' => $a->name, 'pct' => (float) $a->ownership_pct, 'relation' => $a->relation])->all()
+                : [];
+
+            $hasil = (new \App\Services\Ownership\UboDariLbre(
+                $periods, DB::table('master_stocks')->pluck('name', 'code')->all(), $pemegang, $anakUsaha
+            ))->untuk($symbol);
+            if (!$hasil) {
+                return null;
+            }
+
+            $disk = Storage::disk('public');
+            $konglo = $disk->exists('ownership_data/avenir_konglo.json') ? json_decode($disk->get('ownership_data/avenir_konglo.json'), true) : null;
+
+            return $hasil + ['grup' => \App\Services\Ownership\UboDariLbre::grup(is_array($konglo['groups'] ?? null) ? $konglo['groups'] : [], $symbol)];
+        } catch (\Throwable $e) {
+            // Kartu UBO tidak boleh menjatuhkan seluruh menu Profil.
+            \Illuminate\Support\Facades\Log::warning('UBO dari LBRE gagal dibaca', ['kode' => $symbol, 'galat' => $e->getMessage()]);
+
+            return null;
+        }
     }
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)

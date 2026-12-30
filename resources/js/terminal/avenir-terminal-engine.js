@@ -4831,12 +4831,117 @@ function renderUboCard(manual, stock){
   uboContent.innerHTML = html;
 }
 
+/* Kartu UBO dari LBRE, untuk emiten tanpa isian manual. Semua teks lewat textContent karena namanya datang dari PDF. */
+function renderUboLbre(code, data){
+  const card = document.getElementById('pfUboCard'), content = document.getElementById('pfUboContent');
+  const ket = document.getElementById('pfUboKet'), ketIsi = document.getElementById('pfUboKetIsi');
+  if(ket) ket.hidden = !data;
+  if(!card || !content || !data) return;
+  const make = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if(text!=null) node.textContent = text;
+    if(cls) node.className = cls;
+    return node;
+  };
+  const persen = v => v.toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:v>=0.01 || !v ? 2 : 4})+'%';
+  const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const bulan = p => BULAN[+String(p).slice(5,7)-1]+' '+String(p).slice(0,4);
+  const daftar = (nama, maks) => nama.length>maks ? nama.slice(0,maks).join(', ')+', dan '+(nama.length-maks)+' lainnya' : nama.length>1 ? nama.slice(0,-1).join(', ')+' dan '+nama.at(-1) : nama[0];
+  const ubo = data.ubo || [], nama = ubo.map(o => o.nama), jalur = data.jalur || [];
+  // "LBRE CUAN 2026-11" dari server ditulis dengan nama bulannya.
+  const sumber = s => s.replace(/(\d{4}-\d{2})$/, bulan);
+
+  const kotak = make('div', null, 'dm mb-3');
+  kotak.style.cssText = 'grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));border-radius:8px';
+  const petak = (judul, isi, kecil, warna, ukuran) => {
+    const k = make('div', null, 'sc'), v = make('div', isi, 'v');
+    v.style.cssText = 'font-size:'+ukuran+'px;color:var(--'+warna+')';
+    k.append(make('div', judul, 'k'), v, make('div', kecil, 's'));
+    kotak.append(k);
+  };
+  petak('Pemilik Manfaat Akhir (UBO)', nama.length ? daftar(nama, 3) : 'Belum disebut di LBRE', 'Sumber: LBRE '+bulan(data.periode), 'text', 15);
+  if(data.porsi!=null) petak('Porsi Kepemilikan UBO', persen(data.porsi), 'Hak Suara / Kendali', 'green', 18);
+  if(data.grup) petak('Grup Korporasi', data.grup, 'Peta grup Avenir', 'amber', 16);
+
+  const kalimat = [nama.length
+    ? 'LBRE '+bulan(data.periode)+' mencantumkan '+daftar(nama, 3)+' sebagai pemilik manfaat akhir '+code+'.'
+    : data.rujukan ? 'Tabel UBO di LBRE '+bulan(data.periode)+' tidak berisi nama, hanya merujuk ke bagian lain. Di bawah ini pengendali yang tercatat.'
+      : 'LBRE '+bulan(data.periode)+' tidak mencantumkan pemilik manfaat akhir. Di bawah ini pengendali yang tercatat.'];
+  const jabatan = ubo.filter(o => /direktur|direksi|komisaris|director|ceo|chairman/i.test((o.ket||'')+' '+o.nama));
+  if(ubo.length && jabatan.length===ubo.length) kalimat.push('Yang dicantumkan pengurusnya, jadi porsi itu milik pemegang sahamnya, bukan saham pribadi.');
+  else if(data.badan) kalimat.push('Yang dicantumkan badan usaha, belum sampai ke orangnya.');
+  if(nama.length && data.lepas) kalimat.push('Pemegang besar '+data.lepas.nama+' ('+persen(data.lepas.persen)+') tidak dihubungkan LBRE ke nama itu.');
+  const analisis = make('div', null, 'note b mb-3');
+  analisis.style.cssText = 'font-size:12.5px;line-height:1.7;background:rgba(77,159,255,.08);border-color:rgba(77,159,255,.25)';
+  analisis.append(make('b', 'Analisis Kepemilikan & UBO: ', 'block mb-1 text-blue-400'), kalimat.join(' '));
+
+  const orang = o => o.nama+(o.ket ? ' ('+o.ket+')' : '');
+  const simpul = n => {
+    const li = make('li'), b = make('b', n.kode ? n.kode+' · '+n.nama : n.nama);
+    if(n.persen!=null) li.append(persen(n.persen)+' di '+n.di+' · ');
+    li.append(b);
+    if(n.simpulan) li.append(make('small', 'Disambung dari '+sumber(n.simpulan)));
+    return li;
+  };
+  const satuJalur = j => {
+    const box = make('div', null, 'ubo-jalur'), ol = make('ol');
+    ol.append(make('li', code));
+    j.simpul.forEach((n, i) => {
+      const li = simpul(n);
+      if(i===0 && j.persen!=null) li.prepend(persen(j.persen)+' · ');
+      if(i===0 && j.jenis!=='ubo') li.append(make('small', j.jenis==='afiliasi' ? 'Ditandai afiliasi pengendali di LBRE '+bulan(j.periode) : 'Ditandai pengendali di LBRE '+bulan(j.periode)));
+      if(n.cabang?.length){
+        const ul = make('ul');
+        n.cabang.forEach(c => {
+          const lewat = c.simpul.map(x => x.kode ? x.kode+' · '+x.nama : x.nama).join(' → ');
+          ul.append(make('li', (c.persen!=null ? persen(c.persen)+' · ' : '')+(lewat ? lewat+' → ' : '')+daftar(c.ubo.map(o => o.nama), 4)+(lewat ? '' : ' (langsung)')));
+        });
+        li.append(make('small', 'Pemegang '+n.kode+' menurut '+sumber(n.cabang_dari)), ul);
+      }
+      ol.append(li);
+    });
+    // Kalau cabangnya sudah menyebut semua orangnya, namanya tidak ditulis dua kali.
+    if(j.ubo.length && !j.simpul.at(-1)?.cabang?.length){
+      const li = make('li', null, 'ujung'), atas = j.simpul.at(-1)?.ubo_persen;
+      if(!j.simpul.length && j.persen!=null) li.append(persen(j.persen)+' langsung · ');
+      if(atas!=null) li.append(persen(atas)+' di '+j.simpul.at(-1).kode+' · ');
+      li.append(make('b', daftar(j.ubo.map(orang), 6)));
+      if(j.ubo.length>6){
+        const d = make('details'); d.append(make('summary', 'Semua nama'), make('small', j.ubo.map(orang).join(', '))); li.append(d);
+      }
+      ol.append(li);
+    }
+    box.append(ol);
+    if(j.catatan) box.append(make('p', j.catatan, 'ubo-catatan'));
+    return box;
+  };
+  // Tiga jalur terbesar terbuka, dan selalu ada jalur ke pemilik manfaatnya. Selebihnya dilipat.
+  const urut = [...jalur].sort((a, b) => (b.persen ?? -1)-(a.persen ?? -1)), utama = urut.slice(0, 3);
+  const keUbo = urut.find(j => j.ubo.length);
+  if(keUbo && !utama.some(j => j.ubo.length)) utama[Math.min(2, utama.length)] = keUbo;
+  const lain = urut.filter(j => !utama.includes(j));
+  const deret = isi => { const d = make('div', null, 'ubo-deret'); d.append(...isi.map(satuJalur)); return d; };
+  content.replaceChildren(kotak, analisis);
+  if(utama.length) content.append(make('h3', 'Alur kepemilikan'), deret(utama));
+  if(lain.length){
+    const d = make('details', null, 'ubo-lain');
+    d.append(make('summary', lain.length+' jalur lain'), deret(lain));
+    content.append(d);
+  }
+  ketIsi?.replaceChildren(...[
+    'Porsi dihitung dari semua pemegang saham yang terhubung ke pemilik manfaat, masing-masing sekali. Ini porsi kendali (hak suara), bukan bagian ekonomi pribadinya.',
+    'Angka dan nama dari LBRE dicocokkan dengan daftar pemegang saham KSEI.',
+    'Tulisan "Disambung dari" berarti mata rantai itu simpulan dari dokumen lain, yaitu LBRE induknya atau daftar anak usaha di laporannya.',
+  ].map(t => make('p', t)));
+  card.style.display = 'block';
+}
+
 function drawOwnership(code){
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
 
   if(OWN_STATE.code!==code) OWN_STATE.mode='1';
   OWN_STATE.code=code;
-  renderUboCard(null);
+  renderUboCard(null); renderUboLbre(code, null);
   $('pfOwnAsof').textContent = '';
   renderOwnTable('Memuat data pemegang saham…');
 
@@ -4845,6 +4950,7 @@ function drawOwnership(code){
     renderCompanyProfile(code, data?.profile, data?.profileDetail);
     updateByCode(); renderProfileSummary(code, byCode.get(code));
     renderUboCard(data?.manualInput, data?.stock);
+    if(data?.uboLbre) renderUboLbre(code, data.uboLbre);
 
     const O=OWNDATA[code];
     $('pfOwnAsof').textContent = O?.asof ? 'Terakhir diperbarui: '+trTgl(O.asof) : '';

@@ -75,7 +75,7 @@ import Keterangan from './Keterangan.vue';
       </section>
 
       <section id="pfUboCard" style="display:none" aria-labelledby="pf-ubo-title">
-        <h2 id="pf-ubo-title">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</h2>
+        <div class="profile-judul"><h2 id="pf-ubo-title">Pemilik Manfaat Akhir (UBO) &amp; Struktur Pengendali</h2><span id="pfUboKet" hidden><Keterangan nama="cara membaca pemilik manfaat akhir" isi="pfUboKetIsi" /></span></div>
         <p id="pfUboMeta"></p>
         <div id="pfUboContent"></div>
       </section>
@@ -147,7 +147,23 @@ import Keterangan from './Keterangan.vue';
 #v-profile .profile-facts dt { color: var(--text-dim); font-size: 11px; }
 #v-profile .profile-facts dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 #v-profile .profile-facts .profile-missing { color: var(--text-dim); font-style: italic; }
-#v-profile #pfChecked:empty { display: none; }
+#v-profile #pfChecked:empty, #v-profile #pfUboMeta:empty { display: none; }
+#v-profile .ubo-deret { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 8px; }
+#v-profile .ubo-jalur { min-width: 0; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 4px; background: var(--panel); }
+#v-profile .ubo-jalur ol { margin: 0; padding: 0; list-style: none; }
+#v-profile .ubo-jalur ol > li { position: relative; padding: 0 0 10px 18px; overflow-wrap: anywhere; font-size: 13px; line-height: 1.45; color: var(--text); }
+#v-profile .ubo-jalur ol > li:last-child { padding-bottom: 0; }
+#v-profile .ubo-jalur ol > li::before { content: ''; position: absolute; left: 2px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--text-dimmer); }
+#v-profile .ubo-jalur ol > li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 15px; bottom: -4px; width: 1px; background: var(--border); }
+#v-profile .ubo-jalur ol > li.ujung::before { background: var(--green); }
+#v-profile .ubo-jalur ol > li.ujung b { color: var(--green); }
+#v-profile .ubo-jalur b { font-weight: 600; }
+#v-profile .ubo-jalur small, #v-profile .ubo-jalur .ubo-catatan { display: block; color: var(--text-dim); font-size: 12px; font-weight: 400; line-height: 1.45; }
+#v-profile .ubo-jalur .ubo-catatan { max-width: none; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+#v-profile .ubo-jalur ul { margin: 6px 0 0; padding: 0; list-style: none; }
+#v-profile .ubo-jalur ul li { padding: 5px 0; border-top: 1px solid var(--border-soft); font-size: 12.5px; }
+#v-profile details.ubo-lain { margin-top: 12px; }
+#v-profile details.ubo-lain > summary { padding: 8px 0; color: var(--green); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 #v-profile #pfChecked, #v-profile #pfEntityCount { color: var(--text-dim); font-size: 12px; }
 #v-profile .profile-entity-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 8px; }
 #v-profile #pfEntitySearch { flex: 0 1 280px; min-width: 0; height: 32px; padding: 0 10px; color: var(--text); background: var(--panel-alt); border: 1px solid var(--border-soft); border-radius: 4px; font-size: 13px; }
