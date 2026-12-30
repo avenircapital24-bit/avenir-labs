@@ -57,3 +57,25 @@ test('kuartal yang kosong disebut dengan sebabnya, dan yang sebabnya sama digabu
   assert.doesNotMatch(gambar(F, { b: 'q' }).catatan, /Kosong:/);
   assert.match(gambar({ ...F, rev_ttm: [null, 440, null, 460, 465], rev_q: [100, 120, null, 130, 105] }).catatan, /22 Q3 \(laporan setahun sebelumnya/);
 });
+
+// Isi RALS di Live, 30 Des 2026: 1Q25 tidak punya baris dan pendapatan 2Q25 kosong. Dulu 1Q26 dibanding 4Q24 (+52,3%) dan 3Q25 dibanding 2Q24 (-52,7%).
+const bolong = { labels: ['23 Q4', '24 Q1', '24 Q2', '24 Q3', '24 Q4', '25 Q2', '25 Q3', '25 Q4', '26 Q1', '26 Q2', '26 Q3'], periods: [], rev_q: [604, 872, 792.15, 448, 646.7, null, 374.99, 490, 985.16, 327.8, 351.69] };
+
+test('YoY dibanding kuartal yang sama tahun lalu, bukan empat batang ke belakang', () => {
+  const y = gambar(bolong, { b: 'q' }).yoy;
+  assert.equal(y[4], 7.1);
+  assert.equal(y[6], -16.3, '3Q25 dibanding 3Q24');
+  assert.equal(y[7], -24.2, '4Q25 dibanding 4Q24');
+  assert.equal(y[8], null, '1Q25 tidak ada, jadi 1Q26 kosong');
+  assert.equal(y[10], -6.2);
+});
+
+test('tabel Pertumbuhan memakai pembanding yang sama dengan grafiknya', () => {
+  const k = vm.createContext({ Math, Number, Array, String });
+  vm.runInContext([potong('function nomorKuartal(Q, k) {', 'function empatBerurutan'), potong('function fnBanding(', 'function drawFundAnalysis')].join('\n').replace(/const fn/g, 'var fn'), k);
+  k.F = bolong;
+  const hitung = i => vm.runInContext(`[fnYoY(F.rev_q, ${i}, F), fnQoQ(F.rev_q, ${i}, F)].map(v => v == null ? null : Math.round(v * 10) / 10).join()`, k);
+  assert.equal(hitung(6), '-16.3,');
+  assert.equal(hitung(8), ',101.1');
+  assert.equal(hitung(10), '-6.2,7.3');
+});

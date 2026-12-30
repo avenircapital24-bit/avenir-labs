@@ -1439,8 +1439,8 @@ function buildQuarters(i, N){
 }
 
 /* YoY (%) kuartalan: kuartal k vs k-4 dengan fallback seamless untuk 4 kuartal awal & nilai minus */
-/** `lalu`: angka setahun sebelumnya untuk titik-titik awal yang tidak punya pembanding di deretnya sendiri. */
-function calcYoYSeries(a, lalu) {
+/** `lalu`: angka setahun sebelumnya untuk titik-titik awal yang tidak punya pembanding di deretnya sendiri. `Q`: pemilik labels, supaya pembandingnya kuartal yang sama. */
+function calcYoYSeries(a, lalu, Q) {
   if (!Array.isArray(a) || a.length === 0) return [];
   let firstIdx = -1;
   for (let i = 0; i < a.length; i++) {
@@ -1451,8 +1451,9 @@ function calcYoYSeries(a, lalu) {
   const res = a.map((v, i) => {
     if (v == null || !isFinite(v)) return null;
     let b = null;
-    if (i >= 4 && a[i - 4] != null && isFinite(a[i - 4])) {
-      b = a[i - 4];
+    const j = Q ? kuartalMundur(Q, i, 4) : i - 4;
+    if (j >= 0 && a[j] != null && isFinite(a[j])) {
+      b = a[j];
     } else if (i < 4 && lalu?.[i] != null && isFinite(lalu[i])) {
       b = lalu[i];
     } else {
@@ -1467,8 +1468,8 @@ function calcYoYSeries(a, lalu) {
   return res;
 }
 
-function yoyQ(vals) {
-  return calcYoYSeries(vals);
+function yoyQ(vals, Q) {
+  return calcYoYSeries(vals, null, Q);
 }
 const finLast=a=>{if(!a)return null;for(let k=a.length-1;k>=0;k--){if(a[k]!=null&&isFinite(a[k]))return a[k];}return null;};
 function fmtB(v){ return satuanMiliar(v, { tetap: Math.abs(v) >= 1000 }); }
@@ -1560,7 +1561,7 @@ function renderFinancial(){
   const Q=buildQuarters(i,8);   // 8 kuartal terakhir
 
   const INDS=[
-    {k:'eps', n:'EPS',        bars:[{name:'EPS',vals:Q.eps,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.eps),col:'#F0A94B'}, dp:2, unit:' IDR', latest:finLast(Q.eps)},
+    {k:'eps', n:'EPS',        bars:[{name:'EPS',vals:Q.eps,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.eps,Q),col:'#F0A94B'}, dp:2, unit:' IDR', latest:finLast(Q.eps)},
     {k:'roe', n:'ROE',        bars:[{name:'ROE',vals:Q.roe,col:'#00C878'}], dp:1, unit:'%', latest:finLast(Q.roe)},
     {k:'roa', n:'ROA',        bars:[{name:'ROA',vals:Q.roa,col:'#4DD0E1'}], dp:1, unit:'%', latest:finLast(Q.roa)},
     {k:'npm', n:'Net Margin', bars:[{name:'NPM',vals:Q.npm,col:'#00C878'}], dp:1, unit:'%', latest:finLast(Q.npm)},
@@ -1568,13 +1569,13 @@ function renderFinancial(){
     {k:'pbv', n:'P/BV',       bars:[{name:'P/BV',vals:Q.pbv,col:'#2DD4BF'}], dp:2, unit:'×', latest:finLast(Q.pbv), pxnote:true},
   ];
   const INCS=[
-    {k:'rev', n:'Revenue',    bars:[{name:'Revenue',vals:Q.rev,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.rev),col:'#F0A94B'}, money:true, latest:finLast(Q.rev)},
-    {k:'op',  n:'Operating Profit', bars:[{name:'Op Profit',vals:Q.op,col:'#A78BFA'}], line:{name:'YoY',vals:yoyQ(Q.op),col:'#F0A94B'}, money:true, latest:finLast(Q.op)},
-    {k:'ni',  n:'Net Income', bars:[{name:'Net Income',vals:Q.ni,col:'#00C878'}], line:{name:'YoY',vals:yoyQ(Q.ni),col:'#F0A94B'}, money:true, latest:finLast(Q.ni)},
+    {k:'rev', n:'Revenue',    bars:[{name:'Revenue',vals:Q.rev,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.rev,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.rev)},
+    {k:'op',  n:'Operating Profit', bars:[{name:'Op Profit',vals:Q.op,col:'#A78BFA'}], line:{name:'YoY',vals:yoyQ(Q.op,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.op)},
+    {k:'ni',  n:'Net Income', bars:[{name:'Net Income',vals:Q.ni,col:'#00C878'}], line:{name:'YoY',vals:yoyQ(Q.ni,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.ni)},
     {k:'npm', n:'Net Margin', bars:[{name:'NPM',vals:Q.npm,col:'#2DD4BF'}], dp:1, unit:'%', latest:finLast(Q.npm)},
   ];
   const CFS=[
-    {k:'cfo', n:'CFO', bars:[{name:'CFO',vals:Q.cfo,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.cfo),col:'#F0A94B'}, money:true, latest:finLast(Q.cfo)},
+    {k:'cfo', n:'CFO', bars:[{name:'CFO',vals:Q.cfo,col:'#4DD0E1'}], line:{name:'YoY',vals:yoyQ(Q.cfo,Q),col:'#F0A94B'}, money:true, latest:finLast(Q.cfo)},
     {k:'cfi', n:'CFI', bars:[{name:'CFI',vals:Q.cfi,col:'#F0A94B'}], money:true, latest:finLast(Q.cfi)},
     {k:'cff', n:'CFF', bars:[{name:'CFF',vals:Q.cff,col:'#A78BFA'}], money:true, latest:finLast(Q.cff)},
   ];
@@ -8289,14 +8290,13 @@ const FINDATA = {'fin':{}};
    dinormalkan per file berdasarkan median lintas ~900 emiten.               */
 
 function fnLast(a) { if (!Array.isArray(a)) return null; for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return { v: a[i], i }; return null; }
-function fnYoY(arr, i) {                       // banding kuartal yang sama tahun lalu
-  if (!Array.isArray(arr) || i < 4 || arr[i] == null || arr[i - 4] == null || arr[i - 4] === 0) return null;
-  return (arr[i] / Math.abs(arr[i - 4]) - 1) * 100;
+function fnBanding(arr, i, Q, n) {
+  const j = Array.isArray(arr) ? kuartalMundur(Q, i, n) : -1;
+  if (j < 0 || arr[i] == null || arr[j] == null || arr[j] === 0) return null;
+  return (arr[i] / Math.abs(arr[j]) - 1) * 100;
 }
-function fnQoQ(arr, i) {
-  if (!Array.isArray(arr) || i < 1 || arr[i] == null || arr[i - 1] == null || arr[i - 1] === 0) return null;
-  return (arr[i] / Math.abs(arr[i - 1]) - 1) * 100;
-}
+const fnYoY = (arr, i, Q) => fnBanding(arr, i, Q, 4);   // banding kuartal yang sama tahun lalu
+const fnQoQ = (arr, i, Q) => fnBanding(arr, i, Q, 1);
 
 function drawFundAnalysis(code) {
   const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
@@ -8327,17 +8327,17 @@ function drawFundAnalysis(code) {
   if ($('faGrowth')) {
     const row = (nama, arr, unit) => {
       const l = fnLast(arr); if (!l) return `<tr><td class="lt">${nama}</td><td class="v" colspan="4">tidak tersedia</td></tr>`;
-      let yoy = fnYoY(arr, l.i), yoyLbl = '';
+      let yoy = fnYoY(arr, l.i, F), yoyLbl = '';
       if (yoy == null) {                       // kuartal pembanding hilang -> mundur
-        for (let k = l.i - 1; k >= 4; k--) {
-          const g = fnYoY(arr, k);
+        for (let k = l.i - 1; k > 0; k--) {
+          const g = fnYoY(arr, k, F);
           if (g != null) { yoy = g; yoyLbl = ' <span class="own-cls">' + trQ(L[k]) + '</span>'; break; }
         }
       }
-      const qoq = fnQoQ(arr, l.i);
+      const qoq = fnQoQ(arr, l.i, F);
       // konsistensi: berapa kuartal terakhir yang tumbuh YoY
       let hit = 0, tot = 0;
-      for (let i = 4; i < arr.length; i++) { const g = fnYoY(arr, i); if (g != null) { tot++; if (g > 0) hit++; } }
+      for (let i = 1; i < arr.length; i++) { const g = fnYoY(arr, i, F); if (g != null) { tot++; if (g > 0) hit++; } }
       return `<tr><td class="lt">${nama}</td>` +
         `<td class="v">${unit === 'uang' ? _fmtM(l.v) : nf(l.v, 1) + (unit || '')}</td>` +
         `<td class="v" style="color:${yoy == null ? 'var(--text-dim)' : yoy >= 0 ? C.grn : C.red}">${pc(yoy)}${yoyLbl}</td>` +
@@ -8357,7 +8357,7 @@ function drawFundAnalysis(code) {
   if ($('faDupont')) {
     const i = fnLast(F.eq) ? fnLast(F.eq).i : -1;
     const rev4 = [], ni4 = [];
-    for (let k = Math.max(0, i - 3); k <= i; k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (laba_q[k] != null) ni4.push(laba_q[k]); }
+    for (let k = i - 3; k <= i && empatBerurutan(F, i); k++) { if (rev_q[k] != null) rev4.push(rev_q[k]); if (laba_q[k] != null) ni4.push(laba_q[k]); }
     const ttmRev = rev4.length === 4 ? rev4.reduce((a, b) => a + b, 0) : null;
     const ttmNi = ni4.length === 4 ? ni4.reduce((a, b) => a + b, 0) : null;
     const as = F.as[i], eq = F.eq[i];
@@ -8437,7 +8437,7 @@ function drawFundAnalysis(code) {
     const po = po_q[i] != null ? po_q[i] : null;
     const share = (ni && po != null && ni !== 0) ? po / ni * 100 : null;
     // pertumbuhan ekuitas vs aset (12 bulan)
-    const eqG = fnYoY(F.eq, i), asG = fnYoY(F.as, i);
+    const eqG = fnYoY(F.eq, i, F), asG = fnYoY(F.as, i, F);
     // kuartal rugi
     const lossQ = laba_q.filter(x => x != null && x < 0).length;
     const nQ = laba_q.filter(x => x != null).length;
@@ -8468,8 +8468,8 @@ function drawFundAnalysis(code) {
   /* ---------- 5. ringkasan ---------- */
   if ($('faSummary')) {
     const l = fnLast(laba_q);
-    const yoyNi = l ? fnYoY(laba_q, l.i) : null;
-    const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i) : null;
+    const yoyNi = l ? fnYoY(laba_q, l.i, F) : null;
+    const yoyRev = lastRev ? fnYoY(rev_q, lastRev.i, F) : null;
     const gaps = rev_q.map((v, i) => v == null ? F.labels[i] : null).filter(Boolean);
     let s = '';
     const qLabel = F.asof ? F.asof : 'Periode Terbaru';
@@ -10910,7 +10910,7 @@ function drawFinTTM(code) {
     return (eqVal !== null && eqVal <= 0) || (bvpsVal !== null && bvpsVal <= 0);
   };
 
-  const yoyArr = calcYoYSeries(a);
+  const yoyArr = calcYoYSeries(a, null, F);
 
   if ($('ftChart')) {
     if (!FCH.ft) FCH.ft = AvMini($('ftChart'), {
@@ -10960,8 +10960,9 @@ function drawFinTTM(code) {
       valHtml = `<span class="ft-val" style="color:${colorVal}">${nf(valK, m.d)}${m.u}</span>`;
     }
 
-    const yoyK = (k >= 4 && a[k] != null && a[k - 4] != null && Math.abs(a[k - 4]) >= 0.01)
-      ? ((a[k] - a[k - 4]) / Math.abs(a[k - 4])) * 100
+    const lalu = kuartalMundur(F, k, 4);
+    const yoyK = (a[k] != null && a[lalu] != null && Math.abs(a[lalu]) >= 0.01)
+      ? ((a[k] - a[lalu]) / Math.abs(a[lalu])) * 100
       : null;
 
     let yoyHtml = '';
@@ -11438,6 +11439,13 @@ function nomorKuartal(Q, k) {
   const p = String(Q?.periods?.[k] ?? '').match(/^20(\d{2})-(\d{2})/);
   return p ? Number(p[1]) * 4 + Math.ceil(Number(p[2]) / 3) : null;
 }
+/** Letak kuartal yang `n` kuartal lebih awal, atau -1. Kuartal tanpa laporan tidak punya tempat di labels, jadi menghitung mundur n tempat bisa jatuh di kuartal lain. */
+function kuartalMundur(Q, i, n) {
+  const ini = nomorKuartal(Q, i);
+  if (ini == null) return i - n;
+  for (let j = i - 1; j >= 0 && j >= i - n; j--) if (nomorKuartal(Q, j) === ini - n) return j;
+  return -1;
+}
 function empatBerurutan(Q, k) {
   if (k < 3) return false;
   const n = [k - 3, k - 2, k - 1, k].map(j => nomorKuartal(Q, j));
@@ -11602,7 +11610,7 @@ function drawIncome(code) {
   const lalu = F.setahun_lalu?.[{ rev_q: 'rev', gp_q: 'gp', ni_q: 'po' }[FCH.isM] + (isTTM ? '_ttm' : '_q')];
   let yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
     ? preYoY
-    : calcYoYSeries(a, lalu);
+    : calcYoYSeries(a, lalu, F);
   // TTM dibuka dari kuartal pertama yang bisa dihitung. Tampilan kuartal tetap dari laporan pertama.
   const mulai = isTTM ? mulaiBerisi(a) : 0, L = F.labels.slice(mulai);
   a = a.slice(mulai); yoy = yoy.slice(mulai);

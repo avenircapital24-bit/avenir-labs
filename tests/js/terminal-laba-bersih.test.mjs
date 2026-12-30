@@ -16,7 +16,7 @@ function tabel(F) {
   const k = vm.createContext({ Math, Number, isFinite, Boolean, document: { getElementById: i => el[i] ?? null }, trNum: (v, d) => v.toFixed(d), trQ: String, trTgl: String, _fmtM: String,
     getOrBuildFinData: () => F, getFin: () => F, window: {} });
   k.createSafeDOMProxy = i => k.document.getElementById(i);
-  const rumus = potong('function fnLast(', 'function drawFundAnalysis(');
+  const rumus = potong('function nomorKuartal(', 'function ttmPada(') + potong('function fnLast(', 'function drawFundAnalysis(');
   vm.runInContext(rumus + potong('function drawFundAnalysis(', '  /* ---------- 3. posisi terhadap') + potong('  /* ---------- 4. kualitas', '  /* ---------- 5. ringkasan') + '\n}\ndrawFundAnalysis("ASII");', k);
   return Object.fromEntries(Object.entries(el).map(([i, e]) => [i, e.innerHTML.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')]));
 }
