@@ -174,8 +174,7 @@ class EmitenProfileService
 
         // Versi yang sedang berjalan bisa memakai nama cache yang berbeda.
         Cache::forget("emiten_profile_ownership_{$code}");
-        Cache::forget("emiten_profile_ownership_v2_{$code}");
-        Cache::forget("emiten_profile_ownership_v3_{$code}");
+        Cache::forget("emiten_profile_ownership_v4_{$code}");
     }
 
     /** Bentuk yang dikirim ke menu Profil, null kalau emiten belum dirangkum. */

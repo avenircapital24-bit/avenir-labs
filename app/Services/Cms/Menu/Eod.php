@@ -74,7 +74,7 @@ class Eod extends Modul
             'antrean' => config('queue.default') !== 'sync', 'maks' => $this->maks(self::FILE, 20),
             'harga' => $this->hari($emiten['harga']), 'belum' => $emiten['belum'], 'snap' => $this->hari($snap?->period_date ?? $snap?->created_at), 'token' => $this->kredit(), 'kunciSectors' => $this->kunciSectors(),
             'emiten' => array_map(fn ($x) => Arr::except($x, ['ada', 'dua']) + ($broker['emiten'][strtoupper($x['kode'])] ?? ['hari' => 0, 'bb' => 0, 'dari' => null, 'sampai' => null]), $emiten['rows']),
-            'pasar' => $broker['pasar'], 'invezgo' => $this->invezgo(),
+            'pasar' => (object) $broker['pasar'], 'invezgo' => $this->invezgo(),
         ];
     }
 
@@ -95,7 +95,7 @@ class Eod extends Modul
                 $pasar[$m] = ($pasar[$m] ?? 0) + $x->n;
             }
 
-            return ['pasar' => (object) $pasar, 'emiten' => DB::table('broker_summaries')->selectRaw('kode, count(distinct date) as hari, count(*) as bb, min(date) as dari, max(date) as sampai')->groupBy('kode')->get()
+            return ['pasar' => $pasar, 'emiten' => DB::table('broker_summaries')->selectRaw('kode, count(distinct date) as hari, count(*) as bb, min(date) as dari, max(date) as sampai')->groupBy('kode')->get()
                 ->mapWithKeys(fn ($x) => [strtoupper($x->kode) => ['hari' => (int) $x->hari, 'bb' => (int) $x->bb, 'dari' => $this->hari($x->dari), 'sampai' => $this->hari($x->sampai)]])->all()];
         });
     }

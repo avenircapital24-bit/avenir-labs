@@ -10,8 +10,10 @@ const emit = defineEmits(['ulang']);
 const pilih = defineModel({ type: String, default: 'bi' });
 const WILAYAH = [['indonesia', 'Indonesia', 'domestik'], ['global', 'Global', 'global']];
 const wilayah = computed(() => WILAYAH.find(([k]) => props.isi?.[k].some((x) => x.id === pilih.value)) ?? WILAYAH[0]);
-const baris = computed(() => props.isi?.[wilayah.value[0]] ?? []);
-const x = computed(() => baris.value.find((b) => b.id === pilih.value));
+const semua = computed(() => props.isi?.[wilayah.value[0]] ?? []);
+const baris = computed(() => semua.value.filter((b) => !b.kosong));
+const takAda = computed(() => [['Belum ada di data Avenir', false], ['Gagal dibaca', true]].map(([n, g]) => [n, semua.value.filter((b) => b.kosong && !!b.gagal === g).map((b) => b.nama)]).filter(([, d]) => d.length));
+const x = computed(() => semua.value.find((b) => b.id === pilih.value));
 
 const teks = (v) => { const [a, d, z] = x.value.bentuk; return `${v < 0 ? '-' : ''}${a}${num(Math.abs(v), d)}${z}`; };
 const label = computed(() => x.value.titik.map(([h]) => ({ bulan: hariBulan, kuartal: hariKuartal, campur: h < 20788 ? hariBulan : hariTgl }[x.value.jarak] ?? hariTgl)(h))); // 20788: 1 Des 2026, sejak itu fed funds harian
@@ -23,14 +25,14 @@ const sumbuY = (v) => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 <template>
   <section aria-labelledby="judul-makro" :aria-busy="memuat">
     <header>
-      <h2 id="judul-makro">Makro<Keterangan nama="Makro"><p>Angka yang sama dengan Dashboard Makro. Tiap baris menulis penerbit dan tanggalnya, dan yang tidak ada ditulis kosong.</p><p>Sebagian data diambil lewat FRED. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p></Keterangan></h2>
+      <h2 id="judul-makro">Makro<Keterangan nama="Makro"><p>Angka yang sama dengan Dashboard Makro. Tiap baris menulis penerbit dan tanggalnya, dan yang belum ada disebut di bawah daftarnya.</p><p>Sebagian data diambil lewat FRED. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.</p></Keterangan></h2>
       <Link :href="`/dashboard-makro/${wilayah[2]}`">Dashboard Makro</Link>
     </header>
     <p v-if="galat" class="kosong" role="alert">{{ galat }} <button type="button" class="tautan" @click="emit('ulang')">Muat lagi</button></p>
     <p v-else-if="!isi" class="kosong" role="status">Membaca angka makro.</p>
     <template v-if="isi">
       <div class="pilih" role="group" aria-label="Wilayah">
-        <button v-for="[k, n] in WILAYAH" :key="k" type="button" :aria-pressed="wilayah[0] === k" @click="pilih = isi[k][0].id">{{ n }}</button>
+        <button v-for="[k, n] in WILAYAH" :key="k" type="button" :aria-pressed="wilayah[0] === k" @click="pilih = (isi[k].find((b) => !b.kosong) ?? isi[k][0]).id">{{ n }}</button>
       </div>
       <div v-if="x" class="rinci">
         <p v-if="x.kosong" class="kosong">{{ x.nama }}. {{ x.kosong }}</p>
@@ -39,14 +41,15 @@ const sumbuY = (v) => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
           <p v-if="x.lalu" class="sumber">Sebelumnya {{ x.lalu.teks }} ({{ x.lalu.per }})</p>
         </template>
       </div>
-      <ul>
+      <ul v-if="baris.length">
         <li v-for="b in baris" :key="b.id">
           <button type="button" :aria-pressed="b.id === pilih" @click="pilih = b.id">
-            <span class="nama">{{ b.nama }}<small v-if="!b.kosong">{{ b.sumber }}, {{ b.per }}{{ umur(b) }}</small></span>
-            <b v-if="!b.kosong">{{ b.teks }}</b><span v-else class="hampa">{{ b.gagal ? 'gagal dibaca' : 'kosong' }}</span>
+            <span class="nama">{{ b.nama }}<small>{{ b.sumber }}, {{ b.per }}{{ umur(b) }}</small></span>
+            <b>{{ b.teks }}</b>
           </button>
         </li>
       </ul>
+      <p v-for="[n, d] in takAda" :key="n" class="sumber">{{ n }}: {{ d.join(', ') }}. <button v-if="n === 'Gagal dibaca'" type="button" class="tautan" :disabled="memuat" @click="emit('ulang')">Muat lagi</button></p>
     </template>
   </section>
 </template>
@@ -67,5 +70,4 @@ li { border-top: 1px solid var(--brand-border); }
 .nama { min-width: 0; font-weight: 500; line-height: 1.35; }
 .nama small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 400; color: var(--brand-muted); overflow-wrap: anywhere; }
 li b { flex: none; font-weight: 700; white-space: nowrap; }
-.hampa { font-weight: 400; color: var(--brand-muted); }
 </style>

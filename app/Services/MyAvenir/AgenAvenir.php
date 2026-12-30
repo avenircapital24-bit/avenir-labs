@@ -3,6 +3,7 @@
 namespace App\Services\MyAvenir;
 
 use App\Models\MyAvenir\Tesis;
+use Illuminate\Support\Arr;
 
 /**
  * Agent untuk akun yang boleh membaca data Avenir. Jawabannya tetap aturan di file ini, bukan AI, dan angkanya cuma dari DataAvenir.
@@ -64,7 +65,8 @@ class AgenAvenir extends AgenContoh
             $x = Tesis::milik($r->user)->with('riwayat')->where('kode', $kode)->first();
             $r->pesan('agen', $x ? "Tesis $kode ada di versi {$x->versi}: ".$x->riwayat->first()->isi['ringkas'] : "Kamu belum punya tesis $kode. Mulai dari satu misi, nanti tesisnya ikut dibuat dan bisa kamu tulis ulang.");
         } elseif ($ada('ringkas|rangkum|cek|lihat|bagaimana|gimana|kartu|kondisi|info|data') || preg_match('/^\W*$/u', $t)) {
-            $r->pesan('agen', $satu."Ini $kode menurut data terakhir yang ada.", $this->kartu($kode));
+            $k = $this->kartu($kode);
+            $r->pesan('agen', $satu.($k['baris'] ? "Ini $kode menurut data terakhir yang ada." : "$kode belum bisa kuringkas. {$k['catatan']}"), $k['baris'] ? $k : null);
         } else {
             $r->pesan('agen', 'Aku masih menjawab dari aturan tetap, jadi baru mengerti beberapa hal: meringkas satu emiten, membaca laporan keuangan, teknikal, pemegang saham, flow, atau risetnya, membaca angka makro, dan memantau margin, harga, flow, angka makro, atau riset baru.', ['jenis' => 'saran', 'isi' => $this->asli->saran($kode)]);
         }
@@ -85,7 +87,7 @@ class AgenAvenir extends AgenContoh
             $mirip ? ['jenis' => 'saran', 'isi' => array_map(fn ($x) => preg_replace('/\b'.preg_quote($asing, '/').'\b/iu', $x['kode'], $isi), $mirip)] : null);
     }
 
-    /** Harga, laporan, teknikal, dan kepemilikan dalam satu kartu. Tiap baris membawa tanggal dan sumbernya, yang kosong ditulis kosong. */
+    /** Harga, laporan, teknikal, dan kepemilikan dalam satu kartu. Tiap baris membawa tanggal dan sumbernya, yang tidak ada disebut sekali di catatannya. */
     private function kartu(string $kode): array
     {
         $d = $this->asli->emiten($kode);
@@ -95,14 +97,28 @@ class AgenAvenir extends AgenContoh
         $asal = fn (array $x) => $x['kosong'] ? null : $x['sumber'].', '.$x['per'];
         $persen = fn (?float $x) => $x === null ? null : DataContoh::angka($x).'%';
 
-        return ['jenis' => 'kartu', 'kode' => $kode, 'judul' => "$kode, {$d['nama']}", 'baris' => [
+        $baris = [
             ['Harga penutupan', isset($h['harga']) ? DataContoh::angka($h['harga'], 0).($h['ubah'] === null ? '' : ' ('.($h['ubah'] > 0 ? '+' : '').DataContoh::angka($h['ubah'], 2).'%)') : null, $asal($h), 'teknikal'],
             ['RSI 14', isset($t['ukuran']['rsi14']) ? DataContoh::angka($t['ukuran']['rsi14']['v']) : null, $asal($t), 'teknikal'],
             ['Pendapatan', self::uang($q['pendapatan'] ?? null, $f['satuan'] ?? ''), $asal($f), 'fundamental'],
             ['Laba bersih', self::uang($q['laba_bersih'] ?? null, $f['satuan'] ?? ''), $asal($f), 'fundamental'],
             ['Margin kotor', $persen($q['margin_kotor'] ?? null), $asal($f), 'fundamental'],
             ['Pemegang terbesar', $o1 ? $o1['nama'].' '.DataContoh::angka($o1['persen'], 2).'%' : null, $asal($o), 'kepemilikan'],
-        ]];
+        ];
+        // Bagian yang kosong seluruhnya disebut namanya, bukan tiap angkanya
+        $hilang = array_filter(['harga harian' => $h, 'laporan keuangan' => $f, 'daftar pemegang saham' => $o], fn ($x) => $x['kosong']);
+        $sebagian = array_map(fn ($b) => $b[3] === 'fundamental' ? mb_strtolower($b[0]).' '.$q['periode'] : $b[0], array_filter($baris, fn ($b) => $b[1] === null && ! $d[$b[3]]['kosong']));
+
+        return ['jenis' => 'kartu', 'kode' => $kode, 'judul' => "$kode, {$d['nama']}", 'baris' => array_values(array_filter($baris, fn ($b) => $b[1] !== null)),
+            'catatan' => self::yangTidakAda([...array_keys(array_filter($hilang, fn ($x) => ! isset($x['gagal']))), ...$sebagian], array_keys(array_filter($hilang, fn ($x) => isset($x['gagal']))))];
+    }
+
+    /** Yang gagal dibaca disebut terpisah, karena datanya mungkin ada */
+    private static function yangTidakAda(array $kosong, array $gagal): ?string
+    {
+        $daftar = fn (array $x) => Arr::join($x, ', ', count($x) > 2 ? ', dan ' : ' dan ');
+
+        return trim(($kosong ? "Belum ada di data Avenir: {$daftar($kosong)}." : '').($gagal ? " Gagal dibaca: {$daftar($gagal)}. Coba tanya lagi sebentar lagi." : '')) ?: null;
     }
 
     /** Pertanyaan soal angka makro. $kode terisi kalau pesannya menyebut emiten. */
@@ -126,11 +142,11 @@ class AgenAvenir extends AgenContoh
         }
         $ekor = $kode ? " Pengaruhnya ke $kode tidak kuhitung." : '';
         if (count($id) !== 1) {
-            $r->pesan('agen', 'Ini angka makro terakhir yang ada.'.$ekor, ['jenis' => 'kartu', 'kode' => null, 'judul' => 'Makro', 'baris' => array_map(function ($i) {
-                $x = $this->makro->satu($i);
-
-                return [$x['nama'], $x['teks'], $x['kosong'] ? null : "{$x['sumber']}, {$x['per']}", "makro:$i"];
-            }, array_values($id ?: DataMakro::RINGKAS))]);
+            $semua = array_map($this->makro->satu(...), array_values($id ?: DataMakro::RINGKAS));
+            $nama = fn (bool $gagal) => array_column(array_filter($semua, fn ($x) => $x['kosong'] && $x['gagal'] === $gagal), 'nama');
+            $baris = array_map(fn ($x) => [$x['nama'], $x['teks'], "{$x['sumber']}, {$x['per']}", "makro:{$x['id']}"], array_values(array_filter($semua, fn ($x) => ! $x['kosong'])));
+            $catatan = self::yangTidakAda($nama(false), $nama(true));
+            $r->pesan('agen', ($baris ? 'Ini angka makro terakhir yang ada.' : $catatan).$ekor, $baris ? ['jenis' => 'kartu', 'kode' => null, 'judul' => 'Makro', 'baris' => $baris, 'catatan' => $catatan] : null);
 
             return true;
         }

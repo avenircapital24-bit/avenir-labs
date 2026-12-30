@@ -11,12 +11,14 @@ use App\Services\MyAvenir\DataMakro;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use Tests\Feature\Admin\Cms\CmsTestCase;
 
 /** Angka Dashboard Makro di My Avenir: sama dengan halamannya, cuma dibaca, dan cuma untuk admin. */
@@ -185,6 +187,18 @@ class MakroAvenirTest extends CmsTestCase
             ['kurs euro', 'belum kubaca dari sini', null],
             ['harga minyak brent', 'belum kubaca dari sini', null],
         ];
+    }
+
+    #[DataProviderExternal(DataAvenirTest::class, 'cacheServer')]
+    public function test_dibuka_dua_kali_tetap_sama(string $jenis): void
+    {
+        config(['cache.default' => $jenis, 'cache.stores.file.path' => $folder = sys_get_temp_dir().'/cache-uji-'.uniqid()]);
+        foreach (['/api/my-avenir/makro', '/dashboard-makro/data/domestik', '/dashboard-makro/data/global'] as $url) {
+            $sekali = $this->actingAs($this->admin)->getJson($url)->assertOk()->getContent();
+            $this->assertSame($sekali, $this->getJson($url)->assertOk()->getContent(), $url);
+            $this->assertStringNotContainsString('Incomplete', $sekali);
+        }
+        File::deleteDirectory($folder);
     }
 
     public function test_pertanyaan_umum_dijawab_kartu(): void

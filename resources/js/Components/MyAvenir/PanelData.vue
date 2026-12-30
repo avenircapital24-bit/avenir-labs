@@ -17,7 +17,9 @@ const buka = computed(() => (['kepemilikan', 'flow', 'riset'].includes(panel.val
 const isi = computed(() => props.data[buka.value] ?? {});
 const empat = computed(() => f.value.kuartal.slice(-4));
 const SEMUA = [['pendapatan', 'Pendapatan', 0], ['bahan_baku', 'Bahan baku', 0], ['laba_kotor', 'Laba kotor', 0], ['laba_usaha', 'Laba usaha', 0], ['laba_bersih', 'Laba bersih', 0], ['margin_kotor', 'Margin kotor %', 1], ['margin_bersih', 'Margin bersih %', 1]];
-const BARIS = computed(() => SEMUA.filter(([k]) => k in f.value.kuartal[0]));
+const ada = (k) => empat.value.some((q) => q[k] !== null);
+const BARIS = computed(() => SEMUA.filter(([k]) => k in f.value.kuartal[0] && ada(k)));
+const takAda = computed(() => SEMUA.filter(([k]) => k in f.value.kuartal[0] && !ada(k)).map(([, n]) => n.replace(' %', '').toLowerCase()));
 // Bank dan emiten jasa sering tidak melaporkan laba kotor, jadi grafiknya memakai margin bersih
 const margin = computed(() => (f.value.kuartal.some((q) => q.margin_kotor !== null) ? ['margin_kotor', 'Margin kotor'] : ['margin_bersih', 'Margin bersih']));
 const adaMargin = computed(() => f.value.kuartal.filter((q) => (q[margin.value[0]] ?? null) !== null).length > 1);
@@ -30,7 +32,7 @@ const level = computed(() => !t.value.level ? [] : ['R2', 'R1', 'S1', 'S2'].map(
 <template>
   <section aria-labelledby="judul-data" :aria-busy="memuat">
     <header>
-      <h2 id="judul-data">Data {{ data.kode }}<Keterangan nama="Data"><template v-if="data.contoh"><p>{{ data.nama }} tidak ada di bursa. Semua angkanya karangan, untuk mencoba alurnya.</p></template><template v-else><p>Angkanya dari data Avenir yang juga dibaca Terminal. Tiap bagian menulis sumber dan tanggalnya, dan yang tidak ada ditulis kosong.</p><p>Harganya penutupan harian, bukan harga saat ini.</p></template></Keterangan></h2>
+      <h2 id="judul-data">Data {{ data.kode }}<Keterangan nama="Data"><template v-if="data.contoh"><p>{{ data.nama }} tidak ada di bursa. Semua angkanya karangan, untuk mencoba alurnya.</p></template><template v-else><p>Angkanya dari data Avenir yang juga dibaca Terminal. Tiap bagian menulis sumber dan tanggalnya, dan yang belum ada disebut di bagiannya.</p><p>Harganya penutupan harian, bukan harga saat ini.</p></template></Keterangan></h2>
       <span v-if="data.contoh" class="lencana">data contoh</span>
     </header>
     <PilihEmiten v-if="asli" :sibuk="memuat" @pilih="emit('buka', $event)" />
@@ -52,13 +54,14 @@ const level = computed(() => !t.value.level ? [] : ['R2', 'R1', 'S1', 'S2'].map(
 
     <PanelFlow v-if="buka === 'flow'" :kode="data.kode" />
     <PanelRiset v-else-if="buka === 'riset'" :kode="data.kode" />
-    <p v-else-if="isi.kosong" class="kosong">{{ isi.kosong }}</p>
+    <p v-else-if="isi.kosong" class="kosong">{{ isi.kosong }} <button v-if="isi.gagal" type="button" class="tautan" :disabled="memuat" @click="emit('buka', data.kode)">Coba lagi</button></p>
     <template v-else-if="buka === 'fundamental'">
       <GrafikGaris v-if="adaMargin" :nama="`${margin[1]} per kuartal`" :label="f.kuartal.map((q) => q.periode)" :seri="[{ nama: margin[1], warna: 'var(--brand-accent)', nilai: f.kuartal.map((q) => q[margin[0]]) }]" :format="persen" :tinggi="136" titik />
       <table>
         <thead><tr><th scope="col">{{ f.satuan }}</th><th v-for="q in empat" :key="q.periode" scope="col">{{ q.periode }}</th></tr></thead>
         <tbody><tr v-for="[k, n, d] in BARIS" :key="k"><th scope="row">{{ n }}</th><td v-for="q in empat" :key="q.periode" :class="{ hampa: q[k] === null }">{{ q[k] === null ? 'kosong' : angka(q[k], d) }}</td></tr></tbody>
       </table>
+      <p v-if="takAda.length" class="sumber">Tidak ada di data laporannya: {{ takAda.join(', ') }}.</p>
     </template>
 
     <template v-else-if="buka === 'teknikal'">

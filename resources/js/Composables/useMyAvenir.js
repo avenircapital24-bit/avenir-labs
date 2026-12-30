@@ -30,7 +30,8 @@ export function useMyAvenir(awal, dataAwal) {
 
   /** Membuka satu emiten. Yang sedang tampil tidak diganti sebelum datanya datang. */
   async function buka(kode) {
-    if (memuat.value || kode === data.value.kode) return true;
+    // Emiten yang sama cuma dibaca ulang kalau ada bagiannya yang gagal
+    if (memuat.value || (kode === data.value.kode && !Object.values(data.value).some((x) => x?.gagal))) return true;
     memuat.value = true;
     galatData.value = '';
     try {

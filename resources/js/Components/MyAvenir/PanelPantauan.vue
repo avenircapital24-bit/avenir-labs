@@ -22,7 +22,7 @@ const beda = (h) => h.tanggal && (h.tanggal !== patokan.value.tanggal || h.sumbe
       <li v-for="x in pantauan" :key="x.kode">
         <button type="button" :aria-current="x.kode === kode ? 'true' : undefined" :disabled="!!sibuk" @click="emit('buka', x.kode)">
           <span class="nama"><b>{{ x.kode }}</b><small>{{ x.nama }}</small></span>
-          <span v-if="x.harga.kosong" class="hampa">{{ x.harga.gagal ? 'gagal dibaca' : 'kosong' }}</span>
+          <span v-if="x.harga.kosong" class="hampa">{{ x.harga.gagal ? 'gagal dibaca' : 'belum ada harga' }}</span>
           <span v-else class="angka"><b>{{ angka(x.harga.harga, 0) }}</b><small v-if="x.harga.ubah !== null" :data-arah="x.harga.ubah < 0 ? 'turun' : x.harga.ubah > 0 ? 'naik' : 'tetap'">{{ x.harga.ubah > 0 ? '+' : '' }}{{ angka(x.harga.ubah, 2) }}%</small><small v-if="beda(x.harga)">{{ x.harga.per }}</small></span>
         </button>
       </li>

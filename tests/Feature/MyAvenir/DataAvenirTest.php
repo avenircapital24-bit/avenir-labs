@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\MyAvenir;
 
+use App\Http\Controllers\DeskBriefController;
 use App\Models\MyAvenir\Misi;
 use App\Models\User;
 use App\Services\MyAvenir\DataAvenir;
@@ -9,12 +10,15 @@ use App\Services\Proyeksi\Teknikal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Feature\Admin\Cms\CmsTestCase;
 
 /** Admin membaca data Avenir sungguhan di My Avenir. Angka di sini karangan untuk tes. */
@@ -202,12 +206,54 @@ class DataAvenirTest extends CmsTestCase
             $this->assertStringContainsString('belum ada di data Avenir', $d[$p]['kosong'], $p);
             $this->assertNull($d[$p]['per']);
         }
-        $k = $this->tanya('Ringkas KSNG')['lampiran'];
-        $this->assertSame('kartu', $k['jenis']);
-        foreach ($k['baris'] as [$n, $v, $s]) {
-            $this->assertSame([null, null], [$v, $s], $n);
-        }
+        $p = $this->tanya('Ringkas KSNG');
+        $this->assertSame(['KSNG belum bisa kuringkas. Belum ada di data Avenir: harga harian, laporan keuangan, dan daftar pemegang saham.', null], [$p['isi'], $p['lampiran']]);
         $this->kirim($this->admin, '/data/ZZZZ', cara: 'get')->assertNotFound();
+    }
+
+    public function test_kartu_menampilkan_yang_ada_lalu_satu_kalimat_untuk_yang_tidak_ada(): void
+    {
+        $k = $this->tanya('Ringkas SIDO')['lampiran'];
+        $this->assertSame([['Harga penutupan', 'RSI 14', 'Pendapatan', 'Laba bersih', 'Margin kotor', 'Pemegang terbesar'], null], [array_column($k['baris'], 0), $k['catatan']]);
+        $k = $this->tanya('Ringkas KLBF')['lampiran'];
+        $this->assertSame([['Harga penutupan', 'RSI 14'], 'Belum ada di data Avenir: laporan keuangan dan daftar pemegang saham.'], [array_column($k['baris'], 0), $k['catatan']]);
+        $this->laporan('BBCA', [[2026, 3, 120, null, 50]]);
+        $this->catatUlang();
+        $k = $this->tanya('Ringkas BBCA')['lampiran'];
+        $this->assertSame([['Pendapatan', 'Laba bersih'], 'Belum ada di data Avenir: harga harian, daftar pemegang saham, dan margin kotor 3Q26.'], [array_column($k['baris'], 0), $k['catatan']]);
+    }
+
+    public function test_yang_gagal_dibaca_tidak_disebut_belum_ada(): void
+    {
+        $this->mock(DeskBriefController::class, function ($m) {
+            $m->shouldReceive('emitenFinancials')->andThrow(new RuntimeException('uji'));
+            $m->shouldReceive('emitenProfileOwnership')->andReturn(['ownership' => ['holders' => []]]);
+        });
+        $k = $this->tanya('Ringkas SIDO')['lampiran'];
+        $this->assertSame('Belum ada di data Avenir: daftar pemegang saham. Gagal dibaca: laporan keuangan. Coba tanya lagi sebentar lagi.', $k['catatan']);
+    }
+
+    /** Kejadian di Demo 30 Des 2026: laporan SIDO terbaca sekali, lalu bacaan berikutnya dari cache rusak */
+    #[DataProvider('cacheServer')]
+    public function test_dibuka_dua_kali_tetap_sama(string $jenis): void
+    {
+        config(['cache.default' => $jenis, 'cache.stores.file.path' => $folder = sys_get_temp_dir().'/cache-uji-'.uniqid()]);
+        Exceptions::fake();
+        foreach (['/api/my-avenir/data/SIDO', '/api/emiten/SIDO/financials', '/api/emiten/SIDO/profile-ownership'] as $url) {
+            $sekali = $this->actingAs($this->admin)->getJson($url)->assertOk()->getContent();
+            $this->assertStringNotContainsString('"gagal":true', $sekali);
+            $this->assertSame($sekali, $this->getJson($url)->assertOk()->getContent(), $url);
+            $this->assertStringNotContainsString('Incomplete', $sekali);
+        }
+        $k = $this->tanya('Ringkas SIDO')['lampiran'];
+        $this->assertSame([6, null], [count($k['baris']), $k['catatan']]);
+        Exceptions::assertNothingReported();
+        File::deleteDirectory($folder);
+    }
+
+    public static function cacheServer(): array
+    {
+        return ['tabel cache' => ['database'], 'berkas' => ['file']];
     }
 
     public function test_laba_kotor_yang_tidak_dilaporkan_tidak_jadi_nol(): void
@@ -337,7 +383,7 @@ class DataAvenirTest extends CmsTestCase
             'kode kecil saja' => ['klbf', 'Ini KLBF', 'kartu', 'SIDO'],
             'kata biasa di awal' => ['laba terakhirnya berapa', 'SIDO 3Q26', 'fundamental', 'SIDO'],
             'cek laba bukan emiten LABA' => ['cek laba', 'SIDO 3Q26', 'fundamental', 'SIDO'],
-            'emiten LABA dengan huruf besar' => ['Ringkas LABA', 'Ini LABA', 'kartu'],
+            'emiten LABA dengan huruf besar' => ['Ringkas LABA', 'LABA belum bisa kuringkas', null],
             'dua emiten' => ['Harga SIDO dan KLBF', 'Aku baru bisa satu emiten sekali jawab, jadi ini SIDO dulu. Harga penutupan SIDO', 'teknikal'],
             'tidak dikenal' => ['Pantau ZZZZ', 'tidak menemukan emiten ZZZZ', null],
             'ajakan beli' => ['Beli SIDO sekarang?', 'tidak memberi ajakan beli atau jual', null],

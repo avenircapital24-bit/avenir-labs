@@ -89,6 +89,7 @@ class MenuEodTest extends CmsTestCase
         DB::table('broker_summaries')->insert(['kode' => 'HILANG', 'date' => '2026-12-22', 'broker_code' => 'KZ', 'market' => '']);
         DB::table('api_sync_logs')->insert(['provider' => 'invezgo', 'endpoint' => '/analysis/summary/stock/BBRI', 'status' => 'success', 'credits_used' => 7, 'created_at' => now()]);
         $r = $this->getJson('/admin/cms/menu/eod')->assertOk()->assertJson(['invezgo' => ['kunci' => true, 'pakai' => 7, 'sisa' => 29993], 'pasar' => ['RG' => 1]]);
+        $this->assertSame(['RG' => 1], $this->getJson('/admin/cms/menu/eod')->json('pasar'), 'bacaan kedua dari cache tetap sama');
         $this->assertStringNotContainsString('KUNCI-UJI', $r->getContent());
         $this->assertStringNotContainsString('10.0.0.1', $r->getContent());
         $e = collect($r->json('emiten'))->keyBy('kode');

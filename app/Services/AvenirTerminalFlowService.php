@@ -126,9 +126,13 @@ class AvenirTerminalFlowService
     public function getFlowData(string $symbol): array
     {
         $code = self::kode($symbol);
-        $kunci = sprintf('avenir_flow_v8_%s_%s', $code, md5(json_encode($this->ujungData($code))));
+        $kunci = sprintf('avenir_flow_v9_%s_%s', $code, md5(json_encode($this->ujungData($code))));
 
-        return Cache::remember($kunci, 86400, fn () => $this->susun($code));
+        $d = Cache::remember($kunci, 86400, fn () => $this->susun($code));
+        // Cache situs menolak objek, jadi di sana registri tetap array. Di sini dijadikan objek supaya yang kosong terkirim {} dan bukan [].
+        $d['registri'] = (object) $d['registri'];
+
+        return $d;
     }
 
     /** Dipanggil setelah broker summary satu emiten ditulis ulang. */
@@ -198,7 +202,7 @@ class AvenirTerminalFlowService
         ksort($hari);
         $harga = $this->harga($code, array_map(fn ($isi) => [array_sum(array_column($isi, 2)) * 100, array_sum(array_column($isi, 0))], $hari));
         if ($hari === []) {
-            return ['status' => 'empty', 'symbol' => $code, 'broker' => null, 'nego' => [], 'lain' => [], 'grup' => [], 'registri' => (object) [], 'harga' => $harga];
+            return ['status' => 'empty', 'symbol' => $code, 'broker' => null, 'nego' => [], 'lain' => [], 'grup' => [], 'registri' => [], 'harga' => $harga];
         }
 
         $dikirim = array_filter($hari, fn ($d) => $d >= self::AWAL_BROKER, ARRAY_FILTER_USE_KEY) ?: array_slice($hari, -1, null, true);
@@ -241,7 +245,7 @@ class AvenirTerminalFlowService
             'nego' => $kemas($nego),
             'lain' => $kemas($lain),
             'grup' => self::kelompok($semua),
-            'registri' => (object) $registri,
+            'registri' => $registri,
             'harga' => $harga,
         ];
     }

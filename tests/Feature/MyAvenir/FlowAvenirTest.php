@@ -9,11 +9,13 @@ use App\Models\User;
 use App\Services\AvenirTerminalFlowService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use Tests\Feature\Admin\Cms\CmsTestCase;
 
 /** Flow Terminal di My Avenir, dan isi lama akun yang tidak lagi admin. Angka di sini karangan untuk tes. */
@@ -97,6 +99,19 @@ class FlowAvenirTest extends CmsTestCase
             $this->assertSame($t[$k], $x['isi'][$k], $k);
         }
         $this->assertSame('Data brokernya belum ada di data Avenir.', $this->kirim($this->admin, '/flow/KLBF', cara: 'get')->assertOk()->json('kosong'));
+    }
+
+    #[DataProviderExternal(DataAvenirTest::class, 'cacheServer')]
+    public function test_dibuka_dua_kali_tetap_sama(string $jenis): void
+    {
+        config(['cache.default' => $jenis, 'cache.stores.file.path' => $folder = sys_get_temp_dir().'/cache-uji-'.uniqid()]);
+        foreach (['/api/my-avenir/flow/SIDO', '/api/terminal/flow-sme/SIDO', '/api/terminal/flow-sme/KLBF'] as $url) {
+            $sekali = $this->actingAs($this->admin)->getJson($url)->assertOk()->getContent();
+            $this->assertSame($sekali, $this->getJson($url)->assertOk()->getContent(), $url);
+            $this->assertStringNotContainsString('Incomplete', $sekali);
+        }
+        $this->assertStringContainsString('"registri":{}', $sekali);
+        File::deleteDirectory($folder);
     }
 
     #[DataProvider('soal')]

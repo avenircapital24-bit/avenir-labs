@@ -13,6 +13,9 @@ const isi = ref(''), daftar = ref(null), kotak = ref(null);
 
 const statusMisi = (id) => props.misi.find((m) => m.id === id)?.status ?? 'dihentikan';
 const sudahMasuk = (p) => props.tesis.some((t) => t.riwayat.some((v) => v.kejadian_id === p.lampiran.kejadian_id));
+const terisi = (p) => p.lampiran.baris.filter((b) => b[1] !== null);
+// Kartu lama belum membawa catatan dan tidak mencatat sebabnya, jadi cuma disebut belum terbaca
+const catatan = (p) => { const x = p.lampiran.baris.filter((b) => b[1] === null).map((b) => b[0]); return p.lampiran.catatan ?? (x.length ? `Belum terbaca waktu kartu ini dibuat: ${x.join(', ')}. Tanyakan lagi untuk data terbarunya.` : ''); };
 const uang = (x, j) => (j === 'persen' ? `${angka(x)}%` : `Rp${angka(x)} B`);
 
 async function kirimkan(teks = isi.value) {
@@ -55,10 +58,11 @@ defineExpose({ fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?
           </div>
           <div v-else-if="p.lampiran.jenis === 'kartu'" class="kartu">
             <h3>{{ p.lampiran.judul }}</h3>
-            <template v-for="([n, v, s, panel], i) in p.lampiran.baris" :key="n">
-              <p class="satu-data"><span>{{ n }}</span><b :class="{ hampa: v === null }">{{ v ?? 'kosong' }}</b></p>
-              <button v-if="s && s !== p.lampiran.baris[i + 1]?.[2]" type="button" class="tautan asal" @click="emit('data', panel, p.lampiran.kode)">{{ s }}</button>
+            <template v-for="([n, v, s, panel], i) in terisi(p)" :key="n">
+              <p class="satu-data"><span>{{ n }}</span><b>{{ v }}</b></p>
+              <button v-if="s !== terisi(p)[i + 1]?.[2]" type="button" class="tautan asal" @click="emit('data', panel, p.lampiran.kode)">{{ s }}</button>
             </template>
+            <p v-if="catatan(p)" class="ket">{{ catatan(p) }}</p>
           </div>
           <div v-else-if="p.lampiran.jenis === 'pemicu'" class="aksi">
             <button type="button" @click="emit('data', p.lampiran.panel, p.lampiran.kode)">Lihat datanya</button>
@@ -108,7 +112,6 @@ td:last-child { font-weight: 700; }
 .satu-data { display: flex; justify-content: space-between; gap: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--brand-border); font-size: 13px; line-height: 1.4; }
 .satu-data span { flex: none; color: var(--brand-muted); }
 .satu-data b { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
-.satu-data .hampa { font-weight: 400; color: var(--brand-muted); }
 .ma .kartu .asal { display: block; margin-top: 3px; padding: 0; font-size: 11.5px; font-weight: 400; line-height: 1.4; text-align: left; color: var(--brand-muted); }
 .ket { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--brand-muted); }
 .aksi .ket { margin: 0; align-self: center; }

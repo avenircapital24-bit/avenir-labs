@@ -388,9 +388,9 @@ class DeskBriefController extends Controller
         $primaryReportingCurrency = ($hasUsdRecord || $symbol === 'AADI') ? 'USD' : 'IDR';
         $targetCurrency = in_array($requestedCurrency, ['USD', 'IDR']) ? $requestedCurrency : $primaryReportingCurrency;
 
-        $cacheKey = "emiten_financials_v2_{$symbol}_{$targetCurrency}";
+        $cacheKey = "emiten_financials_v3_{$symbol}_{$targetCurrency}";
 
-        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol, $primaryReportingCurrency, $targetCurrency) {
+        return Cache::remember($cacheKey, 3600, function () use ($symbol, $primaryReportingCurrency, $targetCurrency) {
             $annualRaw = DB::table('emiten_financials')
                 ->where('kode', $symbol)
                 ->where('period_type', 'Annual')
@@ -823,31 +823,19 @@ class DeskBriefController extends Controller
                 'reporting_currency' => $primaryReportingCurrency,
                 'currency' => $targetCurrency,
                 'unit' => $targetCurrency === 'USD' ? 'Juta USD' : 'Miliar IDR',
-                'annual' => $finalAnnual,
-                'quarterly' => $finalQuarterly,
+                // Barisnya disimpan sebagai array. Cache situs menolak objek (serializable_classes), jadi objek kembali rusak di bacaan kedua.
+                'annual' => array_map(fn ($r) => (array) $r, $finalAnnual),
+                'quarterly' => array_map(fn ($r) => (array) $r, $finalQuarterly),
             ];
         });
-
-        // Defensive check: Jika cache sebelumnya ter-serialize sebagai __PHP_Incomplete_Class_Name atau bukan array, bersihkan cache
-        if (
-            isset($cachedData['quarterly']) && (
-                $cachedData['quarterly'] instanceof \__PHP_Incomplete_Class_Name ||
-                !is_array($cachedData['quarterly'])
-            )
-        ) {
-            Cache::forget($cacheKey);
-            return $this->emitenFinancials($symbol);
-        }
-
-        return $cachedData;
     }
 
     public function emitenProfileOwnership(string $symbol)
     {
         $symbol = strtoupper(trim($symbol));
 
-        $cacheKey = "emiten_profile_ownership_v3_{$symbol}";
-        $cachedData = Cache::remember($cacheKey, 3600, function () use ($symbol) {
+        $cacheKey = "emiten_profile_ownership_v4_{$symbol}";
+        return Cache::remember($cacheKey, 3600, function () use ($symbol) {
             $stock = DB::table('master_stocks')->where('code', $symbol)->first();
 
             $profile = ['segments' => [], 'management' => []];
@@ -1013,7 +1001,7 @@ class DeskBriefController extends Controller
 
             return [
                 'symbol' => $symbol,
-                'stock' => $stock,
+                'stock' => $stock ? (array) $stock : null,
                 'profile' => $profile,
                 'profileDetail' => app(\App\Services\EmitenProfileService::class)->detail($symbol),
                 'manualInput' => $manualData,
@@ -1026,18 +1014,6 @@ class DeskBriefController extends Controller
                 ],
             ];
         });
-
-        if (
-            isset($cachedData['peers']) && (
-                $cachedData['peers'] instanceof \__PHP_Incomplete_Class_Name ||
-                !is_array($cachedData['peers'])
-            )
-        ) {
-            Cache::forget($cacheKey);
-            return $this->emitenProfileOwnership($symbol);
-        }
-
-        return $cachedData;
     }
 
     public function index(Request $request, \App\Services\MarketIntelligence\DeltaEngine $deltaEngine)
