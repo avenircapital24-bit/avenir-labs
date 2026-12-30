@@ -173,6 +173,77 @@ class LaporanKeuanganTest extends TestCase
         $this->assertNotNull($kumulatif['beban_umum_dan_administrasi']['nilai'][0], 'angka sejak awal tahun tetap ada');
     }
 
+    /** Penghasilan komprehensif lain PTRO, ribu dolar: di 3M 2026 hanya selisih kurs yang terisi, di 6M 2026 semuanya. */
+    private function denganOci(array $isi, ?float $pasti, ?float $fvoci, ?float $kurs, float $laba): array
+    {
+        $jumlah = fn (?float ...$v) => array_filter($v, fn ($x) => $x !== null) ? array_sum($v) : null;
+        array_splice($isi['1312000'], 5, 0, [[1, 'Pendapatan komprehensif lainnya, setelah pajak'], [3, 'Pendapatan komprehensif lainnya yang tidak akan direklasifikasi ke laba rugi, setelah pajak'],
+            [5, 'Pendapatan komprehensif lainnya atas pengukuran kembali kewajiban manfaat pasti, setelah pajak', $pasti], [5, 'Jumlah pendapatan komprehensif lainnya yang tidak akan direklasifikasi ke laba rugi, setelah pajak', $pasti],
+            [3, 'Pendapatan komprehensif lainnya yang akan direklasifikasi ke laba rugi, setelah pajak'], [5, 'Keuntungan (kerugian) selisih kurs penjabaran, setelah pajak', $kurs],
+            [5, 'Keuntungan (kerugian) yang belum direalisasi atas perubahan nilai wajar aset keuangan melalui penghasilan komprehensif lain, setelah pajak', $fvoci],
+            [5, 'Jumlah pendapatan komprehensif lainnya yang akan direklasifikasi ke laba rugi, setelah pajak', $jumlah($kurs, $fvoci)], [3, 'Jumlah pendapatan komprehensif lainnya, setelah pajak', $jumlah($pasti, $kurs, $fvoci)],
+            [1, 'Jumlah laba rugi komprehensif', $laba + $jumlah($pasti, $kurs, $fvoci)]]);
+
+        return $isi;
+    }
+
+    public function test_akun_kosong_yang_terbukti_nol_di_laporan_sebelumnya_punya_angka_kuartal(): void
+    {
+        $pasti = 'pendapatan_komprehensif_lainnya_atas_pengukuran_kembali_kewajiban_manfaat_pasti_setelah_pajak';
+        $satu = $this->denganOci($this->isiFile(1), null, null, -2127, 30);
+        $dua = $this->denganOci($this->isiFile(3, 75), 2964, -3153, -9160, 90);
+        array_splice($dua['1510000'], 4, 0, [[1, 'Arus kas dari aktivitas pendanaan'], [3, 'Pembayaran dividen dari aktivitas pendanaan', 20], [3, 'Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas pendanaan', -20]]);
+        $dua['1510000'][7][2] = 85;
+        $dua['1510000'][9][2] = 90;
+        $this->masukkan(2026, 'I', $satu);
+        $this->masukkan(2026, 'II', $dua);
+        [$periode, $laba] = $this->baris('kuartalan', 'income');
+        $this->assertSame('2Q26', $periode[0]);
+        $this->assertEmpty(array_filter(array_column($laba, 'tahan')), 'semua baris kosongnya terbukti nol dari jumlahnya');
+        $jumlah = [];
+        foreach ($laba as $k => $r) {
+            foreach (['tidak_akan_direklas' => '/^jumlah.*tidak_akan/', 'fvoci' => '/^keuntungan.*nilai_wajar/', 'akan_direklas' => '/^jumlah.*yang_akan/', 'oci' => '/^jumlah_pendapatan_komprehensif_lainnya_setelah/'] as $n => $pola) {
+                if (preg_match($pola, $k)) {
+                    $jumlah[$n] = $r['nilai'][0];
+                }
+            }
+        }
+        $this->assertSame(2964e6, $laba[$pasti]['nilai'][0]);
+        $this->assertEquals(['tidak_akan_direklas' => 2964e6, 'fvoci' => -3153e6, 'akan_direklas' => -10186e6, 'oci' => -7222e6], $jumlah);
+        [, $kas] = $this->baris('kuartalan', 'cashflow');
+        $this->assertSame(20e6, $kas['pembayaran_dividen_dari_aktivitas_pendanaan']['nilai'][0], 'bagian yang kosong seluruhnya terbukti nol dari kenaikan kas');
+        $this->assertArrayNotHasKey('tahan', $kas['pembayaran_dividen_dari_aktivitas_pendanaan']);
+    }
+
+    public function test_akun_kosong_yang_mungkin_tergabung_di_akun_lain_tetap_tidak_punya_angka_kuartal(): void
+    {
+        $pasti = 'pendapatan_komprehensif_lainnya_atas_pengukuran_kembali_kewajiban_manfaat_pasti_setelah_pajak';
+        // Jumlah di 3M tidak habis dijelaskan baris yang terisi.
+        $satu = $this->denganOci($this->isiFile(1), null, null, -2127, 30);
+        $satu['1312000'][13][2] = -1127;
+        $satu['1312000'][14][2] = 30 - 1127;
+        // Premi berdiri sendiri baru di 6M; di 3M mungkin masih di pos lainnya, walau jumlahnya pas.
+        array_splice($satu['1312000'], 4, 0, [[1, 'Pendapatan operasional lainnya', 45], [1, 'Jumlah laba (rugi) sebelum pajak penghasilan', 75]]);
+        $dua = $this->denganOci($this->isiFile(3, 75), 2964, null, -9160, 90);
+        array_splice($dua['1312000'], 4, 0, [[1, 'Pendapatan operasional lainnya', 60], [1, 'Pendapatan dari premi asuransi', 100], [1, 'Jumlah laba (rugi) sebelum pajak penghasilan', 250]]);
+        // Akun kas yang berganti nama di antara dua laporan.
+        foreach ([['satu', 'Penerimaan bunga', 1], ['dua', 'Penerimaan bunga dan bagi hasil', 3]] as [$n, $nama, $x]) {
+            array_splice(${$n}['1510000'], 2, 0, [[3, $nama, 10 * $x]]);
+            foreach ([4, 5, 7] as $b) {
+                ${$n}['1510000'][$b][2] += 10 * $x;
+            }
+        }
+        $this->masukkan(2026, 'I', $satu);
+        $this->masukkan(2026, 'II', $dua);
+        [, $laba] = $this->baris('kuartalan', 'income');
+        $this->assertSame('lalu', $laba['pendapatan_dari_premi_asuransi']['tahan'][0]);
+        $this->assertNull($laba['pendapatan_dari_premi_asuransi']['nilai'][0]);
+        $this->assertSame('lalu', $laba[$pasti]['tahan'][0]);
+        [, $kas] = $this->baris('kuartalan', 'cashflow');
+        $this->assertSame('lalu', $kas['penerimaan_bunga_dan_bagi_hasil']['tahan'][0]);
+        $this->assertSame('kini', $kas['penerimaan_bunga']['tahan'][0]);
+    }
+
     public function test_akun_yang_hanya_bisa_bertambah_tidak_tampil_minus_saat_isinya_berubah(): void
     {
         $this->masukkan(2026, 'I', $this->isiFile(1));
