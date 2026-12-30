@@ -83,8 +83,14 @@ class LaporanTertukar
         })->values();
     }
 
-    /** @return array<string, array<int, float>> kode => [tahun x 4 + kuartal => total aset yang juga dimiliki emiten lain] */
+    /** Dalam satu proses cukup diperiksa sekali semenit: pembangunan Terminal menanyakannya untuk tiap emiten. */
     private static function kembar(): array
+    {
+        return Cache::store('array')->remember('laporan_kembar_semenit', 60, fn () => self::cariKembar());
+    }
+
+    /** @return array<string, array<int, float>> kode => [tahun x 4 + kuartal => total aset yang juga dimiliki emiten lain] */
+    private static function cariKembar(): array
     {
         $tabel = fn () => DB::table('emiten_financials')->where('period_type', 'Quarterly')->where('total_assets', '>', self::ASET_KEBETULAN)->whereNotNull('net_profit');
         $cap = DB::table('emiten_financials')->selectRaw('count(*) as n, max(updated_at) as t')->first();
