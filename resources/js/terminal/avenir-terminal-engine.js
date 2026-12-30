@@ -12447,6 +12447,7 @@ function _skLembarUnduh({ isi, W, H, m, code, nama, isDark, logo }) {
   const tulis = (x, y, besar, tebal, warna, t, kanan) => `<text x="${x}" y="${y}" style="font-family:Inter,Arial,sans-serif;font-size:${besar}px;font-weight:${tebal};fill:${warna}"${kanan ? ' text-anchor="end"' : ''}>${_skEsc(t)}</text>`;
   const catatan = [
     m.ringkasan ? 'Dari ringkasan kuartalan, belum semua akun punya node.' : '',
+    m.kabar || '',
     m.N.some(x => / \*$/.test(x.l)) ? '* Akun ini kosong di salah satu laporan yang dijumlahkan.' : '',
     m.kurs ? `Laporannya dalam dolar AS, dikonversi dengan kurs rata-rata Rp${Math.round(m.kurs).toLocaleString('id-ID')}.` : '',
   ].filter(Boolean);

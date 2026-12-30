@@ -276,6 +276,7 @@ test('mesin: gambar unduhan berkepala emiten dan periode, berkaki sumber dan Ave
   const u = c._skLembarUnduh({ isi, W: 900, H: 400, m, code: 'BUMI', nama: 'Bumi & Resources Tbk.', isDark: false, logo: '' });
   for (const t of ['BUMI \u00b7 Bumi &amp; Resources Tbk.', 'Arus Laba Rugi \u00b7 TTM (4Q25\u20133Q26) \u00b7 dalam rupiah', 'Sumber: laporan keuangan emiten (IDX)', 'AvenirLabs', '* Akun ini kosong', isi]) assert.ok(u.svg.includes(t), t);
   assert.ok(u.tinggi > 400 + 84 && u.lebar === 948); assert.ok(!u.svg.includes('ringkasan')); assert.ok(c._skLembarUnduh({ isi, W: 300, H: 200, m: { ...m, ringkasan: true }, code: 'BUMI', nama: '', isDark: true, logo: 'data:x' }).svg.includes('Dari ringkasan kuartalan'));
+  assert.ok(c._skLembarUnduh({ isi, W: 900, H: 400, m: { ...m, kabar: 'Sebagian akun 4Q25 digabung.' }, code: 'DKFT', nama: '', isDark: true, logo: '' }).svg.includes('Sebagian akun 4Q25 digabung.'));
   assert.equal(c._skNamaUnduh(m, 'BUMI', 'png'), 'BUMI-arus-laba-rugi-TTM-3Q26.png');
   assert.equal(c._skNamaUnduh({ per: '9M26 \u00b7 sejak awal tahun \u00b7 Rp', akhir: '3Q26' }, 'BBCA', 'svg'), 'BBCA-arus-laba-rugi-9M26.svg');
   assert.equal(c._skNamaUnduh({ per: '3Q26 \u00b7 kuartalan \u00b7 Rp', akhir: '3Q26' }, 'BBCA', 'png'), 'BBCA-arus-laba-rugi-3Q26.png');
