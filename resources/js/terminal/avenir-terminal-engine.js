@@ -7386,7 +7386,7 @@ const IND_DEFS = {
   typpx: {name:'Typical Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   avgpx: {name:'Average Price',         cat:'Teknikal', pane:'price', p:[], color:'#9aa5b1'},
   zigzag: {name:'ZigZag', cat:'Teknikal', pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#9aa5b1', abbr:'ZZ', group:'Tren', desc:'Garis penghubung puncak dan lembah. Titiknya masih bisa berubah saat ada harga baru'},
-  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[{k:'pct',label:'Ayunan %, 0 otomatis',def:0,min:0,max:50,step:0.5}], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain. Muncul terlambat dan masih bisa berubah saat ada harga baru'},
+  pola: {name:'Pola Chart', cat:'Teknikal', pop:1, pane:'price', p:[], color:'#e0a940', abbr:'POLA', group:'Tren', desc:'Penanda double bottom, head and shoulders, dan pola lain. Muncul terlambat dan masih bisa berubah saat ada harga baru'},
   rsline:{name:'RS Line vs Pasar',      cat:'Teknikal', pane:'price', p:[], color:'#ff9f43'},
   idxsec:{name:'Indeks Sektor',         cat:'Indeks', pop:1, pane:'price', p:[], color:'#4dd0e1'},
   idxihsg:{name:'IHSG',                 cat:'Indeks', pane:'price', p:[], color:'#f78fb3'},
@@ -7524,7 +7524,7 @@ function indCompute(ind, D){
       return {lines:[{data:out,color:ind.color}]};
     }
     case 'pola': {
-      const pats=detectPatterns({close:c,high:h,low:l,dates:D.dates}, P.pct>0?{pct:P.pct/100}:{});
+      const pats=detectPatterns({close:c,high:h,low:l,dates:D.dates});
       return {marks:pats.map(p=>({i:p.confirm,price:c[p.confirm],level:p.level,
               dir:PAT_DEFS[p.type].dir,label:PAT_DEFS[p.type].name,
               from:p.pts[0].i}))};
@@ -7688,12 +7688,19 @@ function indCompute(ind, D){
 
 /* ===== DETEKSI POLA ===== */
 /* ==================== DETEKSI POLA CHART ====================
-   Pola dicari dari deret pivot (zigzag), bukan dari harga mentah, supaya
-   tahan terhadap riak harian. Setiap pola punya titik KONFIRMASI — bar saat
-   harga menembus neckline/resistance. Return diukur SETELAH titik itu,
-   sehingga tidak ada informasi masa depan yang bocor.                        */
+   Aturannya mengikuti bentuk baku pola harga, bukan disetel supaya hasil ujinya bagus:
+   1. Tren sebelum pola menentukan artinya. Pola lanjutan (rectangle, triangle, flag, pennant, cup and handle) datang searah tren;
+      pola pembalikan (double, triple, rounding, head and shoulders) sesudah tren sebaliknya. Wedge bisa dua-duanya, arah tembusnya tetap.
+      Trennya harus mulai minimal setengah tinggi pola di luar pola, dan ujungnya di titik pertama pola.
+   2. Garis ditarik lewat semua puncak dan semua lembah di dalam pola, minimal lima sentuhan (flag dan pennant empat). Simpangannya
+      paling banyak 12% dari tinggi pola, dan tidak ada penutupan di luar garis sebelum tembus.
+   3. Sisi mendatar (rectangle, ascending dan descending triangle) ditarik di satu harga, dan semua sentuhannya harus pas ke harga itu. Wedge dan pennant menyempit minimal 30%, flag tetap sejajar.
+   4. Flag dan pennant perlu tiang: maksimal 20 hari, minimal 2,5 kali tinggi istirahatnya, separuhnya di wilayah harga baru, istirahat maksimal 25 hari.
+   5. Tinggi pola minimal tiga kali gerak harian rata-rata dan delapan fraksi harga, supaya riak biasa tidak ikut terhitung.
+   Semua ukuran dihitung dari tinggi pola, jadi satu aturan berlaku untuk saham tenang maupun bergejolak.
+   Tembus = penutupan jelas di luar garis dan besoknya masih di luar, jadi lonjakan sehari tidak dihitung. Yang dipakai hanya harga sampai hari itu, termasuk kapan puncak dan lembahnya bisa diketahui. */
 
-/* ---------- zigzag: pivot bergantian tinggi/rendah ---------- */
+/* zigzag persen, untuk indikator ZigZag di grafik teknikal */
 function zigzag(high, low, pct) {
   const n = high.length, piv = [], ambang = Array.isArray(pct) ? i => pct[i] : () => pct;
   if (!n) return piv;
@@ -7720,28 +7727,6 @@ function zigzag(high, low, pct) {
   }
   return piv;
 }
-
-/* dir: arah yang diharapkan sesudah harga menembus batasnya. Urutannya dipakai kalau dua pola selesai di hari yang sama. */
-const PAT_DEFS = {
-  ihns: { name: 'Inverse Head & Shoulders', dir: 1 },
-  hns: { name: 'Head & Shoulders', dir: -1 },
-  tbottom: { name: 'Triple Bottom', dir: 1 },
-  ttop: { name: 'Triple Top', dir: -1 },
-  cup: { name: 'Cup and Handle', dir: 1 },
-  rectu: { name: 'Rectangle Naik', dir: 1 },
-  rectd: { name: 'Rectangle Turun', dir: -1 },
-  atri: { name: 'Ascending Triangle', dir: 1 },
-  dtri: { name: 'Descending Triangle', dir: -1 },
-  symu: { name: 'Symmetrical Triangle Naik', dir: 1 },
-  symd: { name: 'Symmetrical Triangle Turun', dir: -1 },
-  fwedge: { name: 'Falling Wedge', dir: 1 },
-  rwedge: { name: 'Rising Wedge', dir: -1 },
-  dbottom: { name: 'Double Bottom', dir: 1 },
-  dtop: { name: 'Double Top', dir: -1 },
-  bflag: { name: 'Bullish Flag', dir: 1 },
-  brflag: { name: 'Bearish Flag', dir: -1 },
-};
-
 /* Ambang ayunan harus mengikuti volatilitas emiten. Ambang tetap 6% membuat
    saham bergejolak menghasilkan ratusan "pivot" yang sebenarnya riak harian
    (BUMI: satu pivot tiap 2,6 hari), sementara saham tenang nyaris tak punya
@@ -7753,117 +7738,205 @@ function autoSwingPct(D){
   return Math.min(0.18, Math.max(0.04, daily*3));
 }
 
-/* Ambang yang sama, tetapi untuk tiap hari hanya memakai 250 hari terakhir sampai hari itu. */
-function ayunanBerjalan(close) {
-  const kuadrat = [0], ada = [0];
-  for (let i = 1; i < close.length; i++) {
-    const r = close[i] && close[i - 1] ? close[i] / close[i - 1] - 1 : null;
-    kuadrat.push(kuadrat[i - 1] + (r == null ? 0 : r * r)); ada.push(ada[i - 1] + (r == null ? 0 : 1));
+/* ---------- zigzag: puncak dan lembah bergantian. `jarak[i]`: gerak balik dalam harga yang diperlukan di hari ke-i ---------- */
+function zigzagHarga(high, low, jarak) {
+  const n = high.length, piv = [];
+  if (!n) return piv;
+  let dir = 1, extI = 0, extP = high[0];
+  for (let i = 1; i < n; i++) {
+    const h = high[i], l = low[i];
+    if (dir > 0) {
+      if (h >= extP) { extP = h; extI = i; }
+      else if (extP - l >= jarak[i]) { piv.push({ i: extI, p: extP, t: 'H', tahu: i }); dir = -1; extP = l; extI = i; }   // puncaknya baru pasti di hari ke-i
+    } else if (l <= extP) { extP = l; extI = i; }
+    else if (h - extP >= jarak[i]) { piv.push({ i: extI, p: extP, t: 'L', tahu: i }); dir = 1; extP = h; extI = i; }
   }
-  return close.map((_, i) => {
-    const j = Math.max(0, i - 250), n = ada[i] - ada[j];
-    return n < 20 ? 0.08 : Math.min(0.18, Math.max(0.04, 3 * Math.sqrt((kuadrat[i] - kuadrat[j]) / n)));
-  });
+  return piv;
 }
 
-const POLA = { MAKS: 60, HORIZON: [5, 10, 20], ACAK: 20, DEKAT: 0.1, BARU: 20, MIN_HARGA: 50, MIN_N: 30, KUAT: 3 };
+/* dir: arah tembusnya. Urutannya dipakai kalau dua pola selesai di hari yang sama. */
+const PAT_DEFS = {
+  ihns: { name: 'Inverse Head & Shoulders', dir: 1, balik: true }, hns: { name: 'Head & Shoulders', dir: -1, balik: true },
+  tbottom: { name: 'Triple Bottom', dir: 1, balik: true }, ttop: { name: 'Triple Top', dir: -1, balik: true },
+  cup: { name: 'Cup and Handle', dir: 1 },
+  rbottom: { name: 'Rounding Bottom', dir: 1, balik: true }, rtop: { name: 'Rounding Top', dir: -1, balik: true },
+  rectu: { name: 'Bullish Rectangle', dir: 1 }, rectd: { name: 'Bearish Rectangle', dir: -1 },
+  atri: { name: 'Ascending Triangle', dir: 1 }, dtri: { name: 'Descending Triangle', dir: -1 },
+  symu: { name: 'Symmetrical Triangle Naik', dir: 1 }, symd: { name: 'Symmetrical Triangle Turun', dir: -1 },
+  fwedge: { name: 'Falling Wedge', dir: 1 }, rwedge: { name: 'Rising Wedge', dir: -1 },
+  dbottom: { name: 'Double Bottom', dir: 1, balik: true }, dtop: { name: 'Double Top', dir: -1, balik: true },
+  bflag: { name: 'Bullish Flag', dir: 1 }, brflag: { name: 'Bearish Flag', dir: -1 },
+  bpen: { name: 'Bullish Pennant', dir: 1 }, brpen: { name: 'Bearish Pennant', dir: -1 },
+};
+const CERMIN = { ihns: 'hns', tbottom: 'ttop', rbottom: 'rtop', rectu: 'rectd', atri: 'dtri', symu: 'symd', fwedge: 'rwedge', dbottom: 'dtop', bflag: 'brflag', bpen: 'brpen' };
 
-/* Pola yang sudah selesai (`jadi`) dan yang tinggal menunggu tembus (`calon`).
-   Tiap pola: confirm = hari penutupan menembus `level`; target = level ditambah tinggi pola (untuk pola turun dihitung
-   dalam persen supaya tidak pernah di bawah nol); batas = harga yang membatalkan pola.
-   Semua syarat hanya memakai harga sampai hari confirm, termasuk kapan pivot terakhirnya bisa diketahui. */
+const POLA = { MAKS: 60, HORIZON: [5, 10, 20], ACAK: 20, DEKAT: 0.1, BARU: 20, MIN_HARGA: 50, MIN_N: 30, KUAT: 3,
+  SKALA: [1.6, 2, 2.5, 3.2, 4, 5, 6.5], SENTUH: 0.12, TEMBUS: 0.05, DATAR: 0.1, DATAR2: 0.15, AWAL: 0.5, TINGGI: 3, PENDEK: 25, PANJANG: 150, BEKU: 0.1, EKOR: 0.75, LENGKUNG: 0.8, CANGKIR: 0.7 };
+
+const fraksiIdx = x => x < 200 ? 1 : x < 500 ? 2 : x < 2000 ? 5 : x < 5000 ? 10 : 25;
+
 function cariPola(D, opt) {
-  const o = { tol: 0.04, maxWait: 45, minLeg: 8, minSpan: 25, dedupe: 12, ...opt };
-  const c = D.close, h = D.high || c, l = D.low || c, n = c.length, piv = zigzag(h, l, o.pct ?? ayunanBerjalan(c)), jadi = [], calon = [];
-  const near = (a, b, k = 1) => Math.abs(a - b) / ((a + b) / 2) < o.tol * k;
-  const legs = p => p.every((x, i) => !i || x.i - p[i - 1].i >= o.minLeg);
-  const span = (p, k = 1) => p[p.length - 1].i - p[0].i >= o.minSpan * k;
-  const garis = (a, b) => i => a.p + (b.p - a.p) * (i - a.i) / (b.i - a.i);
-  const simpan = (ke, type, pts, level, batas, tinggi, confirm) => {
-    const naik = PAT_DEFS[type].dir === 1;
-    ke.push({ type, pts, level, batas, confirm, target: naik ? level + tinggi : level * level / (level + tinggi) });
-  };
-  const uji = (type, pts, tembus, batas, tinggi, batal) => {
-    const naik = PAT_DEFS[type].dir === 1, akhir = pts[pts.length - 1];
-    if (!(tinggi > 0)) return;
-    for (let i = akhir.tahu; i <= Math.min(n - 1, akhir.i + o.maxWait); i++) {
-      if (c[i] == null) continue;
-      const L = tembus(i);
-      if (!(L > 0) || (naik ? L <= batas : L >= batas)) return;   // garisnya sudah melewati batas gagal, polanya habis
-      if (naik ? c[i] > L : c[i] < L) return simpan(jadi, type, pts, L, batas, tinggi, i);
-      if (batal ? batal(i) : naik ? c[i] < batas : c[i] > batas) return;
-    }
-    const L = tembus(n - 1);
-    if (n - 1 - akhir.i < o.maxWait && (naik ? L > batas : L < batas)) simpan(calon, type, pts, L, batas, tinggi, null);
-  };
-  const datar = x => () => x;
+  const o = { ...POLA, ...opt }, c = D.close, n = c.length, hi = c.map((x, i) => D.high?.[i] ?? x), lo = c.map((x, i) => D.low?.[i] ?? x), asli = D.asli || c;
+  // gerak harian rata-rata 40 hari (dalam harga), dan jumlah hari tanpa gerak sama sekali
+  const g = [], beku = [0]; let jml = 0; const tr = c.map((x, i) => i ? Math.max(hi[i], c[i - 1]) - Math.min(lo[i], c[i - 1]) : hi[i] - lo[i]);
+  for (let i = 0; i < n; i++) { jml += tr[i] - (i >= 40 ? tr[i - 40] : 0); g.push(jml / Math.min(i + 1, 40)); beku.push(beku[i] + (tr[i] === 0 ? 1 : 0)); }
+  // ekor panjang satu hari (biasanya satu transaksi di pinggir) dipotong supaya tidak jadi puncak atau lembah palsu
+  for (let i = 1; i < n; i++) { hi[i] = Math.min(hi[i], Math.max(c[i], c[i - 1]) + o.EKOR * g[i]); lo[i] = Math.max(lo[i], Math.min(c[i], c[i - 1]) - o.EKOR * g[i]); }
+  const kotor = [], calon = [], semuaPiv = {};
 
-  for (let k = 0; k < piv.length; k++) {
-    /* --- 3 pivot: double bottom dan double top --- */
-    const P3 = piv.slice(k, k + 3), P4 = piv.slice(k, k + 4), P5 = piv.slice(k, k + 5);
-    if (P3.length === 3 && legs(P3) && span(P3)) {
-      const [a, m, b] = P3, lo = Math.min(a.p, b.p), hi = Math.max(a.p, b.p);
-      if (near(a.p, b.p) && a.t === 'L' && (m.p - lo) / lo > 0.08) uji('dbottom', P3, datar(m.p), b.p, m.p - lo);
-      if (near(a.p, b.p) && a.t === 'H' && (hi - m.p) / hi > 0.08) uji('dtop', P3, datar(m.p), b.p, hi - m.p);
-    }
-    /* --- 5 pivot: head & shoulders, triple bottom, triple top --- */
-    if (P5.length === 5 && legs(P5) && span(P5, 1.6)) {
-      const [s1, n1, hd, n2, s2] = P5, atas = Math.max(n1.p, n2.p), bawah = Math.min(n1.p, n2.p);
-      if (s1.t === 'H') {
-        if (hd.p > s1.p * 1.02 && hd.p > s2.p * 1.02 && near(s1.p, s2.p, 2)) uji('hns', P5, datar(bawah), s2.p, hd.p - bawah);
-        if (near(s1.p, hd.p) && near(hd.p, s2.p) && near(s1.p, s2.p) && near(n1.p, n2.p, 2)) uji('ttop', P5, datar(bawah), s2.p, Math.max(s1.p, hd.p, s2.p) - bawah);
-      } else {
-        if (hd.p < s1.p * 0.98 && hd.p < s2.p * 0.98 && near(s1.p, s2.p, 2)) uji('ihns', P5, datar(atas), s2.p, atas - hd.p);
-        if (near(s1.p, hd.p) && near(hd.p, s2.p) && near(s1.p, s2.p) && near(n1.p, n2.p, 2)) uji('tbottom', P5, datar(atas), s2.p, atas - Math.min(s1.p, hd.p, s2.p));
+  for (const arah of [1, -1]) {   // pola turun = pola naik di harga yang dibalik
+    const C = c.map(x => x * arah), H = arah > 0 ? hi : lo.map(x => -x), L = arah > 0 ? lo : hi.map(x => -x);
+    const maks = (a, b) => { let m = -Infinity; for (let i = Math.max(0, a); i <= b; i++) if (H[i] > m) m = H[i]; return m; };
+    const min = (a, b) => { let m = Infinity; for (let i = Math.max(0, a); i <= b; i++) if (L[i] < m) m = L[i]; return m; };
+    const layak = (a, b, tinggi, kali = o.TINGGI, tik = 8) => tinggi >= kali * g[a] && tinggi / Math.abs(C[a]) >= tik * fraksiIdx(asli[a]) / asli[a] && (beku[b + 1] - beku[a]) / (b - a + 1) <= o.BEKU;
+    // puncak atau lembah yang nyata: minimal dua penutupan di sekitarnya ada di sisi itu, bukan lonjakan sehari
+    const tegas = (x, tengah, perlu = 2) => { let k = 0; for (let i = Math.max(0, x.i - 2); i <= Math.min(n - 1, x.i + 2, x.tahu); i++) if (x.t === 'H' ? C[i] > tengah : C[i] < tengah) k++; return k >= perlu; };
+    // tren sebelum pola: masuk dari luar pola, minimal setengah tinggi pola, dan ujung trennya di titik pertama pola
+    const awal = (p, T, naik, tepi, tinggi) => {
+      const w = Math.max(20, Math.min(120, T)), a = p.i - w; if (p.i < 15) return false;
+      return naik ? maks(a, p.i - 1) <= p.p + o.SENTUH * tinggi && min(a, p.i - 1) <= tepi - o.AWAL * tinggi
+        : min(a, p.i - 1) >= p.p - o.SENTUH * tinggi && maks(a, p.i - 1) >= tepi + o.AWAL * tinggi;
+    };
+    // tembus: ditutup jelas di atas garis, dan besoknya masih ditutup di atasnya. Lonjakan yang langsung balik tidak dihitung.
+    const tahan = (i, garis, m) => i + 1 < n && C[i] > garis(i) + m && C[i + 1] > garis(i + 1);
+    // cari tembus yang pertama; berhenti kalau penutupan jatuh di bawah lantai
+    const selesai = (type, pts, garis, tinggi, target, batas, lantai, sampai, lin, ket) => {
+      const akhir = pts[pts.length - 1], m = o.TEMBUS * tinggi; let i = akhir.i + 1;
+      const simpan = (ke, i, confirm) => {
+        const lv = garis(i) * arah, t = type === undefined ? null : arah > 0 ? type : CERMIN[type], bt = batas(i) * arah, T = target;
+        if (!t || !(lv > 0) || !(bt > 0) || (arah > 0 ? bt >= lv : bt <= lv)) return;
+        ke.push({ type: t, pts: pts.map(p => ({ i: p.i, p: p.p * arah, t: arah > 0 ? p.t : p.t === 'H' ? 'L' : 'H', tahu: p.tahu })), level: lv, batas: bt, confirm, target: arah > 0 ? lv + T : lv * lv / (lv + T), tinggi, garis: (lin || [garis]).map((f, j) => { const a = lin ? pts.find(x => x.t === (j ? 'L' : 'H')).i : pts[0].i; return [a, f(a) * arah, i, f(i) * arah]; }), ...ket });
+      };
+      for (; i <= Math.min(n - 1, sampai); i++) {
+        if (tahan(i, garis, m)) return i + 1 >= akhir.tahu ? simpan(kotor, i + 1, i + 1) : undefined;
+        if (C[i] < lantai(i) - m) return;
       }
-    }
-    /* --- 4 pivot: segitiga, rectangle, wedge, cup and handle --- */
-    if (P4.length === 4 && span(P4)) {
-      const [p1, p2, p3, p4] = P4, turun = p1.t === 'H', [H1, H2] = turun ? [p1, p3] : [p2, p4], [L1, L2] = turun ? [p2, p4] : [p1, p3];
-      const atas = garis(H1, H2), bawah = garis(L1, L2), lebar = i => atas(i) - bawah(i), rapat = f => i => lebar(i) > 0 ? f(i) : NaN, rim = Math.max(H1.p, H2.p), dasar = Math.min(L1.p, L2.p);
-      if (turun && near(p1.p, p3.p) && p3.i - p1.i >= 35 && p4.i - p3.i >= 5 && p4.i - p3.i < (p3.i - p1.i) / 2) {
-        const dalam = (rim - p2.p) / rim, tengah = (p2.i - p1.i) / (p3.i - p1.i);
-        if (dalam >= 0.12 && dalam <= 0.5 && tengah > 0.25 && tengah < 0.75 && p4.p > rim - (rim - p2.p) / 2) uji('cup', P4, datar(rim), p4.p, rim - p2.p);
-      }
-      if (legs(P4)) {
-        if (turun && near(p1.p, p3.p) && p4.p > p2.p * 1.02) uji('atri', P4, datar(rim), p4.p, rim - p2.p);
-        if (turun && near(p2.p, p4.p) && p3.p < p1.p * 0.98) uji('dtri', P4, datar(dasar), p3.p, p1.p - dasar);
-        if (near(H1.p, H2.p) && near(L1.p, L2.p) && (rim - dasar) / dasar >= 0.06) {
-          uji('rectu', P4, datar(rim), L2.p, rim - dasar, i => c[i] < dasar);
-          uji('rectd', P4, datar(dasar), H2.p, rim - dasar, i => c[i] > rim);
+      if (n - 1 <= sampai && n - 1 >= akhir.tahu && C[n - 1] > batas(n - 1)) simpan(calon, n - 1, null);
+    };
+
+    o.SKALA.forEach((skala, ks) => {
+      const piv = zigzagHarga(H, L, g.map(x => skala * x)); if (arah > 0) semuaPiv[ks] = piv;
+      for (let k = 0; k < piv.length; k++) {
+        const p0 = piv[k];
+        /* ---------- pola dua garis: rectangle, triangle, wedge, flag, pennant ---------- */
+        for (let m = 8; m >= 4; m--) {
+          const P = piv.slice(k, k + m); if (P.length < m) continue;
+          const akhir = P[m - 1], T = akhir.i - p0.i; if (T < 4 || T > o.PANJANG) continue;
+          const U = pasGaris(P.filter(x => x.t === 'H')), B = pasGaris(P.filter(x => x.t === 'L')), i0 = P[1].i, W0 = U(i0) - B(i0), W1 = U(akhir.i) - B(akhir.i);
+          if (!(W0 > 0) || !(W1 > 0.1 * W0) || P.some(x => Math.abs(x.p - (x.t === 'H' ? U : B)(x.i)) > o.SENTUH * W0)) continue;
+          if (P.some((x, j) => j && x.i - P[j - 1].i > T * (m > 4 ? 0.45 : 0.6))) continue;   // sentuhannya tersebar, bukan satu kaki panjang
+          let bocor = false; for (let i = p0.i; i <= akhir.i && !bocor; i++) bocor = C[i] > U(i) + o.TEMBUS * W0 || C[i] < B(i) - o.TEMBUS * W0;
+          if (bocor) continue;
+          let letak = 0; for (let i = p0.i; i <= akhir.i; i++) letak += (C[i] - B(i)) / (U(i) - B(i)); letak /= T + 1;
+          if (letak < 0.3 || letak > 0.7) continue;   // harga harus mengisi ruang di antara kedua garis, bukan menempel di satu sisi
+          const sU = (U(akhir.i) - U(i0)) / W0, sL = (B(akhir.i) - B(i0)) / W0, naik = p0.t === 'H', rapat = W1 / W0, D0 = o.DATAR;
+          const kaki = Math.max(3, Math.round(T / (m - 1) * 2)), ujung = sL > sU ? akhir.i + (W1 - 0.1 * W0) / ((sL - sU) * W0 / (akhir.i - i0)) : Infinity, sampai = Math.min(akhir.i + kaki, ujung);
+          /* tiang */
+          let tiang = 0;
+          if (naik && T <= o.PENDEK && m <= 6) {
+            let a = p0.i; for (let i = p0.i - 1; i >= Math.max(0, p0.i - 20); i--) if (C[i] <= C[a]) a = i;
+            const t = p0.p - C[a], hari = p0.i - a, dalam = p0.p - Math.min(...P.map(x => x.p));
+            if (hari >= 2 && a >= 10 && maks(a - 40, a) <= p0.p - t / 2 && maks(a + 1, p0.i - 1) <= p0.p + o.SENTUH * W0 && t >= 2.5 * W0 && t >= 4 * g[a] && t >= 1.5 * g[a] * Math.sqrt(hari) && dalam <= t / 2) tiang = t;
+          }
+          if (P.some(x => !tegas(x, (U(x.i) + B(x.i)) / 2, tiang ? 1 : T >= 40 ? 3 : 2))) continue;
+          if (tiang) {
+            if (T >= 5 && layak(p0.i, akhir.i, W0, 1.5, 5)) {
+              const jenis = rapat >= 0.7 && rapat <= 1.35 && sU <= -D0 && sL <= -D0 ? 'bflag' : sU <= -D0 && sL >= D0 && rapat <= 0.7 ? 'bpen' : null;
+              if (jenis) { selesai(jenis, P, U, W0, tiang, B, B, Math.min(sampai, p0.i + o.PENDEK + 5), [U, B], { tiang }); }
+            }
+            continue;
+          }
+          if (m < 5 || T < 20 || !layak(p0.i, akhir.i, W0) || !awal(p0, T, naik, naik ? B(i0) : U(i0), W0)) continue;
+          const jenis = sU <= -0.3 && sL <= -D0 && rapat <= 0.7 && (!naik || Math.min(...P.map(x => x.p)) >= p0.p - 0.62 * (p0.p - min(p0.i - Math.max(20, Math.min(120, T)), p0.i - 1))) ? 'fwedge' : !naik ? null
+            : Math.abs(sU) <= o.DATAR2 && Math.abs(sL) <= o.DATAR2 && Math.abs(sU - sL) <= 0.2 ? 'rectu' : Math.abs(sU) <= D0 && sL >= 0.3 ? 'atri' : sU <= -0.2 && sL >= 0.2 ? 'symu' : null;
+          if (!jenis) continue;
+          // sisi yang mendatar benar-benar satu harga: ditarik datar, dan semua sentuhan serta penutupannya diuji lagi ke garis datar itu
+          const Ud = jenis === 'rectu' || jenis === 'atri' ? datar(P, 'H') : U, Bd = jenis === 'rectu' ? datar(P, 'L') : B, Wd = Ud(i0) - Bd(i0);
+          if ((Ud !== U) && (P.some(x => Math.abs(x.p - (x.t === 'H' ? Ud : Bd)(x.i)) > o.SENTUH * Wd) || C.slice(p0.i, akhir.i + 1).some((x, j) => x > Ud(p0.i + j) + o.TEMBUS * Wd || x < Bd(p0.i + j) - o.TEMBUS * Wd))) continue;
+          selesai(jenis, P, Ud, Wd, Wd, Bd, Bd, sampai, [Ud, Bd], { tren: naik ? arah : -arah });
         }
-        if (H2.p < H1.p * 0.98 && L2.p > L1.p * 1.02) {
-          const tinggi = lebar(p1.i);
-          uji('symu', P4, rapat(atas), L2.p, tinggi, i => c[i] < bawah(i));
-          uji('symd', P4, rapat(bawah), H2.p, tinggi, i => c[i] > atas(i));
+        /* ---------- pembalikan dari bawah: double, triple, inverse head and shoulders ---------- */
+        if (p0.t === 'L') {
+          const P5 = piv.slice(k, k + 5), P3 = piv.slice(k, k + 3);
+          if (P5.length === 5) {
+            const [s1, n1, hd, n2, s2] = P5, NL = pasGaris([n1, n2]), T = s2.i - s1.i, tg = NL(hd.i) - hd.p, b1 = NL(s1.i) - s1.p, b2 = NL(s2.i) - s2.p, rasio = (hd.i - s1.i) / (s2.i - hd.i);
+            const atas = (n1.p + n2.p) / 2, dasar = (s1.p + hd.p + s2.p) / 3, tt = atas - dasar;
+            if (T >= 20 && T <= o.PANJANG && rasio >= 0.4 && rasio <= 2.5) {
+              if (tg > 0 && b1 >= 0.3 * tg && b1 <= 0.8 * tg && b2 >= 0.3 * tg && b2 <= 0.8 * tg && Math.abs(b1 - b2) <= 0.3 * tg && Math.abs(n1.p - n2.p) <= 0.25 * tg && [[s1, b1], [hd, tg], [s2, b2]].every(([x, b]) => tegas(x, NL(x.i) - b / 2, T >= 40 ? 3 : 2)) && layak(s1.i, s2.i, tg) && awal(s1, T, false, NL(s1.i), tg))
+                selesai('ihns', P5, NL, tg, tg, i => (NL(i) + s2.p) / 2, () => s2.p, s2.i + Math.round((s2.i - hd.i) * 1.2));
+              else if ([s1, hd, s2].every(x => Math.abs(x.p - dasar) <= o.SENTUH * tt) && Math.abs(n1.p - n2.p) <= 0.25 * tt && P5.every(x => tegas(x, (atas + dasar) / 2, T >= 40 ? 3 : 2)) && layak(s1.i, s2.i, tt) && awal(s1, T, false, atas, tt))
+                selesai('tbottom', P5, () => Math.max(n1.p, n2.p), tt, tt, () => (atas + dasar) / 2, () => dasar, s2.i + Math.round((s2.i - hd.i) * 1.2));
+            }
+          }
+          if (P3.length === 3) {
+            const [a, m, b] = P3, T = b.i - a.i, dasar = (a.p + b.p) / 2, tt = m.p - dasar, letak = (m.i - a.i) / T;
+            if (T >= 10 && T <= o.PANJANG && letak >= 0.25 && letak <= 0.75 && Math.abs(a.p - b.p) <= o.SENTUH * tt && P3.every(x => tegas(x, (m.p + dasar) / 2, T >= 40 ? 3 : 2)) && layak(a.i, b.i, tt, 4) && awal(a, T, false, m.p, tt))
+              selesai('dbottom', P3, () => m.p, tt, tt, () => (m.p + dasar) / 2, () => dasar, b.i + Math.round(T * 0.8));
+          }
         }
-        const menyempit = lebar(p4.i) > 0 && lebar(p4.i) < 0.75 * lebar(p1.i);
-        if (turun && menyempit && H2.p < H1.p * 0.98 && L2.p < L1.p * 0.99) uji('fwedge', P4, rapat(atas), L2.p, lebar(p1.i));
-        if (!turun && menyempit && L2.p > L1.p * 1.02 && H2.p > H1.p * 1.01) uji('rwedge', P4, rapat(bawah), H2.p, lebar(p1.i));
+        /* ---------- mangkuk: rounding bottom dan cup and handle ---------- */
+        if (p0.t === 'H') {
+          for (let q = k + 2; q < piv.length && piv[q].i - p0.i <= o.PANJANG; q += 2) {   // tepi kanan sebagai puncak: cup and handle
+            const b = piv[q], T = b.i - p0.i; if (T < 30) continue;
+            if (arah < 0) break;
+            const M = mangkuk(C, p0.i, b.i), rim = Math.max(p0.p, b.p), dalam = rim - min(p0.i, b.i);
+            if (Math.abs(p0.p - b.p) > 0.15 * dalam || !M || M.r2 < o.CANGKIR || maks(p0.i + 1, b.i - 1) > rim + o.TEMBUS * dalam || !layak(p0.i, b.i, dalam, 4) || !awal(p0, T, true, p0.p - dalam, dalam)) continue;
+            const pegang = b.i + Math.max(5, Math.round(T / 10)); let rendah = Infinity;
+            for (let i = b.i + 1; i <= Math.min(n - 1, b.i + Math.round(T / 2)); i++) {
+              if (tahan(i, () => rim, o.TEMBUS * dalam / 2)) {
+                if (i >= pegang && i + 1 >= b.tahu && rim - rendah >= 0.1 * dalam) simpanCup(i + 1, i + 1, kotor); break;
+              }
+              rendah = Math.min(rendah, L[i]); if (rim - rendah > 0.5 * dalam) break;
+              if (i === n - 1 && i >= pegang && i >= b.tahu && rim - rendah >= 0.1 * dalam) simpanCup(i, null, calon);
+            }
+            function simpanCup(i, confirm, ke) {
+              let r = b.i + 1; for (let j = b.i + 1; j <= i; j++) if (L[j] < L[r]) r = j;
+              ke.push({ type: 'cup', pts: [p0, { i: M.dasar, p: min(M.dasar - 2, M.dasar + 2), t: 'L' }, b, { i: r, p: L[r], t: 'L' }], level: rim, batas: L[r], confirm, target: rim + dalam, tinggi: dalam, garis: [[p0.i, rim, i, rim]], mangkuk: M.kurva });
+            }
+          }
+          // tepi kanan belum jadi puncak: rounding bottom, selesai saat penutupan melewati tepi kiri
+          for (let i = p0.i + 1; i <= Math.min(n - 1, p0.i + o.PANJANG); i++) {
+            const dalam = p0.p - min(p0.i, i), lewat = i > p0.i + 1 && tahan(i - 1, () => p0.p, o.TEMBUS * dalam);
+            if (!lewat && i < n - 1) continue;
+            const T = i - p0.i, M = T >= 40 && i >= p0.tahu ? mangkuk(C, p0.i, i) : null;
+            if (M && M.r2 >= o.LENGKUNG && layak(p0.i, i, dalam, 4) && awal2(p0, T, dalam) && (lewat || C[i] > p0.p - 0.35 * dalam)) {
+              const t = arah > 0 ? 'rbottom' : 'rtop', b = { i: M.dasar, p: min(M.dasar - 2, M.dasar + 2), t: 'L' }, bt = (p0.p - dalam / 2) * arah, lv = p0.p * arah;
+              (lewat ? kotor : calon).push({ type: t, pts: [p0, b].map(p => ({ ...p, p: p.p * arah, t: arah > 0 ? p.t : p.t === 'H' ? 'L' : 'H' })), level: lv, batas: bt, confirm: lewat ? i : null, target: arah > 0 ? lv + dalam : lv * lv / (lv + dalam), tinggi: dalam, garis: [[p0.i, lv, i, lv]], mangkuk: M.kurva.map(([a, y]) => [a, y * arah]) });
+            }
+            break;
+          }
+        }
       }
-    }
-    /* --- flag: tiang satu kaki zigzag minimal 22%, lalu istirahat yang rapat dan mundur 15% sampai 60% dari tiangnya --- */
-    const [a, b] = P3;
-    if (b && b.i - a.i >= 5 && b.i - a.i <= 40 && Math.abs(b.p - a.p) / a.p >= 0.22) {
-      const naik = b.t === 'H', type = naik ? 'bflag' : 'brflag', tiang = Math.abs(b.p - a.p);
-      let lo = l[b.i], hi = h[b.i];
-      const sah = () => { const mundur = (naik ? b.p - lo : hi - b.p) / tiang; return mundur >= 0.15 && mundur <= 0.6 && (hi - lo) / b.p <= 0.12; };
-      for (let i = b.i + 1; i <= Math.min(n - 1, b.i + 25); i++) {
-        if (c[i] == null) continue;
-        if (i >= b.tahu && (naik ? c[i] > b.p : c[i] < b.p)) { if (i - b.i >= 4 && sah()) simpan(jadi, type, [a, b], b.p, naik ? lo : hi, tiang, i); lo = null; break; }
-        lo = Math.min(lo, l[i] ?? c[i]); hi = Math.max(hi, h[i] ?? c[i]);
-      }
-      if (lo != null && n - 1 >= b.tahu && n - 1 - b.i >= 4 && n - 1 - b.i < 25 && sah()) simpan(calon, type, [a, b], b.p, naik ? lo : hi, tiang, null);
-    }
+    });
+    function awal2(p, T, tinggi) { const w = Math.max(20, Math.min(120, T)); return p.i >= 15 && maks(p.i - w, p.i - 1) >= p.p + o.AWAL * tinggi && min(p.i - w, p.i - 1) >= p.p - o.SENTUH * tinggi * 2; }
   }
 
-  /* Satu gerakan harga sering memenuhi beberapa definisi. Yang disimpan yang lebih dulu selesai; kalau selesainya di hari
-     yang sama, yang pivotnya paling banyak. Yang belakangan tidak menggantikan, karena saat itu belum bisa diketahui. */
-  const urutan = Object.keys(PAT_DEFS), lebih = (a, b) => b.pts.length - a.pts.length || urutan.indexOf(a.type) - urutan.indexOf(b.type);
-  const uniq = [];
-  jadi.sort((a, b) => a.confirm - b.confirm || lebih(a, b)).forEach(p => { if (!uniq.length || p.confirm - uniq[uniq.length - 1].confirm >= o.dedupe) uniq.push(p); });
-  const tunggu = [1, -1].map(d => calon.filter(p => PAT_DEFS[p.type].dir === d).sort((a, b) => b.pts[b.pts.length - 1].i - a.pts[a.pts.length - 1].i || lebih(a, b))[0]).filter(Boolean);
-  return { jadi: uniq, calon: tunggu, piv };
+  const urutan = Object.keys(PAT_DEFS), lebih = (a, b) => b.pts.length - a.pts.length || urutan.indexOf(a.type) - urutan.indexOf(b.type) || b.tinggi - a.tinggi, uniq = [];
+  kotor.sort((a, b) => a.confirm - b.confirm || lebih(a, b)).forEach(p => {
+    const T = p.confirm - p.pts[0].i;
+    if (!uniq.some(q => p.confirm - q.confirm < 5 || (Math.min(q.confirm, p.confirm) - Math.max(q.pts[0].i, p.pts[0].i)) / T > 0.5)) uniq.push(p);
+  });
+  const tunggu = [1, -1].map(d => calon.filter(p => PAT_DEFS[p.type].dir === d).sort((a, b) => lebih(a, b))[0]).filter(Boolean);
+  return { jadi: uniq, calon: tunggu, piv: semuaPiv[4] || [] };
+}
+
+/* garis lurus paling pas lewat beberapa titik */
+function pasGaris(P) {
+  const n = P.length, mx = P.reduce((a, x) => a + x.i, 0) / n, my = P.reduce((a, x) => a + x.p, 0) / n;
+  const v = P.reduce((a, x) => a + (x.i - mx) ** 2, 0), b = v ? P.reduce((a, x) => a + (x.i - mx) * (x.p - my), 0) / v : 0;
+  return i => my + b * (i - mx);
+}
+const datar = (P, t) => { const v = P.filter(x => x.t === t), m = v.reduce((a, x) => a + x.p, 0) / v.length; return () => m; };
+/* lengkung (parabola) paling pas untuk penutupan a..b. Dasarnya harus di sekitar tengah. */
+function mangkuk(C, a, b) {
+  const n = b - a + 1; let s2 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < n; i++) { const x = 2 * i / (n - 1) - 1, y = C[a + i]; s2 += x * x; s4 += x ** 4; y0 += y; y1 += x * y; y2 += x * x * y; }
+  const q = (n * y2 - s2 * y0) / (n * s4 - s2 * s2), r = y1 / s2, k = (y0 - q * s2) / n, dasar = -r / (2 * q);
+  if (!(q > 0) || Math.abs(dasar) > 0.3) return null;
+  let sse = 0, sst = 0; const m = y0 / n;
+  for (let i = 0; i < n; i++) { const x = 2 * i / (n - 1) - 1, y = C[a + i]; sse += (y - (q * x * x + r * x + k)) ** 2; sst += (y - m) ** 2; }
+  const f = x => q * x * x + r * x + k;
+  return { r2: 1 - sse / sst, dasar: a + Math.round((dasar + 1) / 2 * (n - 1)), kurva: Array.from({ length: 21 }, (_, j) => [a + Math.round(j / 20 * (n - 1)), f(j / 10 - 1)]) };
 }
 
 function detectPatterns(D, opt) { return cariPola(D, opt).jadi; }
@@ -8000,6 +8073,10 @@ function renderPola() {
   if (!SINYAL.data) muatSinyal().then(() => { if (view === 'pola') { drawPola(active, PAT.cache[active] && active === PAT.kode ? PAT.cache[active] : null, true); drawPolaSemua(); } });
 }
 
+/* Pola lanjutan atau pembalikan, beserta tren sebelumnya. Wedge tergantung trennya. */
+const polaJenis = p => { const tren = p.tren ?? PAT_DEFS[p.type].dir * (PAT_DEFS[p.type].balik ? -1 : 1); return `${tren === PAT_DEFS[p.type].dir ? 'Lanjutan' : 'Pembalikan'} tren ${tren === 1 ? 'naik' : 'turun'}`; };
+/* Sudah ditutup di luar garis, tapi baru sehari: tembusnya baru dihitung kalau besoknya bertahan. */
+const patTunggu = (type, level, tutup) => PAT_DEFS[type].dir * (tutup - level) > 0 ? ['Tembus sehari', 'amb'] : ['Belum tembus', 'amb'];
 const patArah = d => d === 1 ? ['Naik', SNY.warna.grn] : ['Turun', SNY.warna.red];
 const patUji = type => SINYAL.data?.pola?.uji?.find(u => u.type === type && u.n);
 const patNilai = u => u.z == null ? ['Data kurang', SNY.warna.mut] : u.z >= POLA.KUAT ? ['Lebih baik dari acak', SNY.warna.grn] : u.z <= -POLA.KUAT ? ['Lebih buruk dari acak', SNY.warna.red] : ['Belum terbukti', SNY.warna.amb];
@@ -8028,10 +8105,11 @@ function drawPola(kode, P, tanpaGrafik) {
   const baris = (k, v, c) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`, jarak = v => `${rp(v)} <i>${pc((v / kini - 1) * 100)}</i>`;
   let isi = '';
   if (x) {
-    const d = PAT_DEFS[x.p.type], [arah, wa] = patArah(d.dir), st = x.calon ? ['Belum tembus', 'amb'] : PAT_STATUS[x.N.status], u = patUji(x.p.type), berjalan = x.calon || ['baru', 'jalan'].includes(x.N.status);
+    const d = PAT_DEFS[x.p.type], [arah, wa] = patArah(d.dir), st = x.calon ? patTunggu(x.p.type, x.p.level, kini) : PAT_STATUS[x.N.status], u = patUji(x.p.type), berjalan = x.calon || ['baru', 'jalan'].includes(x.N.status);
     const tulis = berjalan ? jarak : rp;
     isi += `<div class="pa-nama"><b>${d.name}</b><span style="color:${wa}">${arah}</span><span style="color:${C[st[1]]}">${st[0]}</span></div><div class="pa-rinci">` +
-      baris(x.calon ? `Tembus kalau tutup di ${d.dir === 1 ? 'atas' : 'bawah'}` : `Tembus ${tgl(x.p.confirm)}`, tulis(x.p.level)) + baris('Target', tulis(x.p.target), C.grn) + baris('Batas gagal', tulis(x.p.batas), C.red) +
+      baris('Jenis', polaJenis(x.p)) +
+      baris(x.calon ? `Tembus kalau 2 hari tutup di ${d.dir === 1 ? 'atas' : 'bawah'}` : `Tembus ${tgl(x.p.confirm)}`, tulis(x.p.level)) + baris('Target', tulis(x.p.target), C.grn) + baris('Batas gagal', tulis(x.p.batas), C.red) +
       (!x.calon && x.N.masuk ? baris(`Harga ${tgl(x.p.confirm + 1)}`, rp(x.N.masuk)) + (['target', 'gagal'].includes(x.N.status) ? baris(st[0], tgl(x.N.i), C[st[1]]) : '') : '') + '</div>' +
       (u ? `<p>Di semua emiten, ${trNum(u.kena, 0)}% dari ${trNum(u.n, 0)} ${d.name} sampai ke target sebelum gagal. Kalau harinya acak, ${trNum(u.acak, 0)}%.</p>` : '');
   } else isi += `<div class="pa-nama"><b>Belum ada pola</b></div><p>Tidak ada pola yang memenuhi syarat di ${kode} sejak ${tgl(0)}.</p>`;
@@ -8041,7 +8119,7 @@ function drawPola(kode, P, tanpaGrafik) {
   /* ---------- riwayat ---------- */
   $('paListHd').textContent = `${kode} · ${tgl(0)} – ${tgl(n - 1)} · pencet baris untuk melihatnya di grafik`;
   snyTabel('paList', '<th class="lt">Pola</th><th>Status</th><th>Level tembus</th><th>Target</th><th>Batas gagal</th><th>Return 20 hari</th>', semua.map(s => {
-    const d = PAT_DEFS[s.p.type], [arah, wa] = patArah(d.dir), st = s.calon ? ['Belum tembus', 'amb'] : PAT_STATUS[s.N.status], e = s.p.confirm + 1, r = !s.calon && e + 20 < n ? (H.close[e + 20] / H.close[e] - 1) * 100 : null;
+    const d = PAT_DEFS[s.p.type], [arah, wa] = patArah(d.dir), st = s.calon ? patTunggu(s.p.type, s.p.level, kini) : PAT_STATUS[s.N.status], e = s.p.confirm + 1, r = !s.calon && e + 20 < n ? (H.close[e + 20] / H.close[e] - 1) * 100 : null;
     return `<tr data-p="${s.id}" class="sny-baris${s.id === PAT.pilih ? ' on' : ''}"><td class="lt"><button type="button" class="sny-buka">${d.name}</button><span class="own-cls"><span style="color:${wa}">${arah}</span> · ${s.calon ? 'sedang terbentuk' : tgl(s.p.confirm)}</span></td>` +
       sel(st[0] + (s.N && ['target', 'gagal'].includes(s.N.status) ? `<span class="own-cls">${tgl(s.N.i)}</span>` : ''), C[st[1]]) + sel(rp(s.p.level)) + sel(rp(s.p.target)) + sel(rp(s.p.batas)) + sel(s.calon ? '—' : r == null ? 'berjalan' : pc(r), r == null ? C.mut : r >= 0 ? C.grn : C.red) + '</tr>';
   }), 8, `Tidak ada pola yang memenuhi syarat di ${kode} sejak ${tgl(0)}.`);
@@ -8054,18 +8132,18 @@ function drawPola(kode, P, tanpaGrafik) {
   const kanvas = document.getElementById('paChart'); if (typeof Chart === 'undefined' || !kanvas) return;
   const hp = window.innerWidth <= 768, pts = x ? x.p.pts : piv.filter(v => n - v.i <= 120);
   const sesudah = x && !x.calon ? Math.max(x.p.confirm + 25, (x.N.i ?? 0) + 10) : n - 1, akhir = n - 1 - sesudah < 40 ? n - 1 : sesudah;
-  const mulai = Math.max(0, x ? Math.min(pts[0].i - 12, akhir - 60) : n - 120), labels = H.dates.slice(mulai, akhir + 1), deret = f => labels.map((_, k) => f(mulai + k) ?? null);
+  // tren sebelum pola ikut terlihat, karena tren itu yang menentukan arti polanya
+  const lebar = x ? (x.p.confirm ?? n - 1) - pts[0].i : 0, mulai = Math.max(0, x ? Math.min(pts[0].i - Math.max(22, Math.min(90, Math.round(lebar * .7))), akhir - 60) : n - 120), labels = H.dates.slice(mulai, akhir + 1), deret = f => labels.map((_, k) => f(mulai + k) ?? null);
   const T = () => getTerminalChartTheme(), datar = (v, sejak, warna, dash = [5, 4]) => ({ type: 'line', data: deret(i => i >= sejak ? v : null), borderColor: warna, borderWidth: 1.3, borderDash: dash, pointRadius: 0, pointHoverRadius: 0, tooltip: false });
   const titik = new Map(pts.map(v => [v.i, v.p])), setelah = x ? pts[pts.length - 1].i : mulai;
-  // segitiga simetris dan wedge ditembus di garis miringnya, jadi kedua garis itu yang digambar
-  const miring = x && ['symu', 'symd', 'fwedge', 'rwedge'].includes(x.p.type), ujung = x ? x.p.confirm ?? n - 1 : 0;
-  const lereng = (a, b) => ({ ...datar(null, 0, snyAmber), data: deret(i => i >= a.i && i <= ujung ? a.p + (b.p - a.p) * (i - a.i) / (b.i - a.i) : null) });
+  const ruas = ([a, ya, b, yb], warna, dash) => ({ ...datar(null, 0, warna, dash), borderWidth: 1.6, data: deret(i => i >= a && i <= b ? ya + (yb - ya) * (b > a ? (i - a) / (b - a) : 0) : null) });
+  const lengkung = m => ({ ...datar(null, 0, snyAmber, []), borderWidth: 1.6, spanGaps: true, tension: .4, data: (() => { const t = new Map(m); return deret(i => t.get(i)); })() });
   const garis = x
-    ? [...(miring ? [lereng(pts[0], pts[2]), lereng(pts[1], pts[3])] : [datar(x.p.level, pts[Math.min(1, pts.length - 1)].i, snyAmber)]), datar(x.p.target, setelah, snyWarna('up')), datar(x.p.batas, setelah, snyWarna('dn'))]
+    ? [...x.p.garis.map(r => ruas(r, snyAmber, [])), ...(x.p.mangkuk ? [lengkung(x.p.mangkuk)] : []), datar(x.p.target, setelah, snyWarna('up')), datar(x.p.batas, setelah, snyWarna('dn'))]
     : [tahan && datar(tahan.p, mulai, snyWarna('dn')), topang && datar(topang.p, mulai, snyWarna('up'))].filter(Boolean);
   const label = x ? [{ v: x.p.target, teks: 'Target ' + trNum(x.p.target, 0), warna: snyWarna('up') }, { v: x.p.level, teks: 'Tembus ' + trNum(x.p.level, 0), warna: snyAmber }, { v: x.p.batas, teks: 'Gagal ' + trNum(x.p.batas, 0), warna: snyWarna('dn') }]
     : [tahan && { v: tahan.p, teks: 'Puncak ' + trNum(tahan.p, 0), warna: snyWarna('dn') }, topang && { v: topang.p, teks: 'Lembah ' + trNum(topang.p, 0), warna: snyWarna('up') }].filter(Boolean);
-  const isiY = [...labels.flatMap((_, k) => [H.low[mulai + k] ?? H.close[mulai + k], H.high[mulai + k] ?? H.close[mulai + k]]), ...label.map(l => l.v), ...pts.filter(v => v.i >= mulai).map(v => v.p)];
+  const isiY = [...labels.flatMap((_, k) => [H.low[mulai + k] ?? H.close[mulai + k], H.high[mulai + k] ?? H.close[mulai + k]]), ...label.map(l => l.v), ...pts.filter(v => v.i >= mulai).map(v => v.p), ...(x ? x.p.garis.flatMap(r => [r[1], r[3]]) : [])];
   const bawahY = Math.min(...isiY), atasY = Math.max(...isiY), ruangY = (atasY - bawahY || atasY) * .06;
   label.push({ v: H.close[akhir], teks: (akhir === n - 1 ? 'Kini ' : 'Tutup ') + trNum(H.close[akhir], 0), warna: snyWarna('text') });
   try {
@@ -8073,14 +8151,14 @@ function drawPola(kode, P, tanpaGrafik) {
       type: 'bar',
       data: { labels, datasets: [
         { type: 'line', label: 'Tutup', data: deret(i => H.close[i]), borderColor: snyWarna('text'), backgroundColor: snyWarna('text'), borderWidth: hp ? 1.3 : 1.5, pointRadius: 0, pointHoverRadius: 3, tension: 0 },
-        { type: 'line', label: 'Pola', data: deret(i => titik.get(i)), borderColor: '#4d9fff', backgroundColor: '#4d9fff', borderWidth: hp ? 2 : 2.2, pointRadius: hp ? 3 : 3.5, pointHoverRadius: 4, spanGaps: true, tension: 0 },
+        { type: 'line', label: 'Pola', data: deret(i => titik.get(i)), showLine: !(x && x.p.mangkuk), borderColor: '#4d9fff', backgroundColor: '#4d9fff', borderWidth: hp ? 1.2 : 1.4, pointRadius: hp ? 2.5 : 3, pointHoverRadius: 4, spanGaps: true, tension: 0 },
         ...(x && !x.calon ? [{ type: 'line', label: 'Tembus', data: deret(i => i === x.p.confirm ? H.close[i] : null), borderColor: snyAmber, backgroundColor: snyAmber, pointStyle: 'rectRot', pointRadius: hp ? 5 : 6, pointHoverRadius: 6, showLine: false }] : []),
         ...garis,
         { type: 'bar', label: 'Rentang', data: deret(i => H.high[i] != null && H.low[i] != null ? [H.low[i], H.high[i]] : null), backgroundColor: () => tintaGrafik(.22, .24), barPercentage: .5, categoryPercentage: 1, borderRadius: 0, borderSkipped: false },
       ] },
       plugins: [snyLabelKanan(() => label)],
       options: {
-        responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: hp ? 76 : 88, top: 6 } },
+        responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: Math.max(hp ? 76 : 88, Math.max(...label.map(l => l.teks.length)) * 6.4 + 10), top: 6 } },
         plugins: { legend: { display: false }, tooltip: { filter: c => c.raw != null && ['Tutup', 'Rentang'].includes(c.dataset.label), callbacks: { label: c => c.dataset.label === 'Tutup' ? ` Tutup: ${rp(c.raw)}` : ` Rentang: ${rp(c.raw[0])} – ${rp(c.raw[1])}` } } },
         scales: { x: { ticks: { color: T().muted, maxTicksLimit: hp ? 4 : 8, maxRotation: 0, harian: true } }, y: { min: bawahY - ruangY, max: atasY + ruangY, afterBuildTicks: snySumbu, ticks: { autoSkip: false, color: T().muted, callback: v => trNum(v, 0) } } },
       },
@@ -8102,7 +8180,7 @@ function drawPolaSemua() {
   $('paBaruHd').textContent = `sampai ${trTgl(S.terakhir)} · transaksi rata-rata di atas Rp1 B sehari`;
   const daftar = pilih === 'baru' ? baru : pilih === 'calon' ? calon : [...baru, ...calon].filter(p => dir(p) === (pilih === 'naik' ? 1 : -1));
   snyTabel('paBaru', '<th class="lt">Emiten</th><th>Status</th><th>Harga</th><th>Level tembus</th><th>Target</th><th>Batas gagal</th><th>Riwayat kena target</th>', daftar.map(p => {
-    const d = PAT_DEFS[p.p], [arah, wa] = patArah(d.dir), st = p.st ? PAT_STATUS[p.st] : ['Belum tembus', 'amb'], u = patUji(p.p), j = v => `<span class="own-cls">${pc((v / p.h - 1) * 100)}</span>`;
+    const d = PAT_DEFS[p.p], [arah, wa] = patArah(d.dir), st = p.st ? PAT_STATUS[p.st] : patTunggu(p.p, p.lv, p.h), u = patUji(p.p), j = v => `<span class="own-cls">${pc((v / p.h - 1) * 100)}</span>`;
     return `<tr>${SNY.emiten(p, `${d.name.replace(/ (Naik|Turun)$/, '')} · <span style="color:${wa}">${arah}</span>`)}` + sel(st[0] + (p.t ? `<span class="own-cls">${trTgl(p.t)}</span>` : ''), C[st[1]]) + sel(rp(p.h)) + sel(rp(p.lv) + j(p.lv)) + sel(rp(p.tg) + j(p.tg)) + sel(rp(p.bt) + j(p.bt)) + sel(u ? `${trNum(u.kena, 0)}%<span class="own-cls">acak ${trNum(u.acak, 0)}%</span>` : '—') + '</tr>';
   }), 10, 'Tidak ada pola di pilihan ini.');
   snyKlik('paBaru');
@@ -8112,10 +8190,10 @@ function drawPolaSemua() {
     const d = PAT_DEFS[u.type], [arah, wa] = patArah(d.dir), [nilai, wn] = patNilai(u);
     return `<tr><td class="lt">${d.name}<span class="own-cls" style="color:${wa}">${arah}</span></td>` + sel(trNum(u.kena, 0) + '%') + sel(trNum(u.acak, 0) + '%', C.mut) + sel(nilai, wn) + sel(trNum(u.gagal, 0) + '%') + sel(trNum(u.n, 0)) + u.r.map(bintang).join('') + '</tr>';
   }), 99, 'Belum ada.');
-  const kuat = ada.filter(u => u.z >= POLA.KUAT), lemah = ada.filter(u => u.z != null && Math.abs(u.z) < POLA.KUAT), nama = a => a.map(u => PAT_DEFS[u.type].name).join(', ');
+  const kuat = ada.filter(u => u.z >= POLA.KUAT), lemah = ada.filter(u => u.z != null && Math.abs(u.z) < POLA.KUAT), sedikit = ada.filter(u => u.n < POLA.MIN_N).length, nama = a => a.map(u => PAT_DEFS[u.type].name).join(', ');
   $('paSummary').innerHTML = `<p><b>Hasil.</b> ${trNum(ada.reduce((a, u) => a + u.n, 0), 0)} pola di ${trNum(S.hitung.emiten, 0)} emiten sejak ${trBln(S.dari)}. ` +
-    (kuat.length ? `Yang sampai ke target lebih sering daripada hari acak: ${nama(kuat)}. ` : 'Tidak ada pola yang sampai ke target lebih sering daripada hari acak. ') +
-    (lemah.length ? `${lemah.length} pola lain selisihnya masih bisa karena kebetulan.` : '') + '</p>' +
+    (kuat.length ? `Yang sampai ke target lebih sering daripada hari acak: ${nama(kuat)}. ` : 'Belum ada pola yang terbukti sampai ke target lebih sering daripada hari acak. ') +
+    (lemah.length ? `${lemah.length} jenis selisihnya masih bisa karena kebetulan. ` : '') + (sedikit ? `${sedikit} jenis kejadiannya di bawah ${POLA.MIN_N}, jadi belum bisa dinilai.` : '') + '</p>' +
     `<p class="sny-catat">Pola turun hanya tanda waspada, karena short ritel di IDX tidak praktis. Belum termasuk biaya transaksi. Hasil masa lalu bukan jaminan dan bukan rekomendasi.</p>`;
 }
 

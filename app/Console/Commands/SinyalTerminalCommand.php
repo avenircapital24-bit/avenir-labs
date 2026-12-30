@@ -19,7 +19,7 @@ class SinyalTerminalCommand extends Command
 {
     public const PROVIDER = 'sinyal-terminal';
     /** Ganti isinya kalau cara menghitung sinyal atau pola berubah dan hasilnya perlu tampil hari itu juga. */
-    public const VERSI = '2026-12-30-algo-pola';
+    public const VERSI = '2026-12-30-pola-baku';
     private const TUNDA = 'terminal_sinyal_tunda';
 
     protected $signature = 'terminal:sinyal {--paksa : Hitung walau datanya belum berubah}';

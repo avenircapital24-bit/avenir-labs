@@ -19,7 +19,7 @@ import Keterangan from './Keterangan.vue';
 <div class="card tg-4">
           <div class="chd">
             <div class="chd-left">
-              <div class="t">Rincian Pola<Keterangan nama="rincian pola"><p>Target adalah level tembus ditambah tinggi pola. Untuk pola turun tingginya dihitung dalam persen.</p><p>Batas gagal adalah puncak atau lembah terakhir di dalam pola. Kalau harga ke sana lebih dulu, polanya dianggap gagal.</p><p>Semua syarat hanya memakai harga sampai hari tembus, dan hasilnya dihitung dari penutupan sehari sesudahnya.</p></Keterangan></div>
+              <div class="t">Rincian Pola<Keterangan nama="rincian pola"><p>Pola hanya diakui kalau tren sebelumnya cocok. Lanjutan searah trennya, pembalikan melawannya.</p><p>Tembus berarti dua hari berturut-turut ditutup di luar garis. Lonjakan yang besoknya langsung balik tidak dihitung.</p><p>Target adalah titik tembus ditambah tinggi pola. Untuk flag dan pennant dipakai tinggi tiangnya. Untuk pola turun dihitung dalam persen.</p><p>Batas gagal ada di sisi dalam pola: garis seberang, atau tengah pola untuk double, triple, rounding, dan head and shoulders.</p><p>Semua syarat hanya memakai harga sampai hari tembus, dan hasilnya dihitung dari penutupan sehari sesudahnya.</p></Keterangan></div>
               <div class="h">level, target, dan batas gagal</div>
             </div>
           </div>

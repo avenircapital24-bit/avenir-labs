@@ -19,23 +19,60 @@ const data = e => ({ dates: [...e.dates], close: [...e.close], high: e.close.map
 const jalur = (...titik) => { const c = [titik[0][0]]; titik.slice(1).forEach(([p, n]) => { const a = c.at(-1); for (let i = 1; i <= n; i++) c.push(a + (p - a) * i / n); }); return { close: c, high: c.map(x => x * 1.002), low: c.map(x => x * 0.998) }; };
 const hari = n => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2022, 0, 3 + i + 2 * Math.floor(i / 5))).toISOString().slice(0, 10));
 
-const CONTOH = {
-  dbottom: [[1000, 0], [1200, 20], [1000, 15], [1150, 15], [1005, 15], [1300, 25]],
-  dtop: [[1000, 0], [800, 20], [1000, 15], [870, 15], [995, 15], [700, 25]],
-  hns: [[800, 0], [1000, 20], [900, 12], [1150, 14], [905, 14], [1010, 12], [700, 25]],
-  ihns: [[1200, 0], [1000, 20], [1110, 12], [850, 14], [1105, 14], [990, 12], [1300, 25]],
-  atri: [[800, 0], [1000, 20], [850, 14], [1000, 14], [920, 12], [1200, 25]],
-  rectd: [[1250, 0], [1000, 14], [1100, 14], [1002, 14], [1102, 14], [800, 25]],
-  bflag: [[1000, 0], [900, 20], [1300, 18], [1210, 8], [1500, 12]],
+// Satu contoh buku teks per jenis pola naik. Pola turunnya dicerminkan dari sini.
+const NAIK = {
+  dbottom: [[1400, 0], [1000, 30], [1200, 15], [1005, 15], [1300, 25]],
+  tbottom: [[1400, 0], [1000, 30], [1150, 12], [1005, 12], [1150, 12], [998, 12], [1300, 25]],
+  ihns: [[1500, 0], [1000, 30], [1110, 12], [850, 14], [1105, 14], [990, 12], [1300, 25]],
+  rectu: [[700, 0], [1000, 40], [900, 10], [1000, 10], [902, 10], [998, 10], [900, 10], [1200, 25]],
+  atri: [[600, 0], [1000, 40], [850, 12], [1000, 12], [900, 10], [1000, 10], [950, 8], [1200, 20]],
+  symu: [[600, 0], [1000, 40], [800, 14], [970, 12], [840, 10], [940, 8], [880, 6], [1200, 20]],
+  fwedge: [[1500, 0], [1000, 30], [1180, 12], [940, 14], [1040, 10], [890, 12], [1200, 20]],
+  bflag: [[1000, 0], [1010, 40], [1500, 10], [1420, 4], [1470, 4], [1385, 4], [1435, 4], [1360, 4], [1700, 10]],
+  bpen: [[1000, 0], [1010, 40], [1500, 10], [1380, 5], [1465, 4], [1400, 4], [1440, 3], [1700, 10]],
 };
-test('bentuk buku teks dikenali, target dan batas gagalnya di sisi yang benar', () => {
-  for (const [type, titik] of Object.entries(CONTOH)) {
-    const D = jalur(...titik), p = M.cariPola(D, { pct: 0.05 }).jadi.find(x => x.type === type);
-    assert.ok(p, `${type} tidak ditemukan, yang ada ${M.cariPola(D, { pct: 0.05 }).jadi.map(x => x.type)}`);
+const balik = titik => titik.map(([p, n]) => [2400 - p, n]), CERMIN = { dbottom: 'dtop', tbottom: 'ttop', ihns: 'hns', rectu: 'rectd', atri: 'dtri', symu: 'symd', fwedge: 'rwedge', bflag: 'brflag', bpen: 'brpen' };
+const lengkung = (awal, tepi, dalam, n, ekor) => { const D = jalur(...awal), c = [...D.close]; for (let i = 1; i <= n; i++) { const x = 2 * i / n - 1; c.push(tepi - dalam * (1 - x * x)); } const E = jalur([c.at(-1), 0], ...ekor); c.push(...E.close.slice(1)); return { close: c, high: c.map(x => x * 1.002), low: c.map(x => x * 0.998) }; };
+const CONTOH = Object.fromEntries(Object.entries(NAIK).flatMap(([k, v]) => [[k, jalur(...v)], [CERMIN[k], jalur(...balik(v))]]));
+CONTOH.rbottom = lengkung([[1500, 0], [1030, 40], [1070, 4]], 1070, 250, 70, [[1300, 15]]);
+CONTOH.rtop = lengkung([[900, 0], [1370, 40], [1330, 4]], 1330, -250, 70, [[1100, 15]]);
+CONTOH.cup = lengkung([[600, 0], [1000, 40]], 1000, 200, 60, [[940, 8], [1150, 14]]);
+const jenis = D => M.cariPola(D).jadi.map(x => x.type);
+
+test('tiap jenis pola dikenali dari bentuk buku teksnya, target dan batas gagalnya di sisi yang benar', () => {
+  assert.deepEqual(Object.keys(CONTOH).sort(), Object.keys(M.PAT_DEFS).sort());
+  for (const [type, D] of Object.entries(CONTOH)) {
+    const p = M.cariPola(D).jadi.find(x => x.type === type); assert.ok(p, `${type} tidak ditemukan, yang ada ${jenis(D)}`);
     const naik = M.PAT_DEFS[type].dir === 1;
     assert.ok(naik ? p.batas < p.level && p.level < p.target : p.target < p.level && p.level < p.batas, `${type} ${p.batas} ${p.level} ${p.target}`);
-    assert.ok(naik ? D.close[p.confirm] > p.level : D.close[p.confirm] < p.level); assert.ok(p.target > 0);
+    assert.ok(naik ? D.close[p.confirm] > p.level : D.close[p.confirm] < p.level); assert.ok(p.target > 0 && p.garis.length);
   }
+});
+
+test('tren sebelum pola yang tidak cocok ditolak', () => {
+  const tanpaTren = v => jalur([v[1][0] * 1.01, 0], [v[1][0] * 1.03, 20], [v[1][0], 20], ...v.slice(2));
+  for (const k of ['dbottom', 'tbottom', 'ihns', 'rectu', 'atri', 'symu']) {
+    assert.ok(!jenis(tanpaTren(NAIK[k])).includes(k), `${k} tanpa tren`);
+    assert.ok(!jenis(tanpaTren(balik(NAIK[k]))).includes(CERMIN[k]), `${CERMIN[k]} tanpa tren`);
+  }
+  for (const k of ['bflag', 'bpen']) assert.ok(!jenis(jalur([1480, 0], [1510, 20], [1470, 20], ...NAIK[k].slice(2))).includes(k), `${k} tanpa tiang`);
+  assert.ok(!jenis(jalur([600, 0], ...NAIK.dbottom.slice(1))).includes('dbottom'), 'double bottom sesudah naik');
+  assert.ok(!jenis(jalur([1400, 0], ...NAIK.rectu.slice(1))).includes('rectu'), 'bullish rectangle sesudah turun');
+});
+
+test('jarak dasar yang terlalu beda dan lonjakan sehari bukan pola', () => {
+  assert.ok(!jenis(jalur([1400, 0], [1000, 30], [1200, 15], [1060, 15], [1300, 25])).includes('dbottom'));
+  const D = jalur([1400, 0], [1000, 30], [1010, 15], [1000, 15], [1300, 25]); D.close[45] = 1200; D.high[45] = 1202;
+  assert.ok(!jenis(D).includes('dbottom'));
+});
+
+test('tembus yang besoknya langsung balik tidak dihitung, dan sisi mendatar benar-benar satu harga', () => {
+  const v = NAIK.dbottom, D = jalur(...v.slice(0, 4), [1190, 14], [1240, 1], [1130, 1], [1100, 25]), i = v[1][1] + 30 + 15;
+  assert.ok(D.close[i] > 1200 && D.close[i + 1] < 1200); assert.ok(!jenis(D).includes('dbottom'), 'lonjakan sehari');
+  assert.equal(M.cariPola(CONTOH.dbottom).jadi.find(x => x.type === 'dbottom').confirm - CONTOH.dbottom.close.findIndex((x, k) => k > 60 && x > 1210) <= 2, true);
+  for (const k of ['rectu', 'rectd', 'atri', 'dtri']) M.cariPola(CONTOH[k]).jadi.find(x => x.type === k).garis.filter((_, j) => k.startsWith('rect') || !j).forEach(g => assert.equal(g[1], g[3], k));
+  const miring = [[600, 0], [1000, 40], [850, 12], [1035, 12], [940, 10], [1070, 10], [1010, 8], [1250, 20]];
+  assert.ok(!jenis(jalur(...miring)).includes('atri'), 'garis atas miring');
 });
 
 test('pola tidak melihat masa depan: data yang dipotong di tengah memberi pola yang sama', () => {
@@ -83,7 +120,7 @@ test('return per bulan dirangkai kembali menjadi modal akhir', () => {
 
 test('skrip server: isinya sama dengan hitungan halaman, yang sepi dan yang berhenti tidak masuk daftar', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sinyal-')), masuk = path.join(dir, 'd'), keluar = path.join(dir, 's.json'); fs.mkdirSync(masuk);
-  const n = 160, D = f => { const j = jalur(...CONTOH.dbottom.slice(0, 5), [1160, 14]), k = Array.from({ length: n - j.close.length }, (_, i) => 1000 * (1 + 0.012 * (i % 2))); const c = [...k, ...j.close].slice(-n); return { dates: hari(n), close: c, high: c.map(x => x * 1.002), low: c.map(x => x * 0.998), vol: c.map(() => f) }; };
+  const n = 160, D = f => { const j = jalur(...NAIK.dbottom.slice(0, 4), [1260, 18]), k = Array.from({ length: n - j.close.length }, (_, i) => 1400 * (1 + 0.006 * (i % 2))); const c = [...k, ...j.close].slice(-n); return { dates: hari(n), close: c, high: c.map(x => x * 1.002), low: c.map(x => x * 0.998), vol: c.map(() => f) }; };
   const tulis = (k, d) => fs.writeFileSync(path.join(masuk, `${k}.json`), JSON.stringify({ RISKDATA: d }));
   tulis('BBCA', D(1e8)); tulis('RAMAI', D(1e8)); tulis('SEPI', D(10)); const berhenti = D(1e8); Object.keys(berhenti).forEach(k => berhenti[k].pop()); tulis('STOP', berhenti); tulis('IHSG', D(1e8)); fs.writeFileSync(path.join(masuk, 'KOSONG.json'), '{"RISKDATA":null}');
   execFileSync(process.execPath, [new URL('../../scripts/terminal_sinyal.mjs', import.meta.url).pathname, masuk, keluar]);
