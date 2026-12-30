@@ -21,6 +21,8 @@ class MataUangLaporan
     private const BERSAMBUNG = [0.4, 2.5];
     /** Emiten tercatat yang asetnya di bawah ini dalam rupiah hampir pasti melapor dalam dolar. */
     private const ASET_TERLALU_KECIL = 10e9;
+    /** Aset di bawah ini bisa berupa dolar. Dalam rupiah berarti kurang dari Rp100 miliar. */
+    private const RUPIAH_TERKECIL = 1e11;
     private const KUARTAL = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3, 'FY' => 4];
 
     /** @var array<string, float> kurs penutupan yang sudah dibaca untuk emiten yang sedang diperiksa */
@@ -46,10 +48,15 @@ class MataUangLaporan
             }
         }
         $lama = $laporan && Schema::hasTable('emiten_financials')
-            ? DB::table('emiten_financials')->where('kode', $kode)->where('period_type', 'Quarterly')->whereNotNull('total_assets')->get(['year', 'quarter', 'currency', 'total_assets']) : collect();
+            ? DB::table('emiten_financials')->where('kode', $kode)->where('period_type', 'Quarterly')->whereNotNull('total_assets')->get(['year', 'quarter', 'currency', 'total_assets', 'total_equity']) : collect();
+        $tersembunyi = $laporan && self::dolarTersembunyi($lama);
 
         $ganti = [];
         foreach ($laporan as $k => $l) {
+            if ($tersembunyi && $l->mata_uang === 'IDR' && $l->aset * $l->skala < self::RUPIAH_TERKECIL) {
+                $ganti[$k] = 'USD';
+                continue;
+            }
             $lain = array_diff_key($laporan, [$k => 1]);
             $balik = $l->mata_uang === 'USD' ? 'IDR' : 'USD';
             $kataLama = $lama->contains(fn ($r) => (int) $r->year === $l->tahun && self::kuartal($r) === $l->q && self::dolar($r) === ($balik === 'USD') && self::faktor($r, $l) !== null);
@@ -93,7 +100,7 @@ class MataUangLaporan
         $asli = [collect($kuartalan)->values(), collect($tahunan)->values()];
         $baris = $asli[0]->concat($asli[1])->values()->all();
         $laporan = self::laporan($kode);
-        if (!array_filter($laporan, fn ($l) => $l->mata_uang === 'USD') && !array_filter($asli[0]->all(), fn ($r) => self::dolar($r))) {
+        if (!array_filter($laporan, fn ($l) => $l->mata_uang === 'USD') && !array_filter($asli[0]->all(), fn ($r) => self::dolar($r)) && !self::dolarTersembunyi($asli[0])) {
             return $asli;
         }
 
@@ -202,6 +209,40 @@ class MataUangLaporan
             $sama($penuh * 1000) => 1e-3,
             default => null,
         };
+    }
+
+    /**
+     * Ada laporan dolar yang tertulis rupiah (KRAS 3Q26: ribuan dolar, laporan sebelumnya sudah dirupiahkan). Tandanya aset laporan itu tidak bersambung dengan
+     * laporan sebelah dan sesudahnya dalam satuan rupiah mana pun, tapi pas kalau dibaca dolar. Labanya harus ikut pas, supaya aset yang memang berubah tidak kena.
+     */
+    public static function dolarTersembunyi(iterable $kuartalan): bool
+    {
+        $isi = [];
+        foreach ($kuartalan as $r) {
+            if ((float) ($r->total_assets ?? 0) > 0) {
+                $isi[] = $r;
+            }
+        }
+        usort($isi, fn ($a, $b) => [$a->year, self::kuartal($a)] <=> [$b->year, self::kuartal($b)]);
+        $jauh = fn (float $rasio, float $kurs) => ($d = log10($rasio * $kurs)) - 3 * round($d / 3);
+        foreach ($isi as $i => $r) {
+            foreach ([$i - 1, $i + 1] as $j) {
+                if (!($s = $isi[$j] ?? null) || abs($r->year * 4 + self::kuartal($r) - $s->year * 4 - self::kuartal($s)) > 2 || $s->total_assets < self::RUPIAH_TERKECIL || $r->total_assets >= self::RUPIAH_TERKECIL) {
+                    continue;
+                }
+                $kurs = self::$kurs["{$r->year}-" . self::kuartal($r)] ??= CurrencyExchangeService::getQuarterRates((int) $r->year, 'Q' . self::kuartal($r))['closing'];
+                if (abs($jauh($r->total_assets / $s->total_assets, 1)) < 1.05 || abs($jauh($r->total_assets / $s->total_assets, $kurs)) > 0.15) {
+                    continue;
+                }
+                $a = (float) ($r->total_equity ?? 0);
+                $b = (float) ($s->total_equity ?? 0);
+                if ($a > 0 && $b > 0 && abs($jauh($a / $b, $kurs)) <= 0.3) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public static function dolar(object $r): bool

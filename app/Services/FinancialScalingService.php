@@ -402,6 +402,18 @@ class FinancialScalingService
         return array_merge(self::POS_NERACA, self::POS_ARUS);
     }
 
+    /** Kolom kumulatif sejak awal tahun: laba rugi dan arus kas. */
+    public static function posArus(): array
+    {
+        return self::POS_ARUS;
+    }
+
+    /** Kolom posisi akhir periode. */
+    public static function posNeraca(): array
+    {
+        return self::POS_NERACA;
+    }
+
     private const POS_NERACA = [
         'total_assets', 'cash_and_equivalents', 'inventory', 'accounts_receivable', 'receivables', 'current_assets', 'non_current_assets',
         'total_liabilities', 'short_term_liabilities', 'long_term_liabilities', 'interest_bearing_debt', 'total_equity',
@@ -744,14 +756,14 @@ class FinancialScalingService
 
                 $s2 = null;
                 if ($v2Raw !== null && $v1Raw !== null) $s2 = $v2Raw - $v1Raw;
-                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = 0.0;
+                if ($fld === 'revenue' && $s2 !== null && $s2 < 0) $s2 = null;
                 if ($s2 !== null) {
                     $standaloneMap[$year][2][$fld] = round(($s2 * $rateAvgByQ[2]) / 1e9, 2);
                 }
 
                 $s3 = null;
                 if ($v3Raw !== null && $v2Raw !== null) $s3 = $v3Raw - $v2Raw;
-                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = 0.0;
+                if ($fld === 'revenue' && $s3 !== null && $s3 < 0) $s3 = null;
                 if ($s3 !== null) {
                     $standaloneMap[$year][3][$fld] = round(($s3 * $rateAvgByQ[3]) / 1e9, 2);
                 }
@@ -764,7 +776,7 @@ class FinancialScalingService
                 } elseif ($annVal !== null && $s1 !== null && $s2 !== null && $s3 !== null) {
                     $s4 = $annVal - ($s1 + $s2 + $s3);
                 }
-                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = 0.0;
+                if ($fld === 'revenue' && $s4 !== null && $s4 < 0) $s4 = null;
                 if ($s4 !== null) {
                     $standaloneMap[$year][4][$fld] = round(($s4 * $rateAvgByQ[4]) / 1e9, 2);
                 }

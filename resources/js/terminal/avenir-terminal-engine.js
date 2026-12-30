@@ -1425,7 +1425,8 @@ function buildQuarters(i, N){
 }
 
 /* YoY (%) kuartalan: kuartal k vs k-4 dengan fallback seamless untuk 4 kuartal awal & nilai minus */
-function calcYoYSeries(a) {
+/** `lalu`: angka setahun sebelumnya untuk titik-titik awal yang tidak punya pembanding di deretnya sendiri. */
+function calcYoYSeries(a, lalu) {
   if (!Array.isArray(a) || a.length === 0) return [];
   let firstIdx = -1;
   for (let i = 0; i < a.length; i++) {
@@ -1438,6 +1439,8 @@ function calcYoYSeries(a) {
     let b = null;
     if (i >= 4 && a[i - 4] != null && isFinite(a[i - 4])) {
       b = a[i - 4];
+    } else if (i < 4 && lalu?.[i] != null && isFinite(lalu[i])) {
+      b = lalu[i];
     } else {
       return null;
     }
@@ -11382,8 +11385,8 @@ function empatBerurutan(Q, k) {
   return n.every((v, j) => v != null && (!j || v === n[j - 1] + 1));
 }
 function ttmPada(Q, deret, k, jadi) {
-  // Nilai TTM dari server dipakai mulai kuartal keempat; tiga kuartal pertamanya masih taksiran setahun
-  if (k >= 3 && jadi?.[k] != null && isFinite(jadi[k])) return jadi[k];
+  // Tiga kuartal pertama dari server hanya dipakai kalau dihitung dari kolom tahun sebelumnya di laporan (ttm_pasti). Data lama masih taksiran setahun.
+  if ((k >= 3 || Q?.ttm_pasti) && jadi?.[k] != null && isFinite(jadi[k])) return jadi[k];
   const e = empatBerurutan(Q, k) ? (deret || []).slice(k - 3, k + 1) : [];
   return e.length === 4 && e.every(v => v != null && isFinite(v)) ? Math.round(e.reduce((x, y) => x + Number(y), 0) * 100) / 100 : null;
 }
@@ -11391,10 +11394,22 @@ function ttmPada(Q, deret, k, jadi) {
 function ttmValuasi(Q, deret, jadi) {
   return (Q.periods || []).map((_, k) => {
     const isi = (deret || []).slice(Math.max(0, k - 3), k + 1).filter(v => v != null && isFinite(v)), jumlah = isi.reduce((x, y) => x + Number(y), 0);
+    if (k < 3 && Q.ttm_pasti && jadi?.[k] != null && isFinite(jadi[k])) return Number(jadi[k]);
     if (k < 3) return isi.length ? jumlah / isi.length * 4 : null;
     if (isi.length === 4 && empatBerurutan(Q, k)) return jumlah;
     return jadi?.[k] != null && isFinite(jadi[k]) ? Number(jadi[k]) : null;
   });
+}
+/** Titik pertama yang ada angkanya di salah satu deret, supaya grafik TTM tidak dibuka dengan tempat kosong. */
+function mulaiBerisi(...deret) {
+  const n = deret.map(d => (d || []).findIndex(v => v != null && isFinite(v))).filter(i => i >= 0);
+  return n.length ? Math.min(...n) : 0;
+}
+/** Kuartal yang kosong dan sebabnya, yang sebabnya sama digabung. `kosong`: [label, sebab]. */
+function keteranganKosong(kosong) {
+  const m = new Map();
+  (kosong || []).forEach(([l, s]) => m.set(s, [...(m.get(s) || []), trQ(l)]));
+  return m.size ? `<br><span style="color:var(--amber)">Kosong:</span> ${[...m].map(([s, l]) => `${l.join(', ')} (${s})`).join('; ')}.${[...m.keys()].some(s => /belum ada$/.test(s)) ? ' Terisi sendiri sesudah laporannya masuk.' : ''}` : '';
 }
 function ttmSum(a, Q, jadi) {
   return (a || []).map((_, k) => ttmPada(Q, a, k, jadi));
@@ -11512,7 +11527,7 @@ function drawIncome(code) {
 
   const isTTM = FCH.isB !== 'q';
   // Untuk Net Profit (ni_q), base memakai F.po_q (laba pemilik entitas induk), sehingga TTM & YoY harus dihitung dari base agar konsisten dengan Per Kuartal
-  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: null, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
+  const preTTM = isTTM ? { rev_q: F.rev_ttm, gp_q: F.gp_ttm, ni_q: F.ttm_pasti ? F.po_ttm : null, ebitda_q: F.ebitda_ttm }[FCH.isM] : null;
   let a = base ? (isTTM ? ttmSum(base, F, preTTM && preTTM.length === base.length ? preTTM : null) : base) : null;
   if (a && (FCH.isM === 'rev_q' || FCH.isM === 'gp_q')) {
     a = a.map(v => (v !== null && v < 0) ? 0 : v);
@@ -11525,11 +11540,15 @@ function drawIncome(code) {
   const preYoY = isTTM ? (FCH.isM === 'rev_q' ? F.rev_ttm_yoy : null)
                        : (FCH.isM === 'rev_q' ? F.rev_yoy : FCH.isM === 'ni_q' ? F.ni_yoy : null);
 
-  const yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
+  const lalu = F.setahun_lalu?.[{ rev_q: 'rev', gp_q: 'gp', ni_q: 'po' }[FCH.isM] + (isTTM ? '_ttm' : '_q')];
+  let yoy = (preYoY && Array.isArray(preYoY) && preYoY.length === a.length && !preYoY.includes(null))
     ? preYoY
-    : calcYoYSeries(a);
+    : calcYoYSeries(a, lalu);
+  // TTM dibuka dari kuartal pertama yang bisa dihitung. Tampilan kuartal tetap dari laporan pertama.
+  const mulai = isTTM ? mulaiBerisi(a) : 0, L = F.labels.slice(mulai);
+  a = a.slice(mulai); yoy = yoy.slice(mulai);
 
-  FCH.is.set(F.labels, [
+  FCH.is.set(L, [
     { type: 'bar', data: a, color: 'rgba(62,201,143,.8)', name: M[0] },
     { type: 'line', data: yoy, color: '#e0a940', axis: 'y1', name: 'YoY' },
   ]);
@@ -11543,17 +11562,15 @@ function drawIncome(code) {
       `<span class="ft-yoy" style="color:${(yoy[li] || 0) >= 0 ? '#22c98d' : '#ff5c72'}">` +
       (yoy[li] == null ? '<em style="font-style:normal;color:var(--text-dimmer)">YoY tidak tersedia</em>'
         : _pct1(yoy[li]) + ' YoY') +
-      `</span><span class="ft-lbl">${trQ(F.labels[li])}</span>`;
+      `</span><span class="ft-lbl">${trQ(L[li])}</span>`;
   };
   FCH._is(null);
   if (nt) nt.innerHTML = (isTTM
       ? `Basis <b>TTM</b> &mdash; jumlah 4 kuartal terakhir di tiap titik, dihitung dari angka per kuartal hasil penyelisihan laporan kumulatif IDX`
       : `Angka <b>per kuartal</b>, diturunkan dari laporan kumulatif IDX`) +
-    ` &middot; ${trQ(F.labels[0])} – ${trQ(F.labels[F.labels.length - 1])} &middot; garis oranye = pertumbuhan tahunan (sumbu kanan)` +
-    (isTTM ? ' &middot; tiga titik pertama kosong karena butuh 4 kuartal berurutan' : '') +
-    ((F.restate && F.restate.length)
-      ? `<br><span style="color:var(--amber)">\u26A0 ${F.restate.join(', ')} dikosongkan:</span> laporan tahunan disajikan ulang (spin-off/divestasi) sehingga pendapatan kumulatifnya lebih kecil dari periode sebelumnya. Menyelisihkannya akan menghasilkan angka negatif palsu.`
-      : '');
+    ` &middot; ${trQ(L[0])} – ${trQ(L[L.length - 1])} &middot; garis oranye = pertumbuhan tahunan (sumbu kanan)` +
+    (mulai ? ` &middot; dimulai dari ${trQ(L[0])} karena TTM sebelum itu butuh angka tahun sebelumnya yang belum ada` : '') +
+    keteranganKosong(isTTM ? L.filter((_, i) => a[i] == null).map(l => [l, 'laporan setahun sebelumnya atau periode yang sama tahun lalu belum ada']) : FCH.isM === 'rev_q' ? F.kosong : L.filter((_, i) => a[i] == null).map(l => [l, F.kosong?.find(x => x[0] === l)?.[1] || 'pos ini tidak ada di laporannya']));
 }
 
 function drawBalance(code) {
@@ -11684,9 +11701,9 @@ function drawCashflow(code) {
     if (b.dataset.b === 'ytd') b.style.display = ytd ? '' : 'none';
   });
 
-  let cfo = cfTTM ? ttmSum(rawCfo, { labels: L, periods: Q.periods }, Q.cfo_ttm?.length === L.length ? Q.cfo_ttm : null) : rawCfo;
-  let cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
-  let cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
+  let cfo = cfTTM ? ttmSum(rawCfo, { labels: L, periods: Q.periods, ttm_pasti: Q.ttm_pasti }, Q.cfo_ttm?.length === L.length ? Q.cfo_ttm : null) : rawCfo;
+  let cfi = cfTTM ? ttmSum(rawCfi, { labels: L, periods: Q.periods, ttm_pasti: Q.ttm_pasti }, Q.cfi_ttm?.length === L.length ? Q.cfi_ttm : null) : rawCfi;
+  let cff = cfTTM ? ttmSum(rawCff, { labels: L, periods: Q.periods, ttm_pasti: Q.ttm_pasti }, Q.cff_ttm?.length === L.length ? Q.cff_ttm : null) : rawCff;
 
   document.querySelectorAll('#cfTabs button').forEach((b) => {
     const k = (b.dataset.v || b.dataset.m || b.dataset.k || b.textContent || '').trim().toLowerCase();
@@ -11697,11 +11714,15 @@ function drawCashflow(code) {
   const kosong = L.map(() => null), pas = d => (d?.length === L.length ? d : kosong);
   let fcf = isBankEmiten ? kosong : pas(cfTTM ? Q.fcf_ttm : rawFcf);
   // Capex yang sama dengan pengurang FCF. Sebelum data dihitung ulang, TTM-nya jumlah empat kuartal berurutan.
-  let capex = isBankEmiten ? kosong : pas(cfTTM ? (Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods })) : rawCapex);
+  let capex = isBankEmiten ? kosong : pas(cfTTM ? (Q.capex_ttm || ttmSum(rawCapex, { labels: L, periods: Q.periods, ttm_pasti: Q.ttm_pasti })) : rawCapex);
   if (cfYTD) {
     const isi = L.map((_, i) => i).filter(i => ytd.cfo[i] != null || ytd.capex[i] != null), ambil = d => isi.map(i => d[i]);   // periode tanpa laporan tidak diberi tempat
     L = isi.map(i => String(L[i]).replace(/^(\d{2}) Q([1-4])$/, (_, th, q) => (q === '4' ? `FY${th}` : `${q * 3}M${th}`)));
     [cfo, cfi, cff, capex, fcf] = [ytd.cfo, ytd.cfi, ytd.cff, ytd.capex, ytd.fcf].map(ambil);
+  }
+  if (cfTTM) {
+    const mulai = mulaiBerisi(...({ cfo: [cfo], fcf: [fcf], capex: [capex] }[FCH.cfM] || [cfo, cfi, cff, capex]));
+    [L, cfo, cfi, cff, capex, fcf] = [L, cfo, cfi, cff, capex, fcf].map(d => (d || []).slice(mulai));
   }
 
   const CAPEX = 'rgba(56,189,248,.85)';
@@ -13539,6 +13560,9 @@ function getFin(code) {
       other_non_operating_expense: q.other_non_operating_expense || [],
       final_tax_expense: q.final_tax_expense || [],
       taksiran: q.taksiran || [],
+      ttm_pasti: !!q.ttm_pasti,
+      setahun_lalu: q.setahun_lalu,
+      kosong: q.kosong || [],
       ebt_q: (q.ebt || q.pbt) ? (q.ebt || q.pbt) : (q.ni || []).map(v => v != null ? v * 1.25 : null),
       ni_q: q.ni || [],
       po_q: q.po || q.ni || [],

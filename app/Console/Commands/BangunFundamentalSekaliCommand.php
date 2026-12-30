@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Schema;
 class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
 {
     /** Ganti isinya kalau hitungan Fundamental berubah dan hasilnya perlu tampil hari itu juga. */
-    public const VERSI = '2026-12-30-kuartal';
+    public const VERSI = '2026-12-30-satuan';
     private const SEDANG = 'terminal_fundamental_sekali';
     /** Memori yang harus tersisa di server: untuk mulai, dan selama jalan (saat itu yang dipakai perintah ini sudah ikut terpotong). */
     private const SISA_RAM_MB = [600, 400];

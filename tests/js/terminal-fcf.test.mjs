@@ -31,7 +31,7 @@ test('FCF kuartalan dan setahun dihitung dari capex, termasuk capex nol dan cape
   const kuartal = gambar(Q);
   assert.deepEqual(kuartal.data, [70, 50, 85, -20]);
   assert.equal(kuartal.grafik, '');
-  assert.deepEqual(gambar(Q, { b: 'ttm' }).data, [null, null, null, 185]);
+  assert.deepEqual(gambar(Q, { b: 'ttm' }).data, [185], 'TTM dibuka dari kuartal pertama yang bisa dihitung');
   assert.match(kuartal.catatan, /FCF = CFO dikurangi capex/);
   assert.doesNotMatch(kuartal.catatan, /CFO \+ CFI/);
 });
@@ -60,10 +60,10 @@ test('capex tampil sendiri dengan angka pengurang FCF, kuartal maupun TTM', () =
   const kuartal = gambar(Q, { m: 'capex' });
   assert.deepEqual(kuartal.data, [30, 0, null, 40]);
   assert.match(kuartal.kepala, /40.*Capex.*FCF.*-20/);
-  assert.deepEqual(gambar(Q, { m: 'capex', b: 'ttm' }).data, [null, null, null, 65]);
+  assert.deepEqual(gambar(Q, { m: 'capex', b: 'ttm' }).data, [65]);
   // File lama belum punya capex_ttm: dijumlah hanya kalau empat kuartalnya lengkap
   assert.deepEqual(gambar({ ...Q, capex_ttm: undefined }, { m: 'capex', b: 'ttm' }).data, [null, null, null, null]);
-  assert.deepEqual(gambar({ ...Q, capex_ttm: undefined, capex: [30, 0, 5, 40] }, { m: 'capex', b: 'ttm' }).data, [null, null, null, 75]);
+  assert.deepEqual(gambar({ ...Q, capex_ttm: undefined, capex: [30, 0, 5, 40] }, { m: 'capex', b: 'ttm' }).data, [75]);
   assert.equal(gambar({ ...Q, capex: [null, null, null, null], capex_ttm: undefined }, { m: 'capex' }).grafik, 'none');
 });
 

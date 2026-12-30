@@ -37,10 +37,24 @@ class PeriksaDataTerminalTest extends TestCase
         $this->assertSame('aset 3Q26 5.300 ke 0,31 (17.097x)', $periksa(['as' => [5000, 5100, 5200, 5300, 0.31]])['satuan']);
         $this->assertSame(['celah' => '1Q26'], $periksa(['rev' => [900, 950, null, 1000, 1010]]));
         $this->assertSame(['ttm' => '3Q26'], $periksa(['po_ttm' => [40, 41, 42, 43, null]]));
+        // HOKI: laporan 4Q25 tidak ada, jadi TTM 3Q26 tidak bisa dihitung. Beda dari angka yang hilang saat dihitung.
+        $h = $periksa(['periods' => ['2025-06-30', '2025-09-30', '2026-03-31', '2026-06-30', '2026-09-30'], 'po_ttm' => [40, 41, 42, 43, null]]);
+        $this->assertSame(['celah' => '4Q25 (laporannya belum ada)', 'ttm' => '3Q26 (4Q25 tidak ada)'], $h);
+        $this->assertSame(['celah' => '4Q25 (laporan 3Q25 belum ada)'], $periksa(['rev' => [900, null, 980, 1000, 1010], 'labels' => ['25 Q3', '25 Q4', '26 Q1', '26 Q2', '26 Q3'], 'kosong' => [['25 Q4', 'laporan 3Q25 belum ada']]]));
+
+        // Pendapatan yang memang nyaris nol dipisah, salah satuan tetap tercatat (RALS 1Q24 dan FUTR 4Q25 sebelum dibetulkan).
+        $this->assertSame(['nyaris_nol'], array_keys($periksa(['rev' => [900, 950, 980, 1000, 0.8]])));
+        $this->assertSame(['satuan'], array_keys($periksa(['rev' => [900, 950, 980, 873867, 1010]])));
+        $this->assertSame(['satuan'], array_keys($periksa(['rev' => [900, 98210623280, 980, 1000, 1010]])));
+        // EPS yang mendekati nol karena labanya memang nyaris nol
+        $this->assertSame(['nyaris_nol'], array_keys($periksa(['eps' => [40, 41, 42, 0.2, 44], 'po_ttm' => [40, 41, 42, 0.2, 44]])));
+        $this->assertSame(['satuan'], array_keys($periksa(['eps' => [40, 41, 42, 0.2, 44]])));
         $this->assertSame(['kartu' => 'sampai 2026-09, ringkasan sampai 2026-12'], $periksa([], '2026-12'));
         $tanpaCapex = ['kas_ytd' => ['cfo' => [1, 2, 3, 4, 5], 'capex' => [1, 1, 1, 1, null]]];
         $this->assertSame(['capex' => '3Q26'], $periksa($tanpaCapex));
         $this->assertSame([], $periksa($tanpaCapex, '2026-09', 'Financials'));
+        $ind = ['ind' => ['Alternative Energy' => ['n' => 'Alternative Energy', 'pe' => [14.71, 133]]]];
+        $this->assertSame([1, 0], [count(PeriksaDataTerminalCommand::subSektor($ind, ['Alternative Energy' => 9])), count(PeriksaDataTerminalCommand::subSektor($ind, ['Alternative Energy' => 1]))]);
         $this->assertSame(['kartu' => 'kosong, ringkasan sampai 2026-09'], PeriksaDataTerminalCommand::emiten([], ['c' => 'X'], '2026-09', null));
     }
 
@@ -91,7 +105,7 @@ class PeriksaDataTerminalTest extends TestCase
         touch($inti, time() + 60);
         $this->assertTrue(PeriksaDataTerminalCommand::perlu());
         Artisan::call('terminal:periksa-data');
-        $this->assertSame([9, '0'], [$catatan()->count(), $catatan()['rasio']->status]);
+        $this->assertSame([10, '0'], [$catatan()->count(), $catatan()['rasio']->status]);
         $this->assertSame(1, DB::table('api_sync_logs')->where('provider', 'lain')->count());
         File::deleteDirectory($folder);
     }
