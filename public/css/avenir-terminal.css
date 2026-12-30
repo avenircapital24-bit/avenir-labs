@@ -2892,7 +2892,13 @@ footer b,
     margin-top: 3px;
     letter-spacing: 0.04em;
 }
-#algSignals td.lt,
+#algBoard td .own-cls {
+    display: block;
+    font-size: 9.5px;
+    color: var(--text-dimmer);
+    margin-top: 3px;
+}
+#algBoard td.lt,
 #algDetail td.lt {
     max-width: 260px;
     white-space: normal;

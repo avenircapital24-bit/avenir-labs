@@ -70,13 +70,19 @@ test('return bulanan memakai penutupan bulan sebelumnya', () => {
 test('yang tidak bisa dipastikan menjadi kosong, bukan angka karangan', () => {
   const datar = hitung(deret([['2026-01-02', 50], ['2026-12-23', 50]]));
   for (const k of ['sharpe', 'sortino', 'omega', 'calmar']) assert.equal(datar.summary[k], null, k);
-  // Lompatan 80% yang bukan rasio pemecahan: angka yang melewatinya kosong, setahun terakhir tetap ada
+  // Lompatan 80% yang bukan rasio pemecahan: seluruh riwayat dihitung sesudahnya, periode yang melewatinya tetap kosong
   const D = deret([['2024-01-02', 1000], ['2024-06-03', 1100], ['2024-06-04', 1980 * 0.88], ['2026-12-23', 2000]]);
   D.close = D.close.map((c, i) => c * (i % 2 ? 1.01 : 1));
-  const X = hitung(D);
-  for (const k of ['total_ret', 'cagr', 'maxdd', 'ulcer', 'calmar']) assert.equal(X.summary[k], null, k);
-  assert.ok(X.summary.ann_vol > 0); assert.ok(X.trailing['1T'].total > 0);
-  assert.equal(X.trailing['3T'], undefined); assert.equal(X.trailing.ITD.total, null);
+  const X = hitung(salin(D)), k = D.dates.indexOf('2024-06-04');
+  assert.equal(X.sesuai.t[X.sesuai.mulai], '2024-06-04');
+  dekat(X.summary.total_ret, (D.close.at(-1) / D.close[k] - 1) * 100, 'sejak lompatan', 1e-6);
+  dekat(X.trailing.ITD.total, X.summary.total_ret, 'ITD', 1e-6);
+  for (const m of ['cagr', 'maxdd', 'ulcer', 'calmar', 'ann_vol']) assert.ok(X.summary[m] != null, m);
+  assert.ok(X.dd.slice(0, k).every(v => v == null));
+  assert.ok(X.trailing['1T'].total > 0); assert.equal(X.trailing['3T'], undefined);
+  // Lompatannya baru 40 hari: harinya kurang, jadi kosong
+  const n = k + 41, Y = hitung({ dates: D.dates.slice(0, n), close: D.close.slice(0, n), vol: D.vol.slice(0, n) });
+  for (const m of ['total_ret', 'cagr', 'maxdd', 'ulcer', 'calmar']) assert.equal(Y.summary[m], null, m);
 });
 
 test('harga baru membuat statistik lama dihitung ulang', () => {
@@ -84,4 +90,19 @@ test('harga baru membuat statistik lama dihitung ulang', () => {
   const baru = Object.assign({}, D, { close: D.close.map((c, i) => (i === D.close.length - 1 ? 260 : c)) });
   delete baru.ret; delete baru.summary;    // sama seperti fetchAndApplyRealtime
   assert.ok(mesin.rdDeriv(baru).trailing['1T'].total > D.trailing['1T'].total + 30);
+});
+
+test('potongan harga 2020 di depan lubang setahun dibuang, suspensi tidak', () => {
+  const lama = deret([['2020-07-27', 520], ['2020-08-31', 550]]), baru = deret([['2021-09-01', 2640], ['2026-12-23', 1200]]);
+  const gabung = (a, b) => ({ dates: [...a.dates, ...b.dates], close: [...a.close, ...b.close], vol: [...a.vol, ...b.vol] });
+  const A = hitung(gabung(lama, baru)), B = hitung(salin(baru));
+  assert.equal(A.sesuai.t[0], '2021-09-01');
+  for (const k of ['total_ret', 'cagr', 'ann_vol', 'calmar', 'ulcer', 'maxdd']) dekat(A.summary[k], B.summary[k], k, 1e-9);
+  assert.deepEqual([A.trailing, A.monthly], [B.trailing, B.monthly]);
+  // disuspensi setahun: barisnya tetap ada dengan volume nol, jadi harga sebelum suspensi tetap dipakai
+  const s1 = deret([['2022-01-03', 100], ['2022-02-15', 120]]), henti = deret([['2022-02-16', 120], ['2023-03-01', 120]]), s2 = deret([['2023-03-02', 125], ['2024-12-23', 150]]);
+  henti.vol = henti.vol.map(() => 0);
+  assert.equal(hitung(gabung(gabung(s1, henti), s2)).sesuai.t[0], '2022-01-03');
+  // potongan yang panjang juga tidak dibuang
+  assert.equal(hitung(gabung(deret([['2020-01-02', 100], ['2020-08-31', 120]]), deret([['2021-09-01', 130], ['2026-12-23', 150]]))).sesuai.t[0], '2020-01-02');
 });

@@ -403,6 +403,8 @@ const ADR = (function() {
   const BATAS_HARIAN = 36; // % ; batas harian bursa paling lebar 35%
   const JEDA_MAKS_HARI = 14; // hari kalender; lebih dari ini = data bolong
   const MIN_HARI = 20; // return minimum agar statistik ditampilkan
+  const MIN_SEJAK = 60; // hari bursa yang harus ada sesudah lompatan harga yang belum jelas
+  const JEDA_LUBANG = 90, MAKS_POTONGAN = 60; // hari kalender tanpa satu baris pun, dan hari bursa di depannya
   const RASIO_PECAH = [2, 3, 4, 5, 8, 10, 20, 25, 40, 50, 100];
   const TOLERANSI_RASIO = 0.15;
   const PERIODE = [
@@ -412,8 +414,18 @@ const ADR = (function() {
   const hariKe = (t) => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) / 864e5;
   const hariPekan = (t) => new Date(hariKe(t) * 864e5).getUTCDay();
 
+  /* Potongan harga pendek di depan lubang panjang dibuang (database memuat 27 Jul sampai 31 Agu 2020, lalu baru mulai lagi
+     1 Sep 2021). Saham yang disuspensi tidak kena: barisnya tetap ada tiap hari bursa dengan volume nol. */
+  function buangPotongan(urut) {
+    let mulai = 0;
+    for (let i = 1; i < urut.length && i - mulai <= MAKS_POTONGAN; i++) {
+      if (hariKe(urut[i].t) - hariKe(urut[i - 1].t) > JEDA_LUBANG && urut.length - i > i - mulai) mulai = i;
+    }
+    return mulai ? urut.slice(mulai) : urut;
+  }
+
   function bersihkan(baris) {
-    const urut = [...baris].filter((b) => b && b.c > 0).sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+    const urut = buangPotongan([...baris].filter((b) => b && b.c > 0).sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0)));
     const tahap = [];
     for (const b of urut) {
       const h = hariPekan(b.t);
@@ -578,7 +590,7 @@ const ADR = (function() {
   }
 
   return {
-    HARI_BURSA_SETAHUN, BATAS_HARIAN, JEDA_MAKS_HARI, MIN_HARI, RASIO_PECAH, TOLERANSI_RASIO, PERIODE,
+    HARI_BURSA_SETAHUN, BATAS_HARIAN, JEDA_MAKS_HARI, MIN_HARI, MIN_SEJAK, RASIO_PECAH, TOLERANSI_RASIO, PERIODE,
     bersihkan, rasioAksiKorporasi, returnHarian, potongPeriode, persentil, statistik, histogram,
     kurvaNormal, tickSumbuX, tickSumbuY, hitungDistribusi
   };
@@ -1781,7 +1793,8 @@ function rHalfEven(x, d){
 
 /* Seri harga yang disesuaikan pemecahan saham, dengan pembersihan dan return yang sama seperti kartu Distribusi.
    Harga mentahnya tidak diubah. `ragu` berisi tanggal lompatan harga yang belum pasti sebabnya: aksi korporasi lain,
-   lubang data, atau pergerakan satu rupiah di saham di bawah Rp50. Angka yang melewati tanggal itu tidak ditampilkan. */
+   lubang data, atau pergerakan satu rupiah di saham di bawah Rp50. Angka yang melewati tanggal itu tidak ditampilkan:
+   statistik seluruh riwayat dihitung dari `mulai`, yaitu tanggal ragu terakhir, selama sesudahnya ada ADR.MIN_SEJAK hari. */
 function rdSesuai(D){
   const c=D.close||[], v=D.vol||[];
   const baris=ADR.bersihkan((D.dates||[]).map((t,i)=>({t:String(t).slice(0,10), c:c[i], v:(v[i]||0)>0})));
@@ -1794,7 +1807,8 @@ function rdSesuai(D){
     if(lompat && (x==null || (pecah.has(b.t) && Math.min(a.c,b.c)<50))) ragu.push(b.t);
     nilai.push(nilai[i-1]*(x!=null ? 1+x/100 : lompat ? 1 : f));
   });
-  return {t,nilai,r,ragu};
+  const batas=ragu.length ? t.indexOf(ragu[ragu.length-1]) : 0;
+  return {t,nilai,r,ragu,pecah:[...pecah],mulai:t.length-1-batas>=ADR.MIN_SEJAK ? batas : 0};
 }
 
 /* Statistik dari hari dasar `i0` sampai hari terakhir. Rumusnya sama dengan transform.py dan diuji terhadap angkanya
@@ -1842,7 +1856,7 @@ function rdTrailing(X){
   const isi=(k,i0,bulan)=>{ if(i0>=0 && i0<n-1) T[k]=rdMetrik(X,i0,{bulan,minHari:10}); };
   [['1B',1],['3B',3],['6B',6],['1T',12],['2T',24],['3T',36]].forEach(([k,b])=>isi(k,sebelum(lalu(b)),b));
   isi('YTD',Math.max(0,sebelum((th-1)+'-12-31')));
-  isi('ITD',0);
+  isi('ITD',X.mulai);
   return T;
 }
 
@@ -1862,7 +1876,7 @@ function rdDeriv(D){
   }
   if(D._dari!==c){                              // harga baru datang: hitungan lama tidak dipakai lagi
     D._dari=c;
-    const X=rdSesuai(D), M=rdMetrik(X,0);
+    const X=rdSesuai(D), M=rdMetrik(X,X.mulai);
     ['trailing','monthly','hist_edges','hist_counts','ma20'].forEach(k=>delete D[k]);
     D.sesuai=X;
     D.ret=d.map(t=>{ const r=X.r.get(String(t).slice(0,10)); return r==null?null:rHalfEven(r,4); });
@@ -1912,7 +1926,7 @@ function rdDeriv(D){
   D.ma50=TA.sma(c,50).map(x=>rHalfEven(x,2));
   D.ma200=TA.sma(c,200).map(x=>rHalfEven(x,2));
   const X=D.sesuai, ddPada=new Map(); let peak=0, ddAkhir=null;
-  X.t.forEach((t,i)=>{ peak=Math.max(peak,X.nilai[i]); ddPada.set(t,rHalfEven((X.nilai[i]/peak-1)*100,2)); });
+  X.t.forEach((t,i)=>{ if(i<X.mulai) return; peak=Math.max(peak,X.nilai[i]); ddPada.set(t,rHalfEven((X.nilai[i]/peak-1)*100,2)); });
   D.dd=d.map(t=>ddAkhir=ddPada.get(String(t).slice(0,10))??ddAkhir);
   const ret=D.ret, rv=[];
   for(let i=0;i<n;i++){
@@ -2439,11 +2453,13 @@ function drawRisk(tk){
 
   const cmpSets = sortedPeerKeys.map((k, idx) => {
     const dd = RISKDATA[k];
-    const base = (dd && dd.close && dd.close.length) ? dd.close[0] : 1;
+    const X = dd && dd.close ? rdDeriv(dd).sesuai : { t: [], nilai: [], mulai: 0 }, base = X.nilai[X.mulai];
+    const pada = new Map(X.t.map((t, i) => [t, i < X.mulai ? null : X.nilai[i]]));
     const isActive = (k === tk);
     return {
       label: k + (isActive ? ' (Aktif)' : ''),
-      data: (dd && dd.close) ? dd.close.map(c => round2((c / base - 1) * 100)) : [],
+      data: D.dates.map(t => { const c = pada.get(String(t).slice(0, 10)); return c == null ? null : round2((c / base - 1) * 100); }),
+      spanGaps: true,
       borderColor: isActive ? '#35d06f' : palette[idx % palette.length],
       borderWidth: isActive ? 3 : 1.2,
       pointRadius: 0,
@@ -2530,7 +2546,7 @@ function drawRisk(tk){
   // ---- trailing returns (fitur ELSA) ----
   if (D.trailing) {
     const ORD=[['1B','1 Bulan'],['3B','3 Bulan'],['6B','6 Bulan'],['YTD','YTD'],
-               ['1T','1 Tahun'],['2T','2 Tahun'],['3T','3 Tahun'],['ITD','Sejak awal data']];
+               ['1T','1 Tahun'],['2T','2 Tahun'],['3T','3 Tahun'],['ITD',D.sesuai && D.sesuai.t.length ? 'Sejak '+trTgl(D.sesuai.t[D.sesuai.mulai]) : 'Sejak awal data']];
     let tt='<tr><th>Periode</th><th>Total Return</th><th>CAGR</th><th>Volatilitas</th><th>Sharpe</th><th>Max DD</th></tr>';
     ORD.forEach(([k,lbl])=>{
       const t=D.trailing[k];
@@ -2546,6 +2562,7 @@ function drawRisk(tk){
   }
 
   // tabel stat
+  const sejak=D && D.sesuai && D.sesuai.t.length ? D.sesuai.t[D.sesuai.mulai] : null;
   const _pct=v=>v==null||!isFinite(v)?'—':fmtPct(v);
   const row=(l,v,c='')=>`<tr><td class="l">${l}</td><td class="v" style="${c?'color:'+c:''}">${v}</td></tr>`;
   if ($('statTable1')) {
@@ -2555,14 +2572,16 @@ function drawRisk(tk){
       row('Volatilitas (ann)',_stat(S.ann_vol,_D2,'%'))+
       row('Sharpe',_stat(S.sharpe,_D2))+row('Sortino',_stat(S.sortino,_D2))+
       row('Calmar',_stat(S.calmar,_D2))+row('Omega (0%)',_stat(S.omega,_D2))+
-      row('Win rate',_stat(S.winrate,_D1,'%'))+row('Ulcer Index',_stat(S.ulcer,_D2));
+      row('Win rate',_stat(S.winrate,_D1,'%'))+row('Ulcer Index',_stat(S.ulcer,_D2))+
+      (sejak ? row('Dihitung sejak',trTgl(sejak)) : '');
   }
   if ($('statTable2')) {
     $('statTable2').innerHTML=
       row('VaR 95% (harian)',_stat(S.var95,_D2,'%'),C.red)+row('VaR 99% (harian)',_stat(S.var99,_D2,'%'),C.red)+
       row('CVaR 95% (ES)',_stat(S.cvar95,_D2,'%'),C.red)+row('CVaR 99% (ES)',_stat(S.cvar99,_D2,'%'),C.red)+
       row('Max Drawdown',_stat(S.maxdd,_D2,'%'),C.red)+row('Skewness',_stat(S.skew,_D2))+
-      row('Excess Kurtosis',_stat(S.kurt,_D2))+row('Hari terbaik',_pct(S.best),C.grn)+row('Hari terburuk',_pct(S.worst),C.red);
+      row('Excess Kurtosis',_stat(S.kurt,_D2))+row('Hari terbaik',_pct(S.best),C.grn)+row('Hari terburuk',_pct(S.worst),C.red)+
+      (sejak ? row('Dihitung sejak',trTgl(sejak)) : '');
   }
 
   // drawdown episodes
@@ -6220,11 +6239,15 @@ function _qlCadangan(code, e) {
   const R0 = (typeof RISKDATA !== 'undefined' && RISKDATA && RISKDATA[code]) ? RISKDATA[code] : ((typeof window !== 'undefined' && window.__TERMINAL_DB && window.__TERMINAL_DB.RISKDATA) ? window.__TERMINAL_DB.RISKDATA[code] : null);
   if (!R0 || !R0.close || R0.close.length < 60 || R0.is_dummy) return null;
   QLD.sumber[code] = 'tertanam'; if (e) QLD.galat[code] = e;
-  const O = [], Hh = [], L = [];
-  R0.close.forEach((c, i) => { let o = (R0.open || [])[i], h = (R0.high || [])[i], l = (R0.low || [])[i];
+  // deret yang sama dengan menu Statistik: tanpa potongan 2020, disesuaikan pemecahan saham, sesudah lompatan yang belum jelas
+  const X = rdSesuai(R0), pada = new Map(X.t.map((t, i) => [t, i])), O = [], Hh = [], L = [], T = [], K = [], akhir = X.nilai[X.nilai.length - 1], c0 = R0.close[R0.close.length - 1];
+  R0.close.forEach((c, i) => { const t = String(R0.dates[i]).slice(0, 10), j = pada.get(t); if (j == null || j < X.mulai || T[T.length - 1] === t) return;
+    let o = (R0.open || [])[i], h = (R0.high || [])[i], l = (R0.low || [])[i];
     const rusak = !(o > 0 && h > 0 && l > 0) || h < Math.max(o, c) - 1e-9 || l > Math.min(o, c) + 1e-9 || Math.abs(o / c - 1) > .36 || Math.abs(h / c - 1) > .36 || Math.abs(l / c - 1) > .36;
-    if (rusak) { o = h = l = c; } O.push(o); Hh.push(h); L.push(l); });
-  return { dates: R0.dates, open: O, high: Hh, low: L, close: R0.close, sesuai: [] };
+    if (rusak) { o = h = l = c; }
+    const k = X.nilai[j] / akhir * c0 / c; O.push(o * k); Hh.push(h * k); L.push(l * k); T.push(t); K.push(c * k); });
+  if (K.length < 60) return null;
+  return { dates: T, open: O, high: Hh, low: L, close: K, sesuai: X.pecah.filter(t => t > X.t[X.mulai]) };
 }
 
 if (!window.__qlHrSiap) {
@@ -6947,61 +6970,54 @@ function drawQuant(code, R) {
 
 /* ===== BACKTEST & SINYAL ===== */
 /* ==================== MESIN BACKTEST STRATEGI ====================
-   Protokol yang dipatuhi:
-   - Sinyal hari t-1 dieksekusi pada harga penutupan hari t (tanpa look-ahead).
+   Yang diuji hanya emiten yang sedang dibuka, jadi hasilnya tidak bergantung pada emiten lain yang pernah dibuka.
+   - Harga dari rdSesuai: disesuaikan pemecahan saham, tanpa potongan data 2020, sesudah lompatan yang belum jelas.
+   - Sinyal penutupan hari t-1 dieksekusi di penutupan hari t. Untung ruginya baru dihitung dari hari t ke t+1.
    - Biaya transaksi 0,15% beli + 0,25% jual dibebankan setiap perubahan posisi.
-   - Parameter dipilih HANYA dari periode in-sample; kinerja yang dilaporkan
-     untuk keputusan adalah out-of-sample.
-   - Sinyal live hanya ditampilkan bila lolos gerbang validasi OOS.
+   - Aturan dipilih HANYA dari masa latih (in-sample); yang dinilai adalah masa uji (out-of-sample).
+   - Pembanding acak: pola beli jual yang sama, tetapi waktunya digeser (lihat btAcak).
    - Long/flat saja: IDX tidak menyediakan short ritel yang praktis.            */
 
 const BT = {
   COST_BUY: 0.0015, COST_SELL: 0.0025,
-  IS_FRAC: 0.60,
+  IS_FRAC: 0.60, WARM: 200, MIN_IS: 60, MIN_OOS: 120,
+  MIN_LATIH: 3, MIN_TRX: 6, MIN_SHARPE: 0.3,
+  ACAK: 400, GESER_MIN: 20,
   A: 252,
-  cache: null, busy: false,
+  cache: {}, busy: false,
 };
+BT.MIN_HARI = (() => { let n = BT.WARM; while (Math.floor(n * BT.IS_FRAC) <= BT.WARM + BT.MIN_IS || n - Math.floor(n * BT.IS_FRAC) < BT.MIN_OOS) n++; return n; })();
 
-/* ---------- inti simulasi ---------- */
-function btRun(close, posArr, from, to) {
-  // posArr[i] = posisi yang dipegang pada hari i (0/1), sudah bebas look-ahead
-  let eq = 1, peak = 1, mdd = 0, trades = [], inPos = false, entry = 0, entryI = -1;
-  const curve = [], rets = [];
-  let exposure = 0;
+/* ---------- inti simulasi ----------
+   posArr[i] = posisi (0/1) yang dipegang dari penutupan hari i-1 ke penutupan hari i.
+   Tiap masa dimulai tanpa saham, jadi pembelian pertamanya ikut kena biaya. */
+function btRun(close, posArr, from, to, rinci = true) {
+  let eq = 1, peak = 1, mdd = 0, prev = 0, entry = 0, entryI = -1, exposure = 0, jumlah = 0, kuadrat = 0, trx = 0;
+  const curve = [], trades = [], n = to - from;
+  if (n < 1) return null;
   for (let i = from + 1; i <= to; i++) {
     const p = posArr[i] || 0;
-    const prev = posArr[i - 1] || 0;
-    let r = p ? (close[i] / close[i - 1] - 1) : 0;
-    if (p && !prev) { r -= BT.COST_BUY; inPos = true; entry = close[i]; entryI = i; }
+    let f = p ? close[i] / close[i - 1] : 1;
+    if (p && !prev) { f *= 1 - BT.COST_BUY; entry = close[i - 1]; entryI = i - 1; trx++; }
     if (!p && prev) {
-      r -= BT.COST_SELL;
-      if (inPos) { trades.push({ in: entryI, out: i, ret: (close[i] / entry - 1) * 100 - (BT.COST_BUY + BT.COST_SELL) * 100 }); inPos = false; }
+      f *= 1 - BT.COST_SELL;
+      if (rinci) trades.push({ in: entryI, out: i - 1, ret: (close[i - 1] / entry * (1 - BT.COST_BUY) * (1 - BT.COST_SELL) - 1) * 100 });
     }
-    eq *= (1 + r);
-    rets.push(r);
+    prev = p; eq *= f; jumlah += f - 1; kuadrat += (f - 1) ** 2;
     if (p) exposure++;
-    peak = Math.max(peak, eq);
-    mdd = Math.min(mdd, eq / peak - 1);
-    curve.push(eq);
+    if (eq > peak) peak = eq;
+    if (eq / peak - 1 < mdd) mdd = eq / peak - 1;
+    if (rinci) curve.push(eq);
   }
-  if (inPos && entryI >= 0) trades.push({ in: entryI, out: to, ret: (close[to] / entry - 1) * 100 - BT.COST_BUY * 100, open: true });
-
-  const n = rets.length;
-  if (!n) return null;
-  const m = rets.reduce((a, b) => a + b, 0) / n;
-  const sd = Math.sqrt(rets.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, n - 1));
-  const yrs = n / BT.A;
-  const wins = trades.filter(t => t.ret > 0);
-  const gross = trades.filter(t => t.ret > 0).reduce((a, t) => a + t.ret, 0);
-  const loss = -trades.filter(t => t.ret < 0).reduce((a, t) => a + t.ret, 0);
+  if (rinci && prev) trades.push({ in: entryI, out: to, ret: (close[to] / entry * (1 - BT.COST_BUY) - 1) * 100, open: true });
+  const m = jumlah / n, sd = Math.sqrt(Math.max(0, kuadrat - n * m * m) / Math.max(1, n - 1));
   return {
-    cagr: yrs > 0 ? (Math.pow(eq, 1 / yrs) - 1) * 100 : null,
+    cagr: (Math.pow(eq, BT.A / n) - 1) * 100,
     vol: sd * Math.sqrt(BT.A) * 100,
-    sharpe: sd ? (m / sd) * Math.sqrt(BT.A) : null,
+    sharpe: sd > 1e-12 ? (m / sd) * Math.sqrt(BT.A) : null,
     maxdd: mdd * 100,
-    trades: trades.length,
-    winrate: trades.length ? 100 * wins.length / trades.length : null,
-    pf: loss > 0 ? gross / loss : (gross > 0 ? Infinity : null),
+    trades: trx,
+    winrate: trades.length ? 100 * trades.filter(t => t.ret > 0).length / trades.length : null,
     exposure: 100 * exposure / n,
     equity: curve, tradeList: trades, n,
   };
@@ -7104,334 +7120,222 @@ function btStrategies(close, high, low) {
     push('Tren + Pullback', `MA200 & RSI ${lo}/${hi}`, i => arr[i]);
   });
 
+  // 8. MACD + RSI: beli saat histogram MACD turun beruntun, RSI(2) rendah, dan penutupan di bawah terendah 5 hari sebelumnya;
+  //    jual di penutupan pertama di atas tertinggi hari sebelumnya. Hari tanpa high atau low tidak ditebak: tidak ada sinyal.
+  const rsi2 = TA.rsi(close, 2), hist = mac(12, 26, 9).hist;
+  [[3, 15], [3, 25], [4, 15], [4, 25]].forEach(([turun, batas]) => {
+    let st = 0, beruntun = 0; const arr = new Array(n).fill(0);
+    for (let i = 1; i < n; i++) {
+      beruntun = hist[i] != null && hist[i - 1] != null && hist[i] < hist[i - 1] ? beruntun + 1 : 0;
+      if (st) { if (high[i - 1] != null && close[i] > high[i - 1]) st = 0; }
+      else if (beruntun >= turun && rsi2[i] != null && rsi2[i] < batas && i >= 5) {
+        const lima = low.slice(i - 5, i);
+        if (lima.length === 5 && lima.every(x => x != null) && close[i] < Math.min(...lima)) st = 1;
+      }
+      arr[i] = st;
+    }
+    push('MACD + RSI', `MACD turun ${turun} hari & RSI(2) < ${batas}`, i => arr[i]);
+  });
+
   return S;
 }
 
 /* ---------- evaluasi satu emiten ---------- */
-function btEvaluate(D) {
-  const close = D.close, high = D.high || [], low = D.low || [];
-  const n = close.length;
-  const split = Math.floor(n * BT.IS_FRAC);
-  const warm = 200;                       // periode pemanasan indikator
-  if (split <= warm + 60 || n - split < 120) return null;
+function btLolos(oos, bh) {
+  return oos.trades < BT.MIN_TRX ? 'transaksi di bawah ' + BT.MIN_TRX
+    : !(oos.sharpe > BT.MIN_SHARPE) ? 'Sharpe rendah'
+    : !(oos.cagr > bh.cagr) ? 'kalah dari Buy & Hold'
+    : oos.maxdd < bh.maxdd ? 'drawdown lebih dalam' : '';
+}
 
-  const strat = btStrategies(close, high, low);
-  const bhIS = btBuyHold(close, warm, split);
-  const bhOOS = btBuyHold(close, split, n - 1);
-
-  // kelompokkan per famili, pilih parameter terbaik dari IS saja
-  const byFam = {};
-  strat.forEach(s => {
-    // posisi hari i ditentukan sinyal hari i-1 (eksekusi T+1)
-    const pos = new Array(n).fill(0);
-    for (let i = 1; i < n; i++) pos[i] = s.sig(i - 1);
-    const is = btRun(close, pos, warm, split);
-    if (!is) return;
-    (byFam[s.fam] = byFam[s.fam] || []).push({ ...s, pos, is });
+/* Per keluarga aturan: parameter terbaik dari masa latih saja, lalu dinilai di masa uji.
+   Keluarga yang tidak punya parameter dengan minimal 3 transaksi di masa latih tetap dikembalikan, dengan oos null. */
+function btPilih(close, varian, warm, split, akhir, rinci) {
+  const keluarga = new Map();
+  varian.forEach(v => {
+    const is = btRun(close, v.pos, warm, split, false), cukup = is.trades >= BT.MIN_LATIH && is.sharpe != null, lama = keluarga.get(v.fam);
+    if (!lama || (cukup ? !lama.cukup || is.sharpe > lama.is.sharpe : !lama.cukup && is.trades > lama.is.trades)) keluarga.set(v.fam, { ...v, is, cukup });
   });
+  return [...keluarga.values()].map(v => ({ ...v, oos: v.cukup ? btRun(close, v.pos, split, akhir, rinci) : null }));
+}
 
-  const rows = [];
-  Object.entries(byFam).forEach(([fam, list]) => {
-    const valid = list.filter(x => x.is && x.is.trades >= 3 && x.is.sharpe != null);
-    if (!valid.length) return;
-    const best = valid.sort((a, b) => b.is.sharpe - a.is.sharpe)[0];
-    const oos = btRun(close, best.pos, split, n - 1);
-    if (!oos) return;
-    const pass = oos.trades >= 6 && oos.sharpe > 0.3 &&
-      oos.cagr > (bhOOS.cagr || 0) && oos.maxdd >= bhOOS.maxdd;
-    rows.push({
-      fam, label: best.label, is: best.is, oos, pass,
-      posNow: best.pos[n - 1], pos: best.pos,
+/* Pembanding acak: semua posisi beli jual digeser melingkar dengan jarak yang sama, lalu dipilih dan dinilai dengan cara
+   yang sama persis. Banyaknya transaksi, lama memegang, dan kemiripan antar aturan tetap; yang hilang hanya ketepatan waktunya.
+   Jaraknya dibagi rata, bukan diundi, jadi hasilnya selalu sama untuk harga yang sama. */
+function btAcak(close, varian, warm, split, akhir, bh) {
+  const L = akhir - warm, ruang = L - 2 * BT.GESER_MIN, putaran = Math.min(BT.ACAK, ruang), lolos = [];
+  for (let k = 0; k < putaran; k++) {
+    const geser = BT.GESER_MIN + Math.floor(k * ruang / putaran);
+    const digeser = varian.map(v => {
+      const pos = new Uint8Array(akhir + 1);
+      for (let j = 0; j < L; j++) pos[warm + 1 + (j + geser) % L] = v.pos[warm + 1 + j];
+      return { fam: v.fam, pos };
     });
-  });
-
-  rows.sort((a, b) => (b.oos.sharpe || -9) - (a.oos.sharpe || -9));
-  return { rows, bhIS, bhOOS, split, warm, n, dates: D.dates, close };
-}
-
-/* ---------- evaluasi seluruh emiten berdata asli ---------- */
-function btEvaluateAll() {
-  if (BT.cache) return BT.cache;
-  const out = {};
-  Object.keys(RISKDATA).forEach(code => {
-    const D = RISKDATA[code];
-    if (D.is_dummy) return;               // hanya emiten dengan harga asli
-    try { const r = btEvaluate(D); if (r) out[code] = r; } catch (e) { console.warn('BT', code, e); }
-  });
-  BT.cache = out;
-  return out;
-}
-
-/* ---------- pembanding acak (null benchmark) ----------
-   Menjalankan protokol seleksi yang SAMA PERSIS pada sinyal acak.
-   Kalau strategi nyata lolos sesering sinyal acak, "keunggulan" itu
-   tidak dapat dibedakan dari kebetulan.                                  */
-function btRandomSignal(n, switchProb, rnd) {
-  const arr = new Array(n).fill(0);
-  let st = 0;
-  for (let i = 0; i < n; i++) {
-    if (rnd() < switchProb) st = 1 - st;
-    arr[i] = st;
+    lolos.push(btPilih(close, digeser, warm, split, akhir, false).filter(r => r.cukup && !btLolos(r.oos, bh)).length);
   }
-  return arr;
+  return lolos;
 }
 
-function btNullBenchmark(famCount = 7, variantsPerFam = 7, seed = 12345) {
-  let s = seed;
-  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  let pass = 0, tot = 0;
-  Object.keys(RISKDATA).forEach(code => {
-    const D = RISKDATA[code];
-    if (D.is_dummy) return;
-    const close = D.close, n = close.length;
-    const split = Math.floor(n * BT.IS_FRAC), warm = 200;
-    if (split <= warm + 60 || n - split < 120) return;
-    const bhOOS = btBuyHold(close, split, n - 1);
-    for (let f = 0; f < famCount; f++) {
-      const cand = [];
-      for (let v = 0; v < variantsPerFam; v++) {
-        const sw = 0.01 + rnd() * 0.06;            // frekuensi ganti posisi acak
-        const sig = btRandomSignal(n, sw, rnd);
-        const pos = new Array(n).fill(0);
-        for (let i = 1; i < n; i++) pos[i] = sig[i - 1];
-        const is = btRun(close, pos, warm, split);
-        if (is && is.trades >= 3 && is.sharpe != null) cand.push({ pos, is });
-      }
-      if (!cand.length) continue;
-      const best = cand.sort((a, b) => b.is.sharpe - a.is.sharpe)[0];
-      const oos = btRun(close, best.pos, split, n - 1);
-      if (!oos) continue;
-      tot++;
-      if (oos.trades >= 6 && oos.sharpe > 0.3 && oos.cagr > (bhOOS.cagr || 0) && oos.maxdd >= bhOOS.maxdd) pass++;
-    }
+function btEvaluate(D) {
+  const X = rdDeriv(D).sesuai, dates = X.t.slice(X.mulai), baris = new Map();
+  (D.dates || []).forEach((t, i) => { const k = String(t).slice(0, 10); if (D.close[i] > 0 && !baris.has(k)) baris.set(k, i); });
+  // harga asli dikali faktor pemecahan. Faktornya dibuat persis sama di antara dua pemecahan, supaya dua penutupan yang sama tetap sama
+  const kali = []; let f = 1;
+  for (let i = X.t.length - 1; i >= X.mulai; i--) { const x = X.nilai[i] / X.nilai[X.nilai.length - 1] * D.close[baris.get(X.t[X.t.length - 1])] / D.close[baris.get(X.t[i])]; if (Math.abs(x / f - 1) > 1e-9) f = x; kali.unshift(f); }
+  const close = dates.map((t, k) => D.close[baris.get(t)] * kali[k]), n = close.length;
+  const dasar = { n, dates, dipotong: X.mulai > 0, ragu: X.ragu.filter(t => t > dates[0]) };
+  if (n < BT.MIN_HARI) return { ...dasar, pendek: true, rows: [] };
+  const split = Math.floor(n * BT.IS_FRAC), warm = BT.WARM, akhir = n - 1;
+  // tertinggi dan terendah harian disetarakan dengan faktor yang sama; yang kosong atau tidak masuk akal dibiarkan kosong
+  const setara = (a, sah) => dates.map((t, k) => { const i = baris.get(t), x = (a || [])[i]; return x > 0 && sah(x, D.close[i]) ? x * kali[k] : null; });
+  const varian = btStrategies(close, setara(D.high, (x, c) => x >= c), setara(D.low, (x, c) => x <= c)).map(s => {
+    // untung hari i (penutupan i-1 ke i) memakai sinyal i-2, yang dieksekusi di penutupan i-1
+    const pos = new Uint8Array(n);
+    for (let i = 2; i < n; i++) pos[i] = s.sig(i - 2);
+    return { fam: s.fam, label: s.label, pos, posNow: s.sig(n - 1) };
   });
-  return { pass, tot, rate: tot ? 100 * pass / tot : null };
+  const bhIS = btBuyHold(close, warm, split), bhOOS = btBuyHold(close, split, akhir);
+  const rows = btPilih(close, varian, warm, split, akhir, true);
+  rows.forEach(r => { r.sebab = r.cukup ? btLolos(r.oos, bhOOS) : `baru ${r.is.trades} transaksi latih`; r.pass = !r.sebab; });
+  const dinilai = rows.filter(r => r.cukup), lolos = rows.filter(r => r.pass).length;
+  const terbaik = dinilai.reduce((a, b) => (!a || b.is.sharpe > a.is.sharpe ? b : a), null);   // dari masa latih, supaya tidak memilih sesudah tahu hasilnya
+  rows.sort((a, b) => b.pass - a.pass || b.cukup - a.cukup || (b.oos?.sharpe ?? -9) - (a.oos?.sharpe ?? -9));
+  const acak = dinilai.length ? btAcak(close, varian, warm, split, akhir, bhOOS) : [];
+  return {
+    ...dasar, rows, dinilai: dinilai.length, terbaik, bhIS, bhOOS, split, warm, close, lolos,
+    acak: { putaran: acak.length, rata: acak.length ? acak.reduce((a, b) => a + b, 0) / acak.length : null,
+            peluang: lolos && acak.length ? (1 + acak.filter(x => x >= lolos).length) / (1 + acak.length) : null },
+  };
 }
 
 /* ==================== TAB ALGO — backtest & sinyal ==================== */
-const ALG = { charts: [], busy: false, done: false, nullB: null, coba: new Set() };
+const ALG = { charts: [] };
 function _algClear() { ALG.charts.forEach(c => { try { c.destroy() } catch (e) { } }); ALG.charts = []; }
 
 function renderAlgo() {
-  const warn = document.getElementById('algWarn'), body = document.getElementById('algBody');
-  // hasil uji disimpan sekali; saham yang datanya baru dimuat sesudahnya ikut diuji
-  const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[active] : null;
-  if (ALG.done && D && !D.is_dummy && BT.cache && !BT.cache[active] && !ALG.coba.has(active)) { BT.cache = null; ALG.done = false; }
-  ALG.coba.add(active);
-  if (!ALG.done) {
+  const warn = document.getElementById('algWarn'), body = document.getElementById('algBody'), kode = active;
+  const D = (typeof RISKDATA !== 'undefined' && RISKDATA) ? RISKDATA[kode] : null;
+  const pesan = (judul, isi) => {
+    _algClear();
     if (body) body.style.display = 'none';
-    if (warn) warn.innerHTML = '<div class="ql-load"><span class="ql-spin"></span>Menjalankan backtest 5 tahun &amp; uji pembanding acak…</div>';
-    if (ALG.busy) return;
-    ALG.busy = true;
-    setTimeout(() => {
-      try {
-        btEvaluateAll();
-        ALG.nullB = btNullBenchmark(7, 7, 12345);
-        ALG.done = true;
-        if (warn) warn.innerHTML = '';
-        if (body) body.style.display = '';
-        drawAlgo();
-      } catch (e) {
-        console.warn('ALGO:', e);
-        if (warn) warn.innerHTML = '<div class="nodata">Backtest gagal<span>' + (e.message || e) + '</span></div>';
-      } finally { ALG.busy = false; }
-    }, 30);
-    return;
-  }
-  if (body) body.style.display = '';
-  drawAlgo();
+    if (warn) warn.innerHTML = `<div class="nodata">${judul}<span>${isi}</span></div>`;
+  };
+  if (!D || D.is_dummy || !D.close || !D.close.length) return pesan(`${kode} belum diuji`, 'Harga hariannya belum ada.');
+  const tampil = () => {
+    const A = BT.cache[kode].hasil;
+    if (A.pendek) return pesan(`${kode} belum bisa diuji`,
+      (A.n ? `Baru ada ${trNum(A.n, 0)} hari bursa yang bisa dipakai, sejak ${trTgl(A.dates[0])}. ` : 'Belum ada hari bursa yang bisa dipakai. ') +
+      (A.dipotong ? 'Harga sebelum itu tidak dipakai karena ada lompatan yang belum jelas sebabnya. ' : '') +
+      `Uji ini butuh minimal ${BT.MIN_HARI} hari: ${BT.WARM} hari untuk pemanasan indikator, sisanya dibagi masa latih dan masa uji.`);
+    if (warn) warn.innerHTML = '';
+    if (body) body.style.display = '';
+    drawAlgo(kode, A);
+  };
+  if (BT.cache[kode] && BT.cache[kode].dari === D.close) return tampil();
+  _algClear();
+  if (body) body.style.display = 'none';
+  if (warn) warn.innerHTML = `<div class="ql-load"><span class="ql-spin"></span>Menguji aturan teknikal di ${kode}…</div>`;
+  setTimeout(() => {
+    if (kode !== active) return;              // sudah pindah emiten, yang baru menghitung sendiri
+    try { BT.cache[kode] = { dari: D.close, hasil: btEvaluate(D) }; tampil(); }
+    catch (e) { console.warn('ALGO:', e); pesan('Backtest gagal', e.message || e); }
+  }, 30);
 }
 
-function drawAlgo() {
-  const $=id=>(document.getElementById(id)||(typeof id==='string'&&(id.startsWith('#')||id.startsWith('.'))?document.querySelector(id):null)||createSafeDOMProxy());
-  const has = (typeof Chart !== 'undefined');
-  const theme = getTerminalChartTheme();
-  const C = {
-    grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff',
-    grid: theme.grid, axis: theme.axis, mut: theme.muted
-  };
-  const grid = { grid: { color: C.grid }, ticks: { color: C.mut }, border: { color: C.axis } };
-  const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+function drawAlgo(kode, A) {
+  const $=id=>(document.getElementById(id)||createSafeDOMProxy());
+  const C = { grn: '#22c98d', red: '#ff5c72', amb: '#e0a940', blu: '#4d9fff', mut: 'var(--text-dim)' };
+  const nf = (v, d = 2) => trNum(v, d);
   const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + trNum(v, d) + '%';
+  const { rows, lolos, acak, bhIS, bhOOS, terbaik } = A, total = rows.length, tgl = i => trTgl(A.dates[i]);
+  const p = acak.peluang, pTeks = p == null ? '—' : p < 0.01 ? 'kurang dari 1%' : trNum(p * 100, 0) + '%';
+  const putusan = !A.dinilai ? 'BELUM BISA DINILAI' : !lolos || p > 0.2 ? 'TIDAK LOLOS' : p > 0.05 ? 'MARJINAL' : 'LOLOS';
+  const warna = putusan === 'LOLOS' ? C.grn : putusan === 'MARJINAL' || !A.dinilai ? C.amb : C.red;
+  const untung = v => v > 0 ? C.grn : v < 0 ? C.red : C.mut, sel = (v, w) => `<td class="v"${w ? ` style="color:${w}"` : ''}>${v}</td>`;
   _algClear();
 
-  const all = BT.cache || {};
-  const codes = Object.keys(all);
-  const NB = ALG.nullB;
+  /* ---------- putusan ---------- */
+  const uraian = !A.dinilai
+    ? `Semua aturan terlalu jarang bertransaksi di masa latih (minimal ${BT.MIN_LATIH} kali), jadi belum ada yang bisa dinilai.`
+    : !lolos
+    ? `Tidak ada aturan yang memenuhi semua syarat di masa uji. Jadi belum ada dasar untuk membeli atau menjual ${kode} hanya dari aturan-aturan ini.`
+    : `${lolos} dari ${total} aturan memenuhi semua syarat di masa uji. Kalau waktu beli dan jualnya digeser acak, hasil sebaik itu muncul di ${pTeks} percobaan. ` +
+      (putusan === 'TIDAK LOLOS' ? 'Jadi hasilnya bisa saja kebetulan.' : putusan === 'MARJINAL' ? 'Ada tanda keunggulan, tetapi belum meyakinkan.' : 'Itu tanda yang baik, tetapi belum bukti: sekitar 1 dari 20 emiten tetap lolos seperti ini hanya karena kebetulan.');
+  $('algVerdict').innerHTML =
+    `<div class="alg-verdict"><b style="color:${warna}">${putusan}</b><span class="alg-sub">${kode}</span></div>` +
+    `<div class="alg-cmp">` +
+    `<div class="alg-cmp-i"><span class="k">Aturan lolos</span><span class="v" style="color:${C.blu}">${lolos}/${total}</span><span class="s">${A.dinilai < total ? `${total - A.dinilai} kurang transaksi` : 'di masa uji'}</span></div>` +
+    `<div class="alg-cmp-x">vs</div>` +
+    `<div class="alg-cmp-i"><span class="k">Waktu acak</span><span class="v" style="color:var(--text-dim)">${acak.rata == null ? '—' : trNum(acak.rata, 1) + '/' + total}</span><span class="s">${acak.putaran ? `rata-rata ${trNum(acak.putaran, 0)} percobaan` : 'tidak dihitung'}</span></div>` +
+    `</div><p>${uraian}</p>`;
 
-  let pass = 0, tot = 0;
-  codes.forEach(c => all[c].rows.forEach(r => { tot++; if (r.pass) pass++; }));
-  const realRate = tot ? 100 * pass / tot : 0;
-  const nullRate = NB && NB.rate != null ? NB.rate : null;
-  const edge = nullRate != null ? realRate - nullRate : null;
-  const verdict = (edge != null && edge > 3 && pass >= 5) ? 'LOLOS' : (edge != null && edge > 0 ? 'MARJINAL' : 'TIDAK LOLOS');
-  const vcol = verdict === 'LOLOS' ? C.grn : verdict === 'MARJINAL' ? C.amb : C.red;
+  /* ---------- papan skor: masa uji saja, dibandingkan dengan Buy & Hold ---------- */
+  const nama = r => `<td class="lt">${r.fam}<span class="own-cls">${r.label.replace('&', '&amp;').replace('<', '&lt;')}</span></td>`;
+  const status = r => `<td class="v"><span class="vd ${r.pass ? 'v-Strong' : r.cukup ? 'v-Weak' : 'v-NA'}">${r.pass ? 'Lolos' : r.cukup ? 'Gagal' : 'Belum dinilai'}</span>${r.pass ? '' : `<span class="own-cls">${r.sebab.replace('&', '&amp;')}</span>`}</td>`;
+  $('algBoardHd').textContent = `${kode} · masa uji ${tgl(A.split)} – ${tgl(A.n - 1)}`;
+  $('algBoard').innerHTML = '<tr><th class="lt">Strategi</th><th>Status</th><th>Sharpe</th><th>CAGR</th><th>Selisih CAGR vs Buy&amp;Hold</th><th>Transaksi</th><th>Posisi</th></tr>' +
+    rows.map(r => '<tr>' + nama(r) + status(r) + (r.cukup
+      ? sel(nf(r.oos.sharpe)) + sel(pc(r.oos.cagr), untung(r.oos.cagr)) + sel(pc(r.oos.cagr - bhOOS.cagr).replace('%', ' poin')) + sel(r.oos.trades)
+      : sel('—') + sel('—') + sel('—') + sel('—')) + sel(r.posNow ? 'LONG' : 'CASH', r.posNow ? C.grn : C.mut) + '</tr>').join('') +
+    '<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>' + sel('—') + sel(nf(bhOOS.sharpe)) + sel(pc(bhOOS.cagr), untung(bhOOS.cagr)) + sel('—') + sel(1) + sel('LONG') + '</tr>';
 
-  /* ---------- verdict ---------- */
-  if ($('algVerdict')) {
-    $('algVerdict').innerHTML =
-      `<div class="alg-verdict"><b style="color:${vcol}">${verdict}</b>` +
-      `<span class="alg-sub">${pass} dari ${tot} kombinasi strategi×emiten lolos gerbang out-of-sample</span></div>` +
-      `<div class="alg-cmp">` +
-      `<div class="alg-cmp-i"><span class="k">Strategi nyata</span><span class="v" style="color:${C.blu}">${realRate.toLocaleString('id-ID', _D1)}%</span><span class="s">${pass}/${tot} lolos</span></div>` +
-      `<div class="alg-cmp-x">vs</div>` +
-      `<div class="alg-cmp-i"><span class="k">Sinyal acak</span><span class="v" style="color:var(--text-dim)">${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1) + '%'}</span><span class="s">${NB ? NB.pass + '/' + NB.tot + ' lolos' : ''}</span></div>` +
-      `</div>` +
-      `<p>${verdict === 'TIDAK LOLOS'
-        ? `Sinyal acak yang dijalankan melalui protokol seleksi yang <b>sama persis</b> ${nullRate != null && nullRate > realRate ? 'justru lolos lebih sering' : 'lolos sama seringnya'} (${nullRate == null ? '—' : nullRate.toLocaleString('id-ID', _D1)}%) ${nullRate != null && nullRate > realRate ? 'daripada' : 'dengan'} strategi teknikal (${realRate.toLocaleString('id-ID', _D1)}%). Artinya kelolosan yang muncul tidak dapat dibedakan dari kebetulan, dan tidak ada dasar untuk menerbitkan sinyal beli/jual dari aturan-aturan ini.`
-        : `Strategi nyata lolos lebih sering daripada sinyal acak, selisih ${edge == null ? '—' : edge.toLocaleString('id-ID', _D1)} poin persen. Tetap perlakukan sebagai indikasi awal, bukan bukti.`}</p>`;
+  /* ---------- rincian: masa latih dan masa uji ---------- */
+  $('algDetailHd').textContent = `${kode} · masa latih ${tgl(A.warm)} – ${tgl(A.split)} · masa uji ${tgl(A.split)} – ${tgl(A.n - 1)}`;
+  const kosong = sel('—');
+  $('algDetail').innerHTML = '<tr><th class="lt">Strategi</th><th>CAGR latih</th><th>Sharpe latih</th><th>Transaksi latih</th><th>CAGR uji</th><th>Sharpe uji</th><th>Max DD uji</th><th>Transaksi uji</th><th>Win rate uji</th></tr>' +
+    rows.map(r => '<tr>' + nama(r) + sel(pc(r.is.cagr), untung(r.is.cagr)) + sel(nf(r.is.sharpe)) + sel(r.is.trades) + (r.cukup
+      ? sel(pc(r.oos.cagr), untung(r.oos.cagr)) + sel(nf(r.oos.sharpe)) + sel(pc(r.oos.maxdd), untung(r.oos.maxdd)) + sel(r.oos.trades) + sel(r.oos.winrate == null ? '—' : trNum(r.oos.winrate, 0) + '%')
+      : kosong.repeat(5)) + '</tr>').join('') +
+    '<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>' + sel(pc(bhIS.cagr), untung(bhIS.cagr)) + sel(nf(bhIS.sharpe)) + sel(1) +
+    sel(pc(bhOOS.cagr), untung(bhOOS.cagr)) + sel(nf(bhOOS.sharpe)) + sel(pc(bhOOS.maxdd), untung(bhOOS.maxdd)) + sel(1) + kosong + '</tr>';
+
+  /* ---------- kurva ekuitas ---------- */
+  const kartuKurva = document.getElementById('algEquity')?.closest('.card');
+  if (kartuKurva) kartuKurva.style.display = terbaik ? '' : 'none';
+  if (terbaik) {
+  const from = A.warm, to = A.n - 1, batas = A.split - from - 1;
+  const strategi = btRun(A.close, terbaik.pos, from, to), simpan = btBuyHold(A.close, from, to), kanvas = document.getElementById('algEquity');
+  $('algEquityHd').textContent = `aturan terbaik di masa latih vs Buy & Hold ${kode}`;
+  $('algEquityNote').innerHTML = `<b>${terbaik.fam} (${terbaik.label.replace('&', '&amp;').replace('<', '&lt;')})</b> dipilih dari masa latih. Modal 1× menjadi ${nf(strategi.equity.at(-1))}×, Buy &amp; Hold ${nf(simpan.equity.at(-1))}×.`;
+  if (typeof Chart !== 'undefined' && kanvas) {
+    const hp = window.innerWidth <= 768, redup = getTerminalChartTheme().muted, labels = A.dates.slice(from + 1, to + 1);
+    const garis = (label, data, borderColor, borderWidth) => ({ label, data, borderColor, backgroundColor: borderColor, borderWidth, pointRadius: 0, pointHoverRadius: hp ? 3 : 4, tension: .1 });
+    try {
+      ALG.charts.push(new Chart(kanvas, {
+        type: 'line',
+        data: { labels, datasets: [
+          garis(`${terbaik.fam} (${terbaik.label})`, strategi.equity, C.blu, hp ? 1.6 : 1.8),
+          garis('Buy & Hold', simpan.equity, redup, hp ? 1.2 : 1.4),
+          { label: 'Mulai masa uji', data: labels.map((_, i) => i === batas ? Math.max(strategi.equity[i], simpan.equity[i]) : null), borderColor: C.amb, backgroundColor: C.amb, borderWidth: 0, pointRadius: hp ? 4 : 5, pointHoverRadius: hp ? 5 : 6, pointStyle: 'rectRot', showLine: false },
+        ] },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: true, position: 'bottom' },
+            tooltip: { filter: c => c.raw != null, callbacks: { label: c => c.datasetIndex === 2 ? ' Mulai masa uji' : ` ${c.dataset.label}: ${nf(c.raw)}×` } },
+          },
+          scales: {
+            x: { ticks: { color: redup, maxTicksLimit: hp ? 5 : 8, maxRotation: 0 } },
+            y: { ticks: { color: redup, callback: v => trNum(v) + '×' } },
+          },
+        },
+      }));
+    } catch (e) { console.warn('algEquity:', e); }
   }
-
-  /* ---------- scoreboard ---------- */
-  if ($('algBoard')) {
-    const fam = {};
-    codes.forEach(c => all[c].rows.forEach(r => {
-      const f = fam[r.fam] = fam[r.fam] || { pass: 0, tot: 0, sh: [], cagr: [], bh: [], tr: [] };
-      f.tot++; if (r.pass) f.pass++;
-      f.sh.push(r.oos.sharpe); f.cagr.push(r.oos.cagr); f.bh.push(all[c].bhOOS.cagr); f.tr.push(r.oos.trades);
-    }));
-    const med = a => { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
-    let t = '<tr><th class="lt">Keluarga Strategi</th><th>Lolos</th><th>Median Sharpe OOS</th><th>Median CAGR OOS</th><th>Median Buy&amp;Hold</th><th>Median transaksi</th></tr>';
-    Object.entries(fam).sort((a, b) => b[1].pass - a[1].pass || (med(b[1].sh) || -9) - (med(a[1].sh) || -9)).forEach(([k, v]) => {
-      const ms = med(v.sh), mc = med(v.cagr), mb = med(v.bh);
-      const beat = mc != null && mb != null && mc > mb;
-      t += `<tr><td class="lt">${k}</td>` +
-        `<td class="v" style="color:${v.pass ? C.amb : 'var(--text-dim)'}">${v.pass}/${v.tot}</td>` +
-        `<td class="v" style="color:${(ms || 0) > 0.3 ? C.grn : (ms || 0) < 0 ? C.red : 'var(--text-dim)'}">${nf(ms)}</td>` +
-        `<td class="v" style="color:${beat ? C.grn : C.red}">${pc(mc)}</td>` +
-        `<td class="v" style="color:var(--text-dim)">${pc(mb)}</td>` +
-        `<td class="v">${med(v.tr) == null ? '—' : med(v.tr)}</td></tr>`;
-    });
-    $('algBoard').innerHTML = t;
-  }
-
-  /* ---------- status aturan per emiten ---------- */
-  if ($('algSignals')) {
-    const rows = [];
-    codes.forEach(c => all[c].rows.forEach(r => {
-      if (r.pass) rows.push({ code: c, ...r });
-    }));
-    if (!rows.length) {
-      $('algSignals').innerHTML = '<tr><td class="lt" colspan="7">Tidak ada kombinasi yang lolos gerbang validasi.</td></tr>';
-    } else {
-      let t = '<tr><th class="lt">Emiten</th><th class="lt">Aturan</th><th>Posisi</th><th>CAGR OOS</th><th>Sharpe OOS</th><th>Max DD</th><th>Transaksi</th></tr>';
-      rows.sort((a, b) => b.oos.sharpe - a.oos.sharpe).forEach(r => {
-        t += `<tr><td class="lt" style="font-weight:600;color:var(--text)">${r.code}</td>` +
-          `<td class="lt">${r.fam}<span class="own-cls">${r.label}</span></td>` +
-          `<td class="v" style="color:${r.posNow ? C.grn : 'var(--text-dim)'}">${r.posNow ? 'LONG' : 'CASH'}</td>` +
-          `<td class="v" style="color:${r.oos.cagr > 0 ? C.grn : C.red}">${pc(r.oos.cagr)}</td>` +
-          `<td class="v">${nf(r.oos.sharpe)}</td>` +
-          `<td class="v" style="color:${C.red}">${pc(r.oos.maxdd)}</td>` +
-          `<td class="v">${r.oos.trades}</td></tr>`;
-      });
-      $('algSignals').innerHTML = t;
-    }
-  }
-  if ($('algSignalNote')) {
-    $('algSignalNote').innerHTML = '';
-  }
-
-  /* ---------- detail emiten aktif ---------- */
-  const A = all[active];
-  if ($('algDetailHd')) $('algDetailHd').textContent = A
-    ? `${active} · in-sample ${A.dates[A.warm]} – ${A.dates[A.split]} · out-of-sample ${A.dates[A.split]} – ${A.dates[A.n - 1]}`
-    : `${active} tidak masuk pengujian`;
-
-  if ($('algDetail')) {
-    if (!A) {
-      const D = (typeof RISKDATA !== 'undefined') ? RISKDATA[active] : null;
-      const why = !D ? 'tidak ada data harga'
-        : `hanya ${D.close.length} sesi (butuh ±400 untuk pemanasan indikator + dua periode uji)`;
-      $('algDetail').innerHTML = `<tr><td class="lt" colspan="9">${active} tidak diuji: ${why}.</td></tr>`;
-    } else {
-      let t = '<tr><th class="lt">Strategi</th><th>CAGR IS</th><th>Sharpe IS</th><th>CAGR OOS</th><th>Sharpe OOS</th><th>Max DD OOS</th><th>Transaksi</th><th>Win</th><th>Status</th></tr>';
-      A.rows.forEach(r => {
-        t += `<tr><td class="lt">${r.fam}<span class="own-cls">${r.label}</span></td>` +
-          `<td class="v" style="color:var(--text-dim)">${pc(r.is.cagr)}</td>` +
-          `<td class="v" style="color:var(--text-dim)">${nf(r.is.sharpe)}</td>` +
-          `<td class="v" style="color:${r.oos.cagr > 0 ? C.grn : C.red}">${pc(r.oos.cagr)}</td>` +
-          `<td class="v" style="color:${(r.oos.sharpe || 0) > 0.3 ? C.grn : C.red}">${nf(r.oos.sharpe)}</td>` +
-          `<td class="v" style="color:${C.red}">${pc(r.oos.maxdd)}</td>` +
-          `<td class="v">${r.oos.trades}</td>` +
-          `<td class="v">${r.oos.winrate == null ? '—' : r.oos.winrate.toLocaleString('id-ID', _D0) + '%'}</td>` +
-          `<td class="v"><span class="vd ${r.pass ? 'v-Strong' : 'v-Weak'}">${r.pass ? 'Lolos' : 'Gagal'}</span></td></tr>`;
-      });
-      t += `<tr class="qt-base"><td class="lt">Buy &amp; Hold</td>` +
-        `<td class="v">${pc(A.bhIS.cagr)}</td><td class="v">${nf(A.bhIS.sharpe)}</td>` +
-        `<td class="v">${pc(A.bhOOS.cagr)}</td><td class="v">${nf(A.bhOOS.sharpe)}</td>` +
-        `<td class="v">${pc(A.bhOOS.maxdd)}</td><td class="v">1</td><td class="v">—</td><td class="v">—</td></tr>`;
-      $('algDetail').innerHTML = t;
-    }
-  }
-
-/* ---------- kurva ekuitas ---------- */
-  const targetA = (A && A.rows && A.rows.length) ? A : (codes.length > 0 ? all[codes[0]] : null);
-  if (has && $('algEquity') && targetA && targetA.rows && targetA.rows.length) {
-    // ← INI yang harus ada di atas const canvas!
-    const best = targetA.rows[0];
-    const from = targetA.warm, to = targetA.n - 1;
-    const labels = targetA.dates ? targetA.dates.slice(from + 1, to + 1) : [];
-    const full = btRun(targetA.close, best.pos, from, to);
-    const bhFull = btRun(targetA.close, targetA.close.map(() => 1), from, to);
-    const splitIdx = targetA.split - from - 1;
-
-    const canvas = $('algEquity');
-    if (canvas) {
-      const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-      const fontBase = isMobile ? 9 : 10.5;
-      const fontTtl = isMobile ? 9 : 10;
-      const maxTicks = isMobile ? 5 : 8;
-      const legendPad = isMobile ? 8 : 14;
-      const legendBox = isMobile ? 8 : 10;
-      const bwStrategy = isMobile ? 1.6 : 1.8;
-      const bwBench = isMobile ? 1.2 : 1.4;
-      const splitRadius = isMobile ? 3 : 4;
-
-      setTimeout(() => {
-        try {
-          const chartObj = new Chart(canvas, {
-            type: 'line',
-            data: {
-              labels,
-              datasets: [
-                { label: best.fam + ' (' + best.label + ')', data: full.equity, borderColor: C.blu, borderWidth: bwStrategy, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .1 },
-                { label: 'Buy & Hold', data: bhFull.equity, borderColor: C.mut, borderWidth: bwBench, pointRadius: 0, pointHoverRadius: isMobile ? 3 : 4, tension: .1 },
-                { label: 'Mulai out-of-sample', data: labels.map((_, i) => i === splitIdx ? Math.max(full.equity[splitIdx] || 0, bhFull.equity[splitIdx] || 0) : null), borderColor: C.amb, backgroundColor: C.amb, borderWidth: 0, pointRadius: splitRadius, pointHoverRadius: splitRadius + 1, pointStyle: 'rectRot', showLine: false }
-              ]
-            },
-            options: { /* ... konfigurasi lengkap seperti sebelumnya ... */ }
-          });
-          ALG.charts.push(chartObj);
-        } catch (err) {
-          console.warn('algEquity chart render error:', err);
-        }
-      }, 50);
-    }
-
-    if ($('algEquityNote')) $('algEquityNote').innerHTML =
-      `Strategi terbaik (${targetA === A ? active : (codes[0] || 'Acuan')}): <b>${best.fam} (${best.label})</b>. ` +
-      `Bagian sebelum ${targetA.dates[targetA.split]} dipakai memilih parameter; setelahnya murni uji. ` +
-      `Ekuitas akhir strategi ${nf(full.equity[full.equity.length - 1], 2)}× vs buy &amp; hold ${nf(bhFull.equity[bhFull.equity.length - 1], 2)}×.`;
-  } else if ($('algEquityNote')) {
-    $('algEquityNote').textContent = A ? '' : 'Emiten aktif tidak masuk pengujian.';
   }
 
   /* ---------- ringkasan ---------- */
-  if ($('algSummary')) {
-    const excluded = Object.keys(RISKDATA).filter(c => !RISKDATA[c].is_dummy && !all[c]);
-    let s = '';
-    if ($('algInfo')) $('algInfo').innerHTML = `<p><b>Protokol</b>: ${codes.length} emiten berdata harga asli diuji atas ${Object.keys((codes[0] && all[codes[0]].rows.reduce((o, r) => (o[r.fam] = 1, o), {})) || {}).length} keluarga strategi. ` +
-      `Parameter dipilih hanya dari 60% data pertama, kinerja yang dinilai berasal dari 40% sisanya. ` +
-      `Sinyal hari t−1 dieksekusi pada penutupan hari t, dan setiap perubahan posisi dibebani biaya 0,15% beli + 0,25% jual.</p>`;
-    s += `<p><b>Hasil.</b> ${pass} dari ${tot} kombinasi lolos gerbang (transaksi ≥ 6, Sharpe OOS &gt; 0,3, CAGR mengalahkan buy &amp; hold, drawdown tidak lebih dalam). ` +
-      `Pada protokol identik, sinyal acak lolos ${NB ? NB.pass + ' dari ' + NB.tot : '—'} kali. ` +
-      `${verdict === 'TIDAK LOLOS'
-        ? `Karena tingkat kelolosan strategi ${nullRate != null && nullRate > realRate ? 'berada <b>di bawah</b>' : '<b>tidak lebih tinggi</b> dari'} pembanding acak, tidak ada aturan teknikal di sini yang terbukti punya keunggulan.`
-        : 'Strategi unggul tipis atas pembanding acak; perlakukan sebagai kandidat penelitian, belum sebagai sistem.'}</p>`;
-    if (excluded.length) s += `<p style="color:var(--text-dimmer)">Tidak diuji karena riwayat terlalu pendek: ${excluded.join(', ')}. Uji butuh sekitar 400 sesi — 200 untuk pemanasan MA200, sisanya dibagi in-sample dan out-of-sample.</p>`;
-    s += `<div class="srcline">Long/flat saja tanpa short. Backtest tunggal, tanpa walk-forward bergulir maupun uji ketahanan terhadap slippage dan likuiditas. Hasil masa lalu bukan jaminan; angka di atas menunjukkan aturan mana yang <i>tidak</i> terbukti, bukan mana yang pasti bekerja.</div>`;
-    $('algSummary').innerHTML = s;
-  }
+  $('algInfo').innerHTML = `<p>${total} keluarga aturan teknikal diuji di harga ${kode} yang sudah disesuaikan pemecahan saham${A.dipotong ? `, sejak ${tgl(0)} karena ada lompatan harga yang belum jelas sebabnya sebelum itu` : ''}${A.ragu.length ? `. Lompatan harga ${A.ragu.map(trTgl).join(', ')} belum jelas sebabnya, jadi hari itu dihitung tidak bergerak` : ''}. ` +
+    `${BT.WARM} hari pertama untuk pemanasan indikator. Pilihan parameternya hanya dari masa latih (in-sample), yang dinilai adalah masa uji (out-of-sample).</p>` +
+    `<p>Sinyal hari ini dieksekusi di penutupan hari bursa berikutnya, dengan biaya 0,15% saat beli dan 0,25% saat jual. Sharpe di sini tidak dikurangi suku bunga bebas risiko.</p>` +
+    `<p>Pembanding acak memakai pola beli jual yang sama, tetapi waktunya digeser.</p>`;
+  const beda = terbaik ? terbaik.oos.cagr - bhOOS.cagr : 0;
+  $('algSummary').innerHTML =
+    (!terbaik ? `<p><b>Hasil.</b> Belum ada aturan yang bisa dinilai. Buy &amp; Hold di masa uji: CAGR ${pc(bhOOS.cagr)}.</p>` : `<p><b>Hasil.</b> Aturan terbaik di masa latih adalah ${terbaik.fam} (${terbaik.label.replace('&', '&amp;').replace('<', '&lt;')}). Di masa uji CAGR-nya ${pc(terbaik.oos.cagr)}, ` +
+    `${Math.abs(beda) < 0.05 ? 'sama dengan' : beda > 0 ? 'di atas' : 'di bawah'} Buy &amp; Hold ${pc(bhOOS.cagr)}, dengan penurunan terdalam ${pc(terbaik.oos.maxdd)} dibanding ${pc(bhOOS.maxdd)}.</p>`) +
+    `<p><b>Syarat lolos.</b> Di masa uji minimal ${BT.MIN_TRX} transaksi (di masa latih minimal ${BT.MIN_LATIH}), Sharpe di atas ${trNum(BT.MIN_SHARPE, 1)}, CAGR di atas Buy &amp; Hold, dan drawdown tidak lebih dalam.</p>` +
+    `<div class="srcline">Tanpa short, tanpa slippage, dan tanpa dividen. Hasil masa lalu bukan jaminan dan bukan rekomendasi.</div>`;
 }
 
 
