@@ -171,3 +171,10 @@ Schedule::command('terminal:fundamental-sekali')
     ->when(fn () => \App\Console\Commands\BangunFundamentalSekaliCommand::perlu())
     ->withoutOverlapping(30)
     ->runInBackground();
+
+// 12. Angka Fundamental semua emiten diperiksa sesudah data Terminal selesai dihitung. Hanya membaca, temuannya dicatat di api_sync_logs (provider pemeriksa-terminal).
+Schedule::command('terminal:periksa-data')
+    ->everyFiveMinutes()
+    ->when(fn () => \App\Console\Commands\PeriksaDataTerminalCommand::perlu())
+    ->withoutOverlapping(15)
+    ->runInBackground();
