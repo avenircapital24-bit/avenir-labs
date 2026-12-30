@@ -57,8 +57,8 @@ class AngkaLaporan
     private const JAUH_KEUANGAN = 5;
     /** Pendapatan di ringkasan yang kurang dari xlsx-nya sebesar ini hanya memuat sebagian posnya. */
     private const SEBAGIAN = 1.5;
-    /** Selisih total aset ringkasan dari xlsx periode yang sama, yang berarti barisnya bukan dari laporan itu. */
-    private const LAPORAN_LAIN = 0.2;
+    /** Selisih total aset ringkasan dari xlsx periode yang sama, yang berarti barisnya bukan dari laporan itu. Pelapor dolar lebih longgar, karena sebagian barisnya sudah dirupiahkan dengan kurs lain. */
+    private const LAPORAN_LAIN = ['IDR' => 0.01, 'USD' => 0.05];
     /** Kumulatif yang turun lebih dari ini di tahun yang sama bukan koreksi. */
     private const TURUN = 0.9;
 
@@ -332,9 +332,9 @@ class AngkaLaporan
                 $beda = fn ($lama, $baru) => abs((float) $lama - $baru) > abs($baru) * 0.005 + 1;
                 $r = self::isi($r, $xlsx, $beda);
                 $r->dari_xlsx = true;
-                // Neraca dan arus kasnya juga. Kalau total asetnya jauh dari xlsx, isi barisnya milik laporan lain (CDIA 2Q25: seperdelapannya), jadi sisa posnya dibuang.
+                // Neraca dan arus kasnya juga. Kalau total asetnya jauh dari xlsx, isi barisnya milik laporan lain (CDIA 2Q25 berisi angka UNTR, HEXA FY24 berisi laporan setahun sebelumnya), jadi sisa posnya dibuang.
                 $posisi = $this->posisi[$k] ?? [];
-                if (isset($r->total_assets, $posisi['total_assets']) && abs($r->total_assets - $posisi['total_assets']) > $posisi['total_assets'] * self::LAPORAN_LAIN) {
+                if (isset($r->total_assets, $posisi['total_assets']) && abs($r->total_assets - $posisi['total_assets']) > $posisi['total_assets'] * self::LAPORAN_LAIN[$xlsx['dolar'] ? 'USD' : 'IDR']) {
                     foreach ([...array_diff(\App\Services\FinancialScalingService::posUang(), array_keys(array_filter($xlsx, fn ($x) => $x !== null))), 'eps', 'bvps'] as $pos) {
                         if (property_exists($r, $pos)) {
                             $r->$pos = null;

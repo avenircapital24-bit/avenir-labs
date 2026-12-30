@@ -262,6 +262,21 @@ class SatuanDanTtmTest extends TestCase
         $this->assertNotNull($cash['25 Q4']);
     }
 
+    /** Baris ringkasan yang terisi laporan setahun sebelumnya: selisih asetnya hanya belasan persen, tapi seluruh isinya bukan periode itu. Beda pembulatan tidak kena. */
+    public function test_baris_ringkasan_berisi_laporan_setahun_sebelumnya(): void
+    {
+        $this->laporan('GESX', 2024, 'FY', 302507741513, ['penjualan' => [90e9, 80e9], 'laba' => [9e9, 8e9]]);
+        $this->laporan('GESX', 2025, 'FY', 310000000000, ['penjualan' => [95e9, 90e9], 'laba' => [10e9, 9e9]]);
+        $h = $this->bangun('GESX', [
+            ['year' => 2024, 'quarter' => 'Q4', 'revenue' => 80e9, 'net_profit' => 8e9, 'total_assets' => 349831869426, 'total_liabilities' => 180e9, 'total_equity' => 169e9, 'cash_and_equivalents' => 5e9],
+            ['year' => 2025, 'quarter' => 'Q4', 'revenue' => 95e9, 'net_profit' => 10e9, 'total_assets' => 310000400000, 'total_liabilities' => 150e9, 'total_equity' => 160e9, 'cash_and_equivalents' => 7e9],
+        ], 1000, 1e9);
+        $this->assertEqualsWithDelta(302.51, $h['24 Q4']['as'], 0.01);
+        $kas = array_combine($h['_']['labels'], $h['_']['cash']);
+        $this->assertNull($kas['24 Q4']);
+        $this->assertEqualsWithDelta(7, $kas['25 Q4'], 0.01);
+    }
+
     public function test_pendapatan_dari_baris_lain_dikosongkan_atau_diganti(): void
     {
         // TOSK: pendapatan bunga dan beban bunga terbaca sebagai pendapatan dan laba kotor.
