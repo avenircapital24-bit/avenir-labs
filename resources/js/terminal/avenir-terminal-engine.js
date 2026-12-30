@@ -1905,6 +1905,30 @@ function rdDeriv(D){
   return D;
 }
 
+/* Deret harga untuk indikator teknikal: tiap hari bursa di grafik, dengan harga sebelum pemecahan saham disetarakan ke harga sekarang.
+   Tanpa ini saham yang baru dipecah terbaca oversold dan jauh di bawah MA200. Baris tanpa harga penutupan dilewati, bukan dihitung nol. */
+function rdTeknikal(D){
+  const X=D.sesuai, seri={dates:[],close:[],high:[],low:[],vol:[],ret:[],rvol:[],summary:D.summary};
+  if(!X) return seri;
+  const setara=new Map(X.t.map((t,i)=>[t,X.nilai[i]])), pakai=[];
+  let f=null, lalu=null;
+  (D.close||[]).forEach((c,i)=>{
+    if(!(c>0)) return;
+    const t=String(D.dates[i]).slice(0,10), n=setara.get(t);
+    if(n==null && c!==lalu) return;              // tanggal ganda atau harga salah ketik yang dibuang rdSesuai
+    if(n!=null) f=n/c;
+    lalu=c;
+    if(f!=null) pakai.push([i,t,f]);
+  });
+  pakai.forEach(([i,t,x])=>{
+    const k=x/f, ali=a=>a&&a[i]>0?a[i]*k:null;
+    seri.dates.push(t); seri.close.push(D.close[i]*k); seri.high.push(ali(D.high)); seri.low.push(ali(D.low));
+    seri.vol.push((D.vol||[])[i]??null); seri.ret.push((D.ret||[])[i]??null);
+    seri.rvol.push((D.rvol||[])[i]??null);
+  });
+  return seri;
+}
+
 function rdTrx(D){
   if(!D) return {stat:{}};
   if(!D.trx) D.trx = {};
@@ -2056,7 +2080,24 @@ function renderRisk(){
   }
   if(host) host.style.display='';
   if(warn) warn.innerHTML='';
-  drawRisk(active);
+  kosongkanRisk();
+  // Kartu Teknikal digambar sendiri, supaya tetap terisi walau salah satu grafik Risk gagal.
+  try{ drawRisk(active); }catch(e){ console.warn('Risk:',e); }
+  try{ drawTeknikal(active); }catch(e){ console.warn('Teknikal:',e); }
+}
+
+/* Isi emiten sebelumnya dibuang dulu, supaya kartu yang gagal diisi kosong dan tidak menampilkan angka emiten lain. */
+function kosongkanRisk(){
+  document.querySelectorAll('#riskBody table[id], #badgeStrip, #taVerdict, #qtSummary, #qtGridNote').forEach(e=>{ e.innerHTML=''; });
+}
+
+function drawTeknikal(tk){
+  const theme=getTerminalChartTheme(), D=rdTeknikal(rdDeriv(RISKDATA[tk]));
+  const C={grn:'#22c98d',red:'#ff5c72',amb:'#e0a940',cyn:'#4d9fff',mut:theme.muted,grid:theme.grid,axis:theme.axis,ma:'#7a808c'};
+  const grid={grid:{color:C.grid},ticks:{color:C.mut},border:{color:C.axis}}, noLeg={legend:{display:false}};
+  D.kode=tk;
+  if(!D.close.length){ const e=document.getElementById('taVerdict'); if(e) e.innerHTML=`<p>Harga harian ${tk} belum ada.</p>`; return; }
+  [drawAdvancedTA,drawQuantTA].forEach(f=>{ try{ f(D,C,grid,noLeg,c=>RSK.charts.push(c)); }catch(e){ console.warn(f.name+':',e); } });
 }
 
 function drawRisk(tk){
@@ -2430,10 +2471,6 @@ function drawRisk(tk){
   function round2(x) { return Math.round(x * 100) / 100; }
 
   crSnap(RSK.charts); crRestore();
-
-  /* indikator teknikal lanjutan */
-  try{ drawAdvancedTA(D,C,grid,noLeg,c=>RSK.charts.push(c)); }catch(e){ console.warn('TA:',e); }
-  try{ drawQuantTA(D,C,grid,noLeg,c=>RSK.charts.push(c)); }catch(e){ console.warn('QT:',e); }
 
   // heatmap musiman
   const mo=D.monthly;
@@ -3250,6 +3287,7 @@ function loadChart(sym){
         if (active !== sym) return;
         heroFor(sym);
         loadChart(sym);
+        if (view === 'risk') renderRisk(); else if (view === 'trx') renderTrx();   // tadinya tertulis belum ada data
       })
       .catch(gagal);
     return;
@@ -3361,6 +3399,7 @@ function fetchAndApplyRealtime(sym) {
           CH.agg = {};
           chApply();
         }
+        if (active === sym && view === 'risk') renderRisk();   // hitungan teknikal ikut harga yang baru datang
       }
     })
     .catch(err => console.warn('Realtime fetch notice:', err));
@@ -3721,6 +3760,7 @@ function setEmiten(code){
   });
 
   RSK.active=null; TRX.active=null;
+  kosongkanRisk();
 
   const renderActiveView = () => {
     if(view==='financial') {
@@ -4097,9 +4137,9 @@ const TA = {
       const v = a[i];
       if (v == null) { o.push(null); continue; }
       if (prev == null) {
-        if (i < p - 1) { o.push(null); continue; }
-        let s = 0; for (let j = i - p + 1; j <= i; j++) s += a[j];
-        prev = s / p; o.push(prev); continue;
+        const w = i < p - 1 ? [] : a.slice(i - p + 1, i + 1);
+        if (!w.length || w.some(x => x == null)) { o.push(null); continue; }   // yang belum ada tidak dihitung nol
+        prev = w.reduce((x, y) => x + y, 0) / p; o.push(prev); continue;
       }
       prev = v * k + prev * (1 - k); o.push(prev);
     }
@@ -4118,18 +4158,21 @@ const TA = {
   /* RSI Wilder */
   rsi(close, p = 14) {
     const o = new Array(close.length).fill(null);
+    if (close.length <= p) return o;
+    // Harga yang tidak bergerak sama sekali itu netral, bukan overbought.
+    const nilai = () => ag + al === 0 ? 50 : al === 0 ? 100 : 100 - 100 / (1 + ag / al);
     let ag = 0, al = 0;
     for (let i = 1; i <= p; i++) {
       const d = close[i] - close[i - 1];
       ag += Math.max(d, 0); al += Math.max(-d, 0);
     }
     ag /= p; al /= p;
-    o[p] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+    o[p] = nilai();
     for (let i = p + 1; i < close.length; i++) {
       const d = close[i] - close[i - 1];
       ag = (ag * (p - 1) + Math.max(d, 0)) / p;
       al = (al * (p - 1) + Math.max(-d, 0)) / p;
-      o[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+      o[i] = nilai();
     }
     return o;
   },
@@ -4180,14 +4223,15 @@ const TA = {
   adx(high, low, close, p = 14) {
     const n = close.length;
     const plus = new Array(n).fill(null), minus = new Array(n).fill(null), adxA = new Array(n).fill(null);
-    let tr14 = 0, p14 = 0, m14 = 0, dxSum = 0, cnt = 0, adxPrev = null;
+    let tr14 = 0, p14 = 0, m14 = 0, dxSum = 0, cnt = 0, adxPrev = null, hari = 0;
     for (let i = 1; i < n; i++) {
-      if (high[i] == null || low[i] == null) continue;
+      if (high[i] == null || low[i] == null || high[i - 1] == null || low[i - 1] == null) continue;
+      hari++;
       const up = high[i] - high[i - 1], dn = low[i - 1] - low[i];
       const pDM = (up > dn && up > 0) ? up : 0;
       const mDM = (dn > up && dn > 0) ? dn : 0;
       const tr = Math.max(high[i] - low[i], Math.abs(high[i] - close[i - 1]), Math.abs(low[i] - close[i - 1]));
-      if (i <= p) { tr14 += tr; p14 += pDM; m14 += mDM; if (i < p) continue; }
+      if (hari <= p) { tr14 += tr; p14 += pDM; m14 += mDM; if (hari < p) continue; }
       else {
         tr14 = tr14 - tr14 / p + tr; p14 = p14 - p14 / p + pDM; m14 = m14 - m14 / p + mDM;
       }
@@ -4325,6 +4369,7 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
     { minimumFractionDigits: d, maximumFractionDigits: d });
 
   const bb = TA.bollinger(close, 20, 2);
+  D.ma20 = TA.sma(close, 20); D.ma50 = TA.sma(close, 50); D.ma200 = TA.sma(close, 200);
   const rsi = TA.rsi(close, 14);
   const mac = TA.macd(close);
   const st = (high.length && low.length) ? TA.stochastic(high, low, close, 14, 3) : { k: [], d: [] };
@@ -4380,33 +4425,42 @@ function drawAdvancedTA(D, C, grid, noLeg, push) {
 
   /* ---------- ringkasan berbasis aturan ---------- */
   if ($('taVerdict')) {
-    let score = 0; const reasons = [];
-    const ma20 = lastOf(D.ma20), ma50 = lastOf(D.ma50), ma200 = lastOf(D.ma200);
-    if (ma20 && ma50) { if (ma20 > ma50) { score++; reasons.push('MA20 di atas MA50'); } else { score--; reasons.push('MA20 di bawah MA50'); } }
-    if (ma200) { if (last > ma200) { score++; reasons.push('harga di atas MA200'); } else { score--; reasons.push('harga di bawah MA200'); } }
-    if (histV != null) { if (histV > 0) { score++; reasons.push('histogram MACD positif'); } else { score--; reasons.push('histogram MACD negatif'); } }
-    if (rsiV != null) {
-      if (rsiV > 70) { score--; reasons.push('RSI overbought'); }
-      else if (rsiV < 30) { score++; reasons.push('RSI oversold'); }
-      else if (rsiV > 55) { score++; reasons.push('RSI di zona bullish'); }
-      else if (rsiV < 45) { score--; reasons.push('RSI di zona bearish'); }
-    }
-    if (pdiV != null && mdiV != null) { if (pdiV > mdiV) { score++; reasons.push('DI+ di atas DI−'); } else { score--; reasons.push('DI− di atas DI+'); } }
-
-    const strong = adxV != null && adxV >= 25;
-    const label = score >= 3 ? 'BULLISH' : score >= 1 ? 'Condong bullish'
-      : score <= -3 ? 'BEARISH' : score <= -1 ? 'Condong bearish' : 'Netral';
-    const col = score >= 1 ? C.grn : score <= -1 ? C.red : C.amb;
+    const R = skorTeknikal({ last, ma20: lastOf(D.ma20), ma50: lastOf(D.ma50), ma200: lastOf(D.ma200), hist: histV, rsi: rsiV, pdi: pdiV, mdi: mdiV });
+    const col = R.skor == null ? C.mut : R.skor >= 1 ? C.grn : R.skor <= -1 ? C.red : C.amb;
+    const tanda = v => v == null ? '' : v > 0 ? '+1' : v < 0 ? '-1' : '0', h = v => nf(v, v < 100 ? 1 : 0);
+    const angka = {
+      ma: r => `${h(r.a)} vs ${h(r.b)}`, ma200: r => `${h(r.a)} vs ${h(r.b)}`, macd: r => nf(r.a, Math.abs(r.a) < 10 ? 2 : 0),
+      rsi: r => nf(r.a, 1), di: r => `${nf(r.a, 1)} vs ${nf(r.b, 1)}`,
+    };
+    const baris = R.sinyal.map(r => `<tr><td class="l">${r.nama}<span>${r.nilai == null ? 'data belum cukup' : r.arti}</span></td><td class="v">${r.nilai == null ? '' : angka[r.k](r)}</td>` +
+      `<td class="v" style="color:${r.nilai > 0 ? C.grn : r.nilai < 0 ? C.red : C.mut}">${tanda(r.nilai)}</td></tr>`).join('');
+    const tren = adxV == null ? 'ADX belum bisa dihitung.' : `ADX ${nf(adxV, 1)}, ${adxV >= 25 ? 'tren kuat' : 'tren lemah, arah mudah berbalik'}.`;
     $('taVerdict').innerHTML =
-      `<div class="ta-verdict"><b style="color:${col}">${label}</b> ` +
-      `<span class="ta-score">skor ${score > 0 ? '+' : ''}${score} dari 5 sinyal</span></div>` +
-      `<p>${reasons.join(' · ')}.</p>` +
-      `<p>Kekuatan tren ADX ${adxV == null ? '—' : adxV.toLocaleString('id-ID', _D1)} — ` +
-      `${strong ? 'cukup kuat, sinyal arah lebih dapat diandalkan' : 'lemah, pasar cenderung menyamping sehingga sinyal arah rawan whipsaw'}. ` +
-      `Volatilitas harian ATR ${atrV == null ? '—' : atrV.toLocaleString('id-ID', _D2) + '%'}` +
-      (VR != null ? `, dan variance ratio ${VR.toLocaleString('id-ID', _D2)} menunjukkan perilaku ${VR > 1.1 ? 'menerus (momentum)' : VR < 0.9 ? 'balik arah (mean reversion)' : 'mendekati acak'}.` : '.') + `</p>` +
-      `<div class="srcline">Skor menjumlahkan 5 sinyal biner (MA20/50, harga vs MA200, MACD, RSI, DI). Deskriptif, belum di-backtest.</div>`;
+      `<div class="ta-asal">${D.kode || ''} &middot; data ${trTgl(dates[dates.length - 1])}</div>` +
+      `<div class="ta-verdict"><b style="color:${col}">${R.label}</b> ` +
+      `<span class="ta-score">${R.skor == null ? `baru ${R.ada} dari 5 sinyal` : `skor ${R.skor > 0 ? '+' : ''}${R.skor} dari ${R.ada} sinyal`}</span></div>` +
+      `<table class="rsk-stat ta-sinyal">${baris}</table>` +
+      `<p>${tren}${atrV == null ? '' : ` Gerak harian (ATR) ${nf(atrV, 2)}%.`}${VR == null ? '' : ` Variance ratio ${nf(VR, 2)}, ${VR > 1.1 ? 'cenderung menerus' : VR < 0.9 ? 'cenderung balik arah' : 'mendekati acak'}.`}</p>` +
+      `<div class="srcline">Tiap sinyal bernilai +1, 0, atau -1. Deskriptif, belum di-backtest.</div>`;
   }
+}
+
+/* Skor kartu Ringkasan Teknikal: lima sinyal, masing-masing +1, 0, atau -1. Yang datanya belum cukup tidak ikut dihitung,
+   dan kurang dari tiga sinyal tidak diberi label. Nilai yang sama persis (saham tidak bergerak) bernilai 0. */
+function skorTeknikal({ last, ma20, ma50, ma200, hist, rsi, pdi, mdi }) {
+  const ada = v => v != null && isFinite(v), arah = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b)) ? 0 : a > b ? 1 : -1;
+  const banding = (k, nama, a, b, naik, turun) => { const nilai = ada(a) && ada(b) ? arah(a, b) : null; return { k, nama, a, b, nilai, arti: nilai > 0 ? naik : nilai < 0 ? turun : 'sama' }; };
+  const zona = !ada(rsi) ? [null, ''] : rsi > 70 ? [-1, 'overbought'] : rsi < 30 ? [1, 'oversold'] : rsi > 55 ? [1, 'zona bullish'] : rsi < 45 ? [-1, 'zona bearish'] : [0, 'netral'];
+  const sinyal = [
+    banding('ma', 'MA20 vs MA50', ma20, ma50, 'di atas', 'di bawah'),
+    banding('ma200', 'Harga vs MA200', last, ma200, 'di atas', 'di bawah'),
+    { ...banding('macd', 'Histogram MACD', hist, ada(hist) ? 0 : null, 'positif', 'negatif'), ...(hist === 0 ? { arti: 'nol' } : {}) },
+    { k: 'rsi', nama: 'RSI 14', a: rsi, nilai: zona[0], arti: zona[1] },
+    banding('di', 'DI+ vs DI-', pdi, mdi, 'pembeli dominan', 'penjual dominan'),
+  ];
+  const isi = sinyal.filter(x => x.nilai != null), skor = isi.length < 3 ? null : isi.reduce((a, x) => a + x.nilai, 0);
+  const label = skor == null ? 'Data belum cukup' : skor >= 3 ? 'BULLISH' : skor >= 1 ? 'Condong bullish' : skor <= -3 ? 'BEARISH' : skor <= -1 ? 'Condong bearish' : 'Netral';
+  return { sinyal, ada: isi.length, skor, label };
 }
 
 
