@@ -11,6 +11,7 @@ Mengikuti spesifikasi PRD Ownership Intelligence · Radar Kepemilikan (§2, §3,
 """
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -123,23 +124,131 @@ def norm_lt5_label(label):
     return (label or "").strip()
 
 
+# Awal bagian bahasa Inggris. "Reference Number" dipakai format e-Reporting baru (laporan sejak Oktober 2026).
+BAGIAN_INGGRIS = re.compile(r"Go To Indonesian Page|Letter Number|Reference Number")
+VERSI_PENGURAI = 2
+
+
+def page_tables(page):
+    """Tabel satu halaman, dan apakah baris pertama/terakhirnya terpotong pergantian halaman.
+
+    Baris yang terpotong tidak punya garis penutup, sehingga pdfplumber membuangnya. Garis itu ditambahkan di ujung garis tegaknya.
+    """
+    tegak = [e for e in page.edges if e["orientation"] == "v"]
+    # Garis tegak digambar sebagai kotak tipis, jadi punya sisi datar selebar garis itu sendiri. Itu bukan garis tabel.
+    datar = [e["top"] for e in page.edges if e["orientation"] == "h" and e["x1"] - e["x0"] > 5]
+    tambahan, atas, bawah = [], False, False
+    if tegak and datar:
+        ujung_atas, ujung_bawah = min(e["top"] for e in tegak), max(e["bottom"] for e in tegak)
+        atas, bawah = min(datar) - ujung_atas > 3, ujung_bawah - max(datar) > 3
+        tambahan = ([ujung_atas] if atas else []) + ([ujung_bawah] if bawah else [])
+    tables = page.extract_tables({"explicit_horizontal_lines": tambahan} if tambahan else {}) or []
+    return [t for t in tables if t and t[0]], atas, bawah
+
+
+def join_cut_cell(a, b):
+    """Gabungkan sel yang terpotong. Baris teks tepat di batas halaman bisa tercetak di kedua halaman."""
+    a, b = [x for x in str(a or "").split("\n") if x.strip()], [x for x in str(b or "").split("\n") if x.strip()]
+    if a and b and a[-1].strip() == b[0].strip():
+        b = b[1:]
+    return "\n".join(a + b) or None
+
+
+def collect_tables(pages):
+    """Semua tabel bagian Indonesia, dengan baris yang terpotong antarhalaman disambung lagi."""
+    hasil, terbuka = [], False
+    for tables, atas, bawah in pages:
+        if tables and hasil and len(hasil[-1][0]) >= 8 and len(tables[0][0]) != len(hasil[-1][0]):
+            # Sel gabungan (Alamat selebar dua kolom) jadi satu kolom kalau halaman ini tidak memuat baris direksi. Samakan lagi letaknya.
+            letak = [i for i, c in enumerate(hasil[-1][-1]) if c is not None]
+            if len(letak) == len(tables[0][0]):
+                lebar = len(hasil[-1][0])
+                tables = [[[r[letak.index(i)] if i in letak else None for i in range(lebar)] for r in tables[0]]] + tables[1:]
+        if tables and terbuka and atas and hasil and len(hasil[-1][0]) == len(tables[0][0]):
+            hasil[-1][-1] = [join_cut_cell(a, b) for a, b in zip(hasil[-1][-1], tables[0][0])]
+            hasil[-1].extend(tables[0][1:])
+            tables = tables[1:]
+        hasil.extend(tables)
+        terbuka = bawah
+    return hasil
+
+
+KOLOM_PEMEGANG = {
+    "nama": "nama", "alamat": "alamat", "jabatan": "jabatan",
+    "jumlahsahamsebelumnya": "prev", "persensahamsebelumnya": "prevPct",
+    "jumlahsahambulanini": "now", "persensahambulanini": "nowPct",
+    "pengendali": "pengendali", "afiliasipengendali": "afiliasi",
+}
+
+
+def holder_columns(row):
+    """Letak kolom dari baris judul tabel direksi atau pemegang >=5%, None kalau barisnya bukan judul."""
+    kolom = {}
+    for i, sel in enumerate(row):
+        nama = KOLOM_PEMEGANG.get(re.sub(r"\s+", "", str(sel or "")).lower())
+        if nama:
+            kolom.setdefault(nama, i)
+    if "nama" not in kolom or not ("alamat" in kolom or "jabatan" in kolom):
+        return None
+    # Judul angka yang ejaannya lain: urutannya selalu saham lalu, % lalu, saham kini, % kini, pengendali, afiliasi.
+    awal = max(kolom.get("alamat", 0), kolom.get("jabatan", 0), kolom["nama"]) + 1
+    for i, nama in enumerate(("prev", "prevPct", "now", "nowPct", "pengendali", "afiliasi")):
+        kolom.setdefault(nama, awal + i)
+    return kolom
+
+
+def is_checked(val):
+    """Format lama memberi tanda X, format baru menulis Ya atau Tidak."""
+    v = str(val or "").strip().upper()
+    return v == "YA" or "X" in v
+
+
+def parse_holder_rows(tbl, rec, lanjutan):
+    """Isi rec["mgmt"] dan rec["big"]. Di format baru keduanya satu tabel, dengan judul bagian di atas judul kolomnya."""
+    bagian, kolom, lebar = lanjutan or (None, None, 0)
+    if kolom and len(tbl[0]) == lebar - 1 and kolom["nama"] == 1:
+        # Sambungan di halaman berikutnya tanpa sel gabungan di kiri.
+        kolom, lebar = {k: i - 1 for k, i in kolom.items()}, lebar - 1
+    for r in tbl:
+        judul = holder_columns(r)
+        if judul:
+            kolom, lebar, bagian = judul, len(r), "mgmt" if "jabatan" in judul else "big"
+            continue
+        if not kolom:
+            continue
+        sel = lambda k: r[kolom[k]] if k in kolom and kolom[k] < len(r) else None
+        nm = re.sub(r"\s+", " ", str(sel("nama") or "")).strip()
+        if not re.search(r"\w", nm) or nm.lower().startswith("total"):
+            continue
+        # Baris berisi satu sel saja adalah judul bagian.
+        if not any(str(c or "").strip() for i, c in enumerate(r) if i != kolom["nama"]):
+            continue
+        orang = {"nama": nm}
+        if bagian == "mgmt":
+            orang["jabatan"] = re.sub(r"\s+", " ", str(sel("jabatan") or "Direksi / Dewan Komisaris")).strip()
+        orang.update({k: clean_num(sel(k)) for k in ("prev", "prevPct", "now", "nowPct")})
+        orang.update({k: is_checked(sel(k)) for k in ("pengendali", "afiliasi")})
+        rec[bagian].append(orang)
+    return (bagian, kolom, lebar) if kolom else None
+
+
 def parse_lbre(pdf_path):
     import pdfplumber
 
     # Ekstrak layout text untuk pembacaan field header yang akurat
     lay_txt = layout_text(pdf_path) or ""
-    id_part = lay_txt.split("Go To Indonesian Page")[0].split("Letter Number")[0] if lay_txt else ""
+    id_part = BAGIAN_INGGRIS.split(lay_txt)[0]
 
     pages_text = []
-    all_tables = []
+    halaman = []
     with pdfplumber.open(pdf_path) as pdf:
         for page in pdf.pages:
             txt = page.extract_text() or ""
-            if "Letter Number" in txt or "Go To Indonesian Page" in txt:
+            if BAGIAN_INGGRIS.search(txt):
                 break
             pages_text.append(txt)
-            tables = page.extract_tables() or []
-            all_tables.extend(tables)
+            halaman.append(page_tables(page))
+    all_tables = collect_tables(halaman)
 
     full_txt = "\n".join(pages_text)
     period = parse_period_str(id_part) or parse_period_str(full_txt)
@@ -186,82 +295,30 @@ def parse_lbre(pdf_path):
         "unlisted": {"prev": 0, "prevPct": 0, "now": 0, "nowPct": 0},
         "sid": {"prev": None, "now": None, "chg": None},
         "ubo": [],
+        "v": VERSI_PENGURAI,
     }
 
     in_ksei = False
+    sebelum = None  # tabel SID atau UBO yang judulnya tertinggal di halaman sebelumnya
+    lanjutan = None  # tabel direksi atau pemegang >=5% yang mungkin berlanjut tanpa judul di halaman berikutnya
     for tbl in all_tables:
         if not tbl or not tbl[0]:
             continue
         hdr = " ".join(str(c or "") for c in tbl[0]).replace("\n", " ")
         ncols = len(tbl[0])
 
-        # Direksi & Komisaris (10 cols, Nama + Jabatan)
-        if "Nama" in hdr and "Jabatan" in hdr and ncols >= 9:
+        # Direksi & Komisaris, dan Pemegang >= 5%
+        if any(holder_columns(r) for r in tbl) or (lanjutan and ncols >= 8):
             in_ksei = False
-            for r in tbl[1:]:
-                if not r or not any(r):
-                    continue
-                # Deteksi jika kolom 0 adalah None (karena merge column Pemegang Saham Direksi)
-                offset = 1 if r[0] is None and len(r) > 1 and r[1] else 0
-                val_nm = r[offset]
-                if not val_nm:
-                    continue
-                nm = re.sub(r"\s+", " ", str(val_nm)).strip()
-                if nm.lower().startswith("total") or nm.lower() == "nama":
-                    continue
-                # Cari kolom jabatan: biasanya offset+2 (Nama, Alamat, Jabatan) atau offset+1 (Nama, Jabatan)
-                val_jab = r[offset + 2] if len(r) > offset + 2 and str(r[offset + 2] or "").strip() in ["Direksi", "Komisaris"] else (r[offset + 1] if len(r) > offset + 1 else "")
-                jab = re.sub(r"\s+", " ", str(val_jab or "Direksi / Dewan Komisaris")).strip()
-                # Kolom angka saham sebelumnya, %, sekarang, %
-                # Biasanya r[offset+3], r[offset+4], r[offset+5], r[offset+6]
-                p_sh = r[offset + 3] if len(r) > offset + 3 else 0
-                p_pct = r[offset + 4] if len(r) > offset + 4 else 0
-                n_sh = r[offset + 5] if len(r) > offset + 5 else 0
-                n_pct = r[offset + 6] if len(r) > offset + 6 else 0
-                rec["mgmt"].append({
-                    "nama": nm,
-                    "jabatan": jab,
-                    "prev": clean_num(p_sh),
-                    "prevPct": clean_num(p_pct),
-                    "now": clean_num(n_sh),
-                    "nowPct": clean_num(n_pct),
-                    "pengendali": "X" in str(r[offset + 7] or "").upper() if len(r) > offset + 7 else False,
-                    "afiliasi": "X" in str(r[offset + 8] or "").upper() if len(r) > offset + 8 else False,
-                })
+            lanjutan = parse_holder_rows(tbl, rec, lanjutan)
             continue
-
-        # Pemegang >= 5% (9 cols, Nama + Alamat, without Jabatan)
-        if "Nama" in hdr and "Alamat" in hdr and "Jabatan" not in hdr and ncols >= 8:
-            in_ksei = False
-            for r in tbl[1:]:
-                if not r or not any(r):
-                    continue
-                offset = 1 if r[0] is None and len(r) > 1 and r[1] else 0
-                val_nm = r[offset]
-                if not val_nm:
-                    continue
-                nm = re.sub(r"\s+", " ", str(val_nm)).strip()
-                if nm.lower().startswith("total") or nm.lower() == "nama":
-                    continue
-                p_sh = r[offset + 2] if len(r) > offset + 2 else 0
-                p_pct = r[offset + 3] if len(r) > offset + 3 else 0
-                n_sh = r[offset + 4] if len(r) > offset + 4 else 0
-                n_pct = r[offset + 5] if len(r) > offset + 5 else 0
-                rec["big"].append({
-                    "nama": nm,
-                    "prev": clean_num(p_sh),
-                    "prevPct": clean_num(p_pct),
-                    "now": clean_num(n_sh),
-                    "nowPct": clean_num(n_pct),
-                    "pengendali": "X" in str(r[offset + 6] or "").upper() if len(r) > offset + 6 else False,
-                    "afiliasi": "X" in str(r[offset + 7] or "").upper() if len(r) > offset + 7 else False,
-                })
-            continue
+        lanjutan = None
 
         # Jumlah Pemegang SID
-        if "Bulan Sebelumnya" in hdr and "Bulan Sekarang" in hdr and "Perubahan" in hdr:
-            in_ksei = False
-            for r in tbl[1:]:
+        judul_sid = "Bulan Sebelumnya" in hdr and "Bulan Sekarang" in hdr and "Perubahan" in hdr
+        if judul_sid or (sebelum == "sid" and ncols == 3 and rec["sid"]["now"] is None and "Keterangan" not in hdr):
+            in_ksei, sebelum = False, "sid"
+            for r in tbl[1 if judul_sid else 0:]:
                 nums = [clean_num(c) for c in r if str(c or "").strip()]
                 if len(nums) >= 2:
                     p_val = nums[0] if nums[0] != 0 else None
@@ -275,9 +332,10 @@ def parse_lbre(pdf_path):
             continue
 
         # Pemilik Manfaat (UBO)
-        if "Nama Pemilik Manfaat" in hdr or ("Nomor" in hdr and "Pemilik Manfaat" in hdr):
-            in_ksei = False
-            for r in tbl[1:]:
+        ada_judul = "Nama Pemilik Manfaat" in hdr or ("Nomor" in hdr and "Pemilik Manfaat" in hdr)
+        if ada_judul or (sebelum == "ubo" and ncols == 6 and re.fullmatch(r"\d{1,3}\.?", str(tbl[0][0] or "").strip())):
+            in_ksei, sebelum = False, "ubo"
+            for r in tbl[1 if ada_judul else 0:]:
                 if not r or len(r) < 3 or not r[1]:
                     continue
                 rec["ubo"].append({
@@ -289,6 +347,8 @@ def parse_lbre(pdf_path):
                     "kepemilikan": re.sub(r"\s+", " ", str(r[5] or "")).strip() if len(r) > 5 else "",
                 })
             continue
+
+        sebelum = None
 
         # Pemegang < 5% (5 cols with Warkat / Treasuri / Total)
         if ncols == 5 and any(
@@ -316,6 +376,8 @@ def parse_lbre(pdf_path):
                 ket = re.sub(r"\s+", " ", str(r[0] or "")).strip()
                 if not ket or ket.lower() == "keterangan":
                     continue
+                # Radar mencari baris ini dengan nama lamanya.
+                ket = re.sub(r"^Persentase Saham Free Float", "% Saham Free Float", ket)
                 rec["freefloat"].append({
                     "ket": ket,
                     "prev": clean_num(r[1]),
@@ -342,7 +404,7 @@ def parse_lbre(pdf_path):
             in_ksei = True
             for r in tbl:
                 tp = re.sub(r"\s+", " ", str(r[0] or "")).strip()
-                if tp and "tipe" not in tp.lower():
+                if tp and "tipe" not in tp.lower() and "kategori investor" not in tp.lower():
                     rec["nonwarkatType"].append({"tipe": tp, "saham": clean_num(r[1])})
             continue
 
@@ -456,10 +518,61 @@ def merge_lbre(existing, new_records, new_lamps):
     return existing
 
 
+def read_dataset(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r", encoding="utf-8") as f:
+        existing = json.load(f)
+    if not isinstance(existing, dict) or any(not isinstance(v, dict) for v in existing.values()):
+        raise ValueError("expected an object keyed by period and ticker")
+    return existing
+
+
+def write_dataset(merged, path):
+    def _clean_nan(o):
+        if isinstance(o, float):
+            return None if (math.isnan(o) or math.isinf(o)) else o
+        if isinstance(o, dict):
+            return {k: _clean_nan(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [_clean_nan(v) for v in o]
+        return o
+
+    output_dir = os.path.dirname(path) or "."
+    os.makedirs(output_dir, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_dir, delete=False) as f:
+            tmp_path = f.name
+            json.dump(_clean_nan(merged), f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        mode = os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o664
+        os.chmod(tmp_path, mode)
+        os.replace(tmp_path, path)
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+
+def needs_refill(rec):
+    """Laporan yang dibaca pengurai lama dan tabel direksi atau pemegang besarnya kosong, atau tercampur baris bahasa Inggris."""
+    if not isinstance(rec, dict) or rec.get("v", 1) >= VERSI_PENGURAI:
+        return False
+    return not rec.get("mgmt") or not rec.get("big") or any(
+        re.match(r"Number of|Description", str(x.get("ket") or "")) for x in rec.get("freefloat") or [])
+
+
+def identify(text):
+    """Kode dan periode dari halaman pertama, tanpa membuka seluruh PDF."""
+    m = re.search(r"Kode\s+Emiten\s*:?\s*([A-Z0-9]{4})\b", text)
+    return (m.group(1), parse_period_str(text)) if m else (None, None)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("input_paths", nargs="+", help="Folder atau daftar file PDF LBRE / Lampiran BAE")
     ap.add_argument("--output", default="storage/app/public/ownership_data/lbre_data.json")
+    ap.add_argument("--isi-kosong", action="store_true",
+                    help="Baca ulang hanya laporan yang tabel direksi atau pemegang besarnya masih kosong. Aman diulang dan aman dihentikan.")
     args = ap.parse_args()
 
     pdfs = []
@@ -471,65 +584,67 @@ def main():
         elif os.path.isfile(input_path):
             pdfs.append(input_path)
 
-    existing = {}
-    if os.path.exists(args.output):
-        try:
-            with open(args.output, "r", encoding="utf-8") as f:
-                existing = json.load(f)
-            if not isinstance(existing, dict) or any(not isinstance(v, dict) for v in existing.values()):
-                raise ValueError("expected an object keyed by period and ticker")
-        except (OSError, ValueError) as exc:
-            ap.exit(1, f"LBRE: existing dataset was not overwritten: {exc}\n")
+    try:
+        existing = read_dataset(args.output)
+    except (OSError, ValueError) as exc:
+        ap.exit(1, f"LBRE: existing dataset was not overwritten: {exc}\n")
 
-    records, lamps = [], []
+    perlu = {(p, t) for p, v in existing.items() for t, r in v.items() if needs_refill(r)} if args.isi_kosong else None
+    records, lamps, total = [], [], [0, 0]
+
+    def simpan():
+        # Dibaca ulang tepat sebelum menulis, supaya unggahan yang masuk selama proses panjang tidak hilang.
+        data = read_dataset(args.output)
+        if args.isi_kosong:
+            for rec in records:
+                lama = data.get(rec["period"], {}).get(rec["ticker"]) or {}
+                for k in ("mgmt", "big", "lt5", "nonwarkatType", "ksei", "freefloat", "ubo"):
+                    if not rec.get(k) and lama.get(k):
+                        rec[k] = lama[k]
+        write_dataset(merge_lbre(data, records, lamps), args.output)
+        total[0] += len(records)
+        total[1] += len(lamps)
+        records.clear()
+        lamps.clear()
+
     for p in pdfs:
         p1 = first_page_text(p)
         fn_low = os.path.basename(p).lower()
         title = " ".join(p1.lower().split())
         if "daftar komposisi pemilikan saham" in title or ("lamp" in fn_low and re.search(PER_DATE_PATTERN, p1, re.I)):
+            if args.isi_kosong:
+                continue
             parser, target = parse_lamp, lamps
         elif "laporan bulanan registrasi pemegang efek" in title:
             parser, target = parse_lbre, records
+            if args.isi_kosong:
+                kode, periode = identify(p1)
+                if kode and periode and (periode, kode) not in perlu:
+                    continue
         else:
             continue
         try:
             res = parser(p)
+            if res and args.isi_kosong and (res["period"], res["ticker"]) not in perlu:
+                continue
             if res:
                 target.append(res)
             else:
                 print(f"LBRE skipped {os.path.basename(p)}: period or ticker not recognized", file=sys.stderr)
         except Exception as exc:
             print(f"LBRE skipped {os.path.basename(p)}: {type(exc).__name__}", file=sys.stderr)
+        if args.isi_kosong and len(records) >= 200:
+            simpan()
 
-    if not records and not lamps:
+    if records or lamps:
+        simpan()
+    if not any(total):
         print(f"Parsed 0 LBRE & 0 BAE Lampiran -> {args.output} (unchanged)")
         return
-
-    merged = merge_lbre(existing, records, lamps)
-    import math
-    def _clean_nan(o):
-        if isinstance(o, float):
-            return None if (math.isnan(o) or math.isinf(o)) else o
-        if isinstance(o, dict):
-            return {k: _clean_nan(v) for k, v in o.items()}
-        if isinstance(o, list):
-            return [_clean_nan(v) for v in o]
-        return o
-
-    output_dir = os.path.dirname(args.output) or "."
-    os.makedirs(output_dir, exist_ok=True)
-    tmp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=output_dir, delete=False) as f:
-            tmp_path = f.name
-            json.dump(_clean_nan(merged), f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-        mode = os.stat(args.output).st_mode & 0o777 if os.path.exists(args.output) else 0o664
-        os.chmod(tmp_path, mode)
-        os.replace(tmp_path, args.output)
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-    print(f"Parsed {len(records)} LBRE & {len(lamps)} BAE Lampiran -> {args.output}")
+    print(f"Parsed {total[0]} LBRE & {total[1]} BAE Lampiran -> {args.output}")
+    if args.isi_kosong:
+        sisa = sum(needs_refill(r) for v in read_dataset(args.output).values() for r in v.values())
+        print(f"Masih perlu PDF-nya: {sisa} laporan")
 
 
 if __name__ == "__main__":
