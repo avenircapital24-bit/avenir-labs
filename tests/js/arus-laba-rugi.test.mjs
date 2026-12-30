@@ -226,24 +226,29 @@ const hp = nama.endsWith('HP'), t = c._skSusun(m, hp ? 'ringkas' : 'desktop', k,
   }
 });
 
-test('mesin: diagram HP dan desktop mengalir ke samping dengan semua akun, garis dan label lain tidak melewati tulisan', () => {
-  const c = kotak(), beri = (t, l) => { const [a, b] = [t.by[l[0]], t.by[l[1]]]; return { a, b, x0: a.x + t.nw, xb: Math.max(a.x + t.nw, b.x - t.atas) }; };
+test('mesin: diagram mengalir ke samping dengan semua akun, garisnya melengkung penuh, dan tidak ada yang menimpa tulisan', () => {
+  const c = kotak();
   for (const [nama, m] of semua) for (const [jenis, tinggi, lebar] of [[nama.endsWith('HP') ? 'ringkas' : 'hp', 300], ['hp', 420], ['hp', 560], ['desktop', 640, 1300], ['desktop', 640, 960]]) {
     m.fmt = v => 'Rp' + satuan(Math.abs(v), { tetap: true });
     const { l: t, o } = c._skSusun(m, jenis, tinggi, lebar), svg = c._skBuildSvgMarkup(t, true), judul = `${nama} ${jenis} ${tinggi}`;
     assert.equal(t.N.length, m.N.length, judul); assert.ok(12.5 * o.fs <= (jenis === 'desktop' ? 12.5 : 9.5), judul); if (lebar) assert.ok(t.W >= lebar - 2, `${judul}: tidak mengisi kartu`); assert.ok(!/NaN|undefined/.test(svg.paths + svg.nodes), judul);
     for (const [a, b] of m.L) assert.ok(t.by[a].x < t.by[b].x, `${judul}: ${t.by[a].l} ke ${t.by[b].l} tidak ke kanan`);
-    const label = t.N.map(x => { const n = t.baris(x).length, tinggiLabel = (n * 13.5 + 12) * t.fs, ujung = !t.outs[x.id], x0 = ujung ? x.x + t.nw + t.sela : x.x, y1 = ujung ? x.y + x.h / 2 + tinggiLabel / 2 : x.y - t.sela + 2; return { x, x0, x1: x0 + t.tw(x), y0: y1 - tinggiLabel, y1 }; });
-    const garis = t.L.map(l => ({ ...beri(t, l), y0: l.sy, y1: l.sy + Math.max((l[3] ?? l[2]) * t.k, 1.5) }));
+    const kena = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0;
+    const label = t.N.map(x => ({ x, ...c._skLabel(t, x) })), garis = c._skGaris(t);
     label.forEach((a, n) => {
       assert.ok(a.x0 >= 0 && a.x1 <= t.W + 1 && a.y0 >= -1 && a.y1 <= t.H + 1, `${judul}: ${a.x.l} terpotong`);
-      for (const b of label.slice(n + 1)) assert.ok(Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) <= 0 || Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) <= 0, `${judul}: ${a.x.l} dan ${b.x.l} bertumpuk`);
-      // Bagian lurus tidak menyentuh tulisan, bagian belok baru mulai sesudah tulisan sekolomnya habis
-      for (const g of garis) {
-        assert.ok(Math.min(a.x1, g.xb) - Math.max(a.x0, g.x0) <= 0 || Math.min(a.y1, g.y1) - Math.max(a.y0, g.y0) <= 0, `${judul}: garis ${g.a.l} melewati ${a.x.l}`);
-        assert.ok(Math.min(a.x1, g.b.x) - Math.max(a.x0, g.xb) <= 0, `${judul}: belokan ke ${g.b.l} melewati ${a.x.l}`);
-      }
+      for (const b of label.slice(n + 1)) assert.ok(!kena(a, b), `${judul}: ${a.x.l} dan ${b.x.l} bertumpuk`);
+      for (const x of t.N) assert.ok(!kena(a, { x0: x.x, x1: x.x + t.nw, y0: x.y, y1: x.y + x.h }), `${judul}: ${a.x.l} menimpa batang ${x.l}`);
     });
+    for (const g of garis) {
+      // Lengkungnya dihitung ulang dari bentuk yang digambar, lepas dari hitungan mesinnya
+      const [x0, y0, c0, , c1, , x1, y1] = g.d.match(/-?[\d.]+(?:e-?\d+)?/g).map(Number);
+      assert.ok(c0 - x0 >= (x1 - x0) * .49 && x1 - c1 >= (x1 - x0) * .15, `${judul}: garis ${g.a.l} ke ${g.b.l} kaku`);
+      for (let q = 0; q <= 1; q += .005) {
+        const u = 1 - q, X = u ** 3 * x0 + 3 * u * u * q * c0 + 3 * u * q * q * c1 + q ** 3 * x1, s = q * q * (3 - 2 * q), Y = y0 + (y1 - y0) * s;
+        for (const a of label) assert.ok(!(X > a.x0 && X < a.x1 && Y < a.y1 && Y + g.w + (g.w1 - g.w) * s > a.y0), `${judul}: garis ${g.a.l} ke ${g.b.l} melewati ${a.x.l}`);
+      }
+    }
   }
 });
 

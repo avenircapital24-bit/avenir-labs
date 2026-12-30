@@ -12240,6 +12240,9 @@ function _skBaris(teks, maks) {
   return kata.reduce((a, x) => { const u = a.at(-1); if (u !== undefined && (u + ' ' + x).length <= maks) a[a.length - 1] = u + ' ' + x; else a.push(x); return a; }, []);
 }
 
+/* Susunan dari kiri ke kanan. Beban tiap tahap berselang-seling ke atas dan ke bawah, jadi di kolom mana pun sisi yang dilewati aliran selalu kosong
+   dan garisnya bisa melengkung penuh tanpa menabrak tulisan. Label ditaruh di sisi yang tidak dilewati aliran:
+   sumber di kolom pertama di kiri batangnya, ujung di kanan, dan yang mengalir terus di atas atau di bawah batangnya. */
 function _skComputeLayout(m, o, savedPos) {
   const N = m.N.map(x => Object.assign({}, x));
   const L = m.L.map(l => l.slice());
@@ -12253,71 +12256,74 @@ function _skComputeLayout(m, o, savedPos) {
   const tw = (x) => Math.max(Math.max(...baris(x).map(t => t.length)) * 7.2, fmt(x.v, x.signed).length * 6.6) * fs;
 
   const { main, isM } = _skNodeUtama(N, ins, outs, nc);
-
-  const maxV = Math.max(...N.map(x => x.v));
-  const k = o.k / maxV;
-  // Label node yang masih mengalir ditulis di atas batangnya, label ujung di kanan batangnya
-  const tLabel = (x) => (baris(x).length * 13.5 + 14) * fs, diAtas = (x) => !!outs[x.id];
-  const slot = (x) => { const h = Math.max(x.v * k, 1.5); return diAtas(x) ? h + tLabel(x) + sela : Math.max(h, tLabel(x)); };
-  // Ruang label di atas dan di bawah batang
-  const naik = (x) => diAtas(x) ? slot(x) - x.h : (slot(x) - x.h) / 2, turun = (x) => diAtas(x) ? 0 : (slot(x) - x.h) / 2;
-  N.forEach(x => { x.h = Math.max(x.v * k, 1.5); x.x = null; });
-
-  let y0 = 0;
-  N.filter(x => x.c === 0 && !isM[x.id] && !ins[x.id]).sort((a, b) => a.o - b.o).forEach(x => {
-    x.y = y0 + naik(x); y0 += slot(x) + gap;
+  const k = o.k / Math.max(...N.map(x => x.v)), first = Math.max(0, main.findIndex(x => x));
+  // Sisi beban tiap tahap: tahap ke-c adalah aliran dari kolom c-1 ke kolom c
+  const sisi = c => ((c - first) % 2 ? o.mulai : -o.mulai) || -1, tulis = arah => arah < 0 ? 'atas' : 'bawah';
+  N.forEach(x => {
+    x.h = Math.max(x.v * k, 1.5); x.x = null; x.y = null;
+    x.lb = !outs[x.id] ? 'kanan' : x.c === 0 && !isM[x.id] && first > 0 ? 'kiri' : tulis(-sisi(x.c + 1));
   });
-  const first = main.findIndex(x => x);
-  const M0 = main[first];
-  if (M0) M0.y = Math.max(0, (y0 - gap - M0.h) / 2);
+  // Ruang yang dipakai label di atas dan di bawah batang
+  const tLabel = (x) => (baris(x).length * 13.5 + 14) * fs, samping = (x) => Math.max(0, (tLabel(x) - x.h) / 2);
+  const ruang = (x, arah) => x.lb === 'kiri' || x.lb === 'kanan' ? samping(x) : x.lb === tulis(arah) ? tLabel(x) + sela : 0;
+  const taruh = (daftar, y, arah) => {
+    for (const x of daftar) {
+      if (arah < 0) { x.y = y - gap - ruang(x, 1) - x.h; y = x.y - ruang(x, -1); }
+      else { x.y = y + gap + ruang(x, -1); y = x.y + x.h + ruang(x, 1); }
+    }
+    return y;
+  };
 
+  const M0 = main[first], bukanUtama = (daftar, ujung) => (daftar || []).filter(l => !isM[l[ujung]]).map(l => by[l[ujung]]), urut = (a, b) => (a.o ?? 0) - (b.o ?? 0);
+  if (M0) M0.y = 0;
   for (let c = first + 1; c < nc; c++) {
     const M = main[c], P = main[c - 1];
     if (!M || !P) continue;
-    const po = outs[P.id] || [];
-    const costs = po.filter(l => !isM[l[1]] && by[l[1]].k === "c").map(l => by[l[1]]).sort((a, b) => a.o - b.o);
-    const cOut = costs.reduce((a, x) => a + x.v, 0);
-    M.y = P.y + Math.min(cOut, P.v) * k;
-    let cur = M.y - gap - naik(M);
-    for (let i = costs.length - 1; i >= 0; i--) {
-      const x = costs[i], sl = slot(x);
-      cur -= sl; x.y = cur + naik(x); cur -= gap;
-    }
-    const side = po.filter(l => !isM[l[1]] && by[l[1]].k !== "c").map(l => by[l[1]]);
-    let cy = M.y + M.h + gap;
-    side.forEach(x => { x.y = cy + naik(x); cy += slot(x) + gap; });
-    const inf = (ins[M.id] || []).filter(l => !isM[l[0]]).map(l => by[l[0]]).sort((a, b) => a.o - b.o);
-    let iy = P.y + P.h + gap * 1.6;
-    inf.forEach(x => { x.y = iy + naik(x); iy += slot(x) + gap; });
+    const keluar = bukanUtama(outs[P.id], 1).reduce((a, x) => a + x.v, 0), masuk = bukanUtama(ins[M.id], 0).reduce((a, x) => a + x.v, 0);
+    // Beban lepas dari satu sisi batang, pendapatan lain menempel di sisi seberangnya
+    M.y = sisi(c) < 0 ? P.y + Math.min(keluar, P.v) * k : P.y - masuk * k;
   }
-
+  if (M0 && first > 0) {
+    const sumber = N.filter(x => x.c < first && x.y == null).sort(urut), tinggi = taruh(sumber, 0, 1), geser = M0.y + M0.h / 2 - (tinggi + gap) / 2;
+    sumber.forEach(x => { x.y += geser; });
+  }
+  for (let c = first; c < nc; c++) {
+    const M = main[c]; if (!M) continue;
+    for (const arah of [-1, 1]) {
+      // Dari batang utama ke luar: pendapatan lain yang masuk ke tahap berikutnya, lalu beban dari tahap ini
+      const masuk = sisi(c + 1) === -arah && main[c + 1] ? bukanUtama(ins[main[c + 1].id], 0).filter(x => x.c === c && x.y == null) : [];
+      const beban = sisi(c) === arah && c > first && main[c - 1] ? bukanUtama(outs[main[c - 1].id], 1).filter(x => x.y == null) : [];
+      const dariDalam = d => { d.sort(urut); return arah < 0 ? d.reverse() : d; };
+      taruh([...dariDalam(masuk), ...dariDalam(beban)], arah < 0 ? M.y - ruang(M, -1) : M.y + M.h + ruang(M, 1), arah);
+    }
+  }
+  // Yang tidak menempel ke batang utama (jarang) ditumpuk di bawah kolomnya
   for (let c = 0; c < nc; c++) {
-    const colNodes = N.filter(x => x.c === c).sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
-    for (let i = 1; i < colNodes.length; i++) {
-      const prevN = colNodes[i - 1], curN = colNodes[i];
-      const prevBottom = (prevN.y ?? 0) + prevN.h + Math.max(0, turun(prevN));
-      const curHalfPad = Math.max(0, naik(curN));
-      if ((curN.y ?? 0) - curHalfPad < prevBottom + gap) {
-        curN.y = prevBottom + gap + curHalfPad;
-      }
-    }
+    const kolom = N.filter(x => x.c === c), ada = kolom.filter(x => x.y != null);
+    taruh(kolom.filter(x => x.y == null).sort(urut), ada.length ? Math.max(...ada.map(x => x.y + x.h + ruang(x, 1))) : 0, 1);
   }
 
-  let minY = Infinity, maxY = -Infinity;
+  const atasnya = Math.min(...N.map(x => x.y - ruang(x, -1))), bawahnya = Math.max(...N.map(x => x.y + x.h + ruang(x, 1)));
+  N.forEach(x => { x.y += pad - atasnya; });
+  const H = Math.round(bawahnya - atasnya + 2 * pad);
+  // Jarak antarkolom cukup untuk satu lengkung penuh dan label di kolomnya. Layar yang lebih lebar dibagi rata ke semua kolom.
+  const label = (c, f) => Math.max(0, ...N.filter(x => x.c === c && (x.lb === 'kanan') === f).map(x => tw(x)));
+  const lebar = Array.from({ length: nc }, (_, c) => c === nc - 1 ? nw + Math.max(24, label(c, true) + sela, label(c, false) - nw) + 6
+    : nw + Math.max(o.kolom, label(c, true) + sela + 10, first > 0 && c === 0 ? 0 : label(c, false) - nw + 26));
+  const kiri = 10 + Math.max(0, ...N.filter(x => x.lb === 'kiri').map(x => tw(x) + sela - 4));
+  const lega = Math.max(0, (o.lebar || 0) - kiri - lebar.reduce((a, b) => a + b, 0)) / Math.max(nc - 1, 1);
+  for (let c = 0; c < nc - 1; c++) lebar[c] += lega;
+  const layout = { N, L, by, ins, outs, isM, nc, W: 0, H, k, nw, fs, tw, baris, sela };
+  const pasang = () => { let x = kiri; lebar.forEach((l, c) => { N.forEach(n => { if (n.c === c) n.x = x; }); x += l; }); layout.W = Math.round(x); };
+  pasang();
+  // Kolom yang garisnya harus terlalu condong supaya bebas dari tulisan dilebarkan, bukan garisnya yang diluruskan
+  for (let n = 0; n < 24; n++) {
+    const sesak = new Set(_skGaris(layout).filter(g => g.sisa > 0 || g.condong > 4).map(g => g.a.c));
+    if (!sesak.size) break;
+    sesak.forEach(c => { lebar[c] += 12; });
+    pasang();
+  }
   N.forEach(x => {
-    if (x.y == null) x.y = 0;
-    minY = Math.min(minY, x.y - naik(x));
-    maxY = Math.max(maxY, x.y + x.h + turun(x));
-  });
-  N.forEach(x => { x.y += pad - minY; });
-  const H = Math.round(maxY - minY + 2 * pad);
-  // Tiap kolom selebar labelnya sendiri, ditambah ruang belok supaya aliran tidak pernah melewati tulisan. Layar yang lebih lebar dibagi rata ke semua kolom.
-  const lebar = Array.from({ length: nc }, (_, c) => nw + Math.max(24, ...N.filter(x => x.c === c).map(x => diAtas(x) ? tw(x) - nw + 6 : tw(x) + sela + 6)) + (c < nc - 1 ? o.atas : 4));
-  const lega = Math.max(0, (o.lebar || 0) - 10 - lebar.reduce((a, b) => a + b, 0)) / Math.max(nc - 1, 1), kolX = [10];
-  lebar.forEach((l, c) => kolX.push(kolX[c] + l + (c < nc - 1 ? lega : 0)));
-  const W = Math.round(kolX[nc]);
-  N.forEach(x => {
-    x.x = kolX[x.c];
     if (savedPos && savedPos[x.id]) {
       x.x = Number(savedPos[x.id].x) || x.x;
       x.y = Number(savedPos[x.id].y) || x.y;
@@ -12326,7 +12332,15 @@ function _skComputeLayout(m, o, savedPos) {
 
   const revNode = by["rev"] || N.find(x => /pendapatan|revenue/i.test(x.l)) || N[0];
   const revBase = m.ukuran || (revNode ? Math.max(revNode.v, 1) : 1);
-  return { N, L, by, ins, outs, isM, nc, W, H, k, nw, fs, tw, baris, atas: o.atas + lega * .5, sela, revBase, fmt, dasar: m.dasar || 'pendapatan', lembar: m.lembar };
+  return Object.assign(layout, { revBase, fmt, dasar: m.dasar || 'pendapatan', lembar: m.lembar });
+}
+
+/* Tempat label satu node: titik tulis, garis dasar nama dan angkanya, dan kotak yang ditempatinya. */
+function _skLabel(layout, x) {
+  const { fs, nw, sela } = layout, br = 13.5 * fs, naik = (layout.baris(x).length - 1) * br, w = layout.tw(x), kiri = x.lb === 'kiri';
+  const lx = kiri ? x.x - sela : x.lb === 'kanan' ? x.x + nw + sela : x.x;
+  const yNilai = x.lb === 'atas' ? x.y - sela : x.lb === 'bawah' ? x.y + x.h + sela + 23 * fs + naik : x.y + x.h / 2 + 11 * fs + naik / 2, yNama = yNilai - naik - 14 * fs;
+  return { lx, yNama, yNilai, naik, br, kiri, x0: kiri ? lx - w : lx, x1: kiri ? lx : lx + w, y0: yNama - 9.5 * fs, y1: yNilai + 3 * fs };
 }
 
 function _skWarnaAliran(a, b) {
@@ -12335,9 +12349,11 @@ function _skWarnaAliran(a, b) {
   return b.utama && a.k === 'p' ? 'rgba(95,174,75,.34)' : 'rgba(224,71,95,.35)';
 }
 
-/* Bentuk tiap garis aliran dari posisi node saat ini. */
+/* Bentuk tiap garis aliran dari posisi node saat ini: satu lengkung halus dari batang ke batang. Kalau lengkung simetrisnya menyentuh tulisan,
+   beloknya digeser sedikit demi sedikit ke kanan sampai bebas. Aliran yang bertemu di batang yang sama melengkung seragam, jadi tidak saling silang. */
+const _SK_LENGKUNG = [[.5, .5], [.56, .46], [.62, .42], [.68, .38], [.74, .33], [.8, .28], [.86, .22], [.92, .16]];
 function _skGaris(layout) {
-  const { L, by, ins, outs, k, nw, atas } = layout;
+  const { L, by, ins, outs, k, nw } = layout;
   // Aliran yang habis di tengah jalan (pendapatan yang hanya mengecilkan rugi) lebarnya beda di dua ujung: l[3] di asal, l[4] di tujuan
   const tebal = (l, i) => Math.max((l[i] ?? l[2]) * k, l[i] === 0 ? 0 : 1.5);
   Object.keys(outs).forEach(id => {
@@ -12348,14 +12364,36 @@ function _skGaris(layout) {
     let q = 0;
     ins[id].sort((a, b) => by[a[0]].y - by[b[0]].y).forEach(l => { l.ty = by[id].y + q; q += (l[4] ?? l[2]) * k; });
   });
-  return L.map(l => {
-    const a = by[l[0]], b = by[l[1]], w = tebal(l, 3), w1 = tebal(l, 4), x0 = a.x + nw, x1 = b.x, xb = Math.max(x0, x1 - atas), cx = (xb + x1) / 2;
-    return { a, b, w, v: l[2], d: `M${x0},${l.sy} L${xb},${l.sy} C${cx},${l.sy} ${cx},${l.ty} ${x1},${l.ty} L${x1},${l.ty + w1} C${cx},${l.ty + w1} ${cx},${l.sy + w} ${xb},${l.sy + w} L${x0},${l.sy + w} Z` };
+  const kotak = layout.N.map(x => _skLabel(layout, x));
+  const garis = L.map(l => {
+    const a = by[l[0]], b = by[l[1]], g = { a, b, w: tebal(l, 3), w1: tebal(l, 4), x0: a.x + nw, x1: b.x, y0: l.sy, y1: l.ty, v: l[2], kelompok: ins[l[1]].length > 1 ? '>' + l[1] : l[0] };
+    g.dekat = kotak.filter(q => q.x1 > g.x0 && q.x0 < g.x1 && q.y1 > Math.min(g.y0, g.y1) - 2 && q.y0 < Math.max(g.y0 + g.w, g.y1 + g.w1) + 2);
+    return g;
   });
+  // Berapa piksel garis ini masuk ke tulisan, dengan jarak aman 2 piksel
+  const kena = ({ dekat, x0, x1, y0, y1, w, w1 }, [p, q]) => {
+    let n = 0;
+    for (let t = .02; dekat.length && t < 1; t += .02) {
+      const u = 1 - t, x = x0 + (x1 - x0) * (3 * u * u * t * p + 3 * u * t * t * (1 - q) + t * t * t), s = t * t * (3 - 2 * t), atas = y0 + (y1 - y0) * s, bawah = atas + w + (w1 - w) * s;
+      for (const r of dekat) if (x > r.x0 - 1 && x < r.x1 + 2) n += Math.max(0, Math.min(bawah, r.y1 + 2) - Math.max(atas, r.y0 - 2));
+    }
+    return n;
+  };
+  const kelompok = {};
+  garis.forEach(g => { (kelompok[g.kelompok] = kelompok[g.kelompok] || []).push(g); });
+  Object.values(kelompok).forEach(isi => {
+    let condong = 0, sisa = Infinity;
+    for (let n = 0; n < _SK_LENGKUNG.length && sisa > 0; n++) { const s = isi.reduce((a, g) => a + kena(g, _SK_LENGKUNG[n]), 0); if (s < sisa) { sisa = s; condong = n; } }
+    isi.forEach(g => {
+      const { x0, x1, y0, y1, w, w1 } = g, [p, q] = _SK_LENGKUNG[condong], c0 = x0 + (x1 - x0) * p, c1 = x1 - (x1 - x0) * q;
+      Object.assign(g, { condong, sisa: sisa > 0 ? kena(g, _SK_LENGKUNG[condong]) : 0, d: `M${x0},${y0} C${c0},${y0} ${c1},${y1} ${x1},${y1} L${x1},${y1 + w1} C${c1},${y1 + w1} ${c0},${y0 + w} ${x0},${y0 + w} Z` });
+    });
+  });
+  return garis;
 }
 
 function _skBuildSvgMarkup(layout, isDark) {
-  const { N, outs, W, H, nw, fs, tw, baris, sela, fmt } = layout;
+  const { N, W, H, nw, fs, tw, baris, fmt } = layout;
   const txtMain = isDark ? "#E8F2EB" : "#0F172A";
   const txtSub = isDark ? "#A3BBAE" : "#475569";
   const txtLoss = isDark ? "#F28B9C" : "#DC2626";
@@ -12367,18 +12405,16 @@ function _skBuildSvgMarkup(layout, isDark) {
 
   let nodes = "";
   N.forEach(x => {
-    const ujung = !outs[x.id], F1 = 12.5 * fs, F2 = 12 * fs, br = 13.5 * fs, nama = baris(x), naik = (nama.length - 1) * br;
+    const F1 = 12.5 * fs, F2 = 12 * fs, nama = baris(x), { lx, yNama, yNilai, naik, br, kiri, x0 } = _skLabel(layout, x), jangkar = kiri ? ' text-anchor="end"' : '';
     const isStrongLoss = x.k === "c" && (x.signed < 0 || /defisit|rugi/i.test(x.l));
     const fillNode = isStrongLoss ? "#DC2626" : (x.k === "c" ? "#E0475F" : "#5FAE4B");
-    // Garis dasar baris pertama nama dan garis dasar angkanya
-    const lx = ujung ? x.x + nw + sela : x.x, yNilai = ujung ? x.y + x.h / 2 + 11 * fs + naik / 2 : x.y - sela, yNama = yNilai - naik - 14 * fs;
     // Daerah sentuh: tulisan dan batangnya, batang tipis dilebarkan supaya mudah dipegang
-    const hitBox = `<rect x="${lx - 6 * fs}" y="${yNama - 11 * fs}" width="${tw(x) + 12 * fs}" height="${28 * fs + naik}" fill="transparent"/><rect x="${x.x - 9}" y="${x.y - 9}" width="${nw + 18}" height="${x.h + 18}" fill="transparent"/>`;
+    const hitBox = `<rect x="${x0 - 6 * fs}" y="${yNama - 11 * fs}" width="${tw(x) + 12 * fs}" height="${28 * fs + naik}" fill="transparent"/><rect x="${x.x - 9}" y="${x.y - 9}" width="${nw + 18}" height="${x.h + 18}" fill="transparent"/>`;
     nodes += `<g class="sk-node-grp" data-id="${x.id}" data-val="${x.signed != null ? x.signed : x.v}" style="cursor:grab">
       <rect class="sk-node" x="${x.x}" y="${x.y}" width="${nw}" height="${x.h}" rx="3" ry="3" fill="${fillNode}"/>
       ${hitBox}
-      <text class="sk-l" style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNama}">${nama.map((t, n) => n ? `<tspan x="${lx}" dy="${br}">${_skEsc(t)}</tspan>` : _skEsc(t)).join(' ')}</text>
-      <text class="sk-v" style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNilai}">${fmt(x.v, x.signed)}</text>
+      <text class="sk-l"${jangkar} style="font-size:${F1}px;font-weight:600;fill:${txtMain};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNama}">${nama.map((t, n) => n ? `<tspan x="${lx}" dy="${br}">${_skEsc(t)}</tspan>` : _skEsc(t)).join(' ')}</text>
+      <text class="sk-v"${jangkar} style="font-size:${F2}px;fill:${x.signed < 0 ? txtLoss : txtSub};font-family:Inter,Arial,sans-serif" x="${lx}" y="${yNilai}">${fmt(x.v, x.signed)}</text>
     </g>`;
   });
 
@@ -12392,21 +12428,22 @@ function _skRuangHp() {
   return tinggi - (cari ? (parseFloat(cari.c.top) || 0) + cari.e.offsetHeight : 0) - (nav ? nav.e.offsetHeight + (parseFloat(nav.c.bottom) || 0) : 0);
 }
 
-/* Aliran lurus sepanjang tulisan lalu baru berbelok (atas), jadi garis tidak melewati label. Yang paling longgar didahulukan, lalu dirapatkan sampai muat tinggi layar.
+/* Yang paling longgar didahulukan, lalu dirapatkan sampai muat tinggi layar.
    HP: huruf nama 9,25px, digulir ke samping. Ringkas di HP harus muat selebar layar. Desktop: muat selebar kartu, hurufnya paling besar 12,5px. */
 const _SK_SUSUNAN = {
-  hp: { fs: 0.74, nw: 8, atas: 72, sela: 8, pad: 8, maks: [16, 20, 26], rapat: [[190, 16], [160, 13], [130, 10], [105, 8], [80, 6], [60, 5]] },
-  ringkas: { fs: 0.74, nw: 8, atas: 22, sela: 6, pad: 8, maks: [11], rapat: [[190, 16], [160, 13], [130, 10], [105, 8]] },
-  desktop: { fs: 1, nw: 10, atas: 60, sela: 9, pad: 12, maks: [16, 20], rapat: [[360, 24], [310, 20], [260, 16], [215, 12], [175, 8]] },
+  hp: { fs: 0.74, nw: 8, kolom: 118, sela: 8, pad: 8, maks: [16, 20, 26], rapat: [[190, 16], [160, 13], [130, 10], [105, 8], [80, 6], [60, 5]] },
+  ringkas: { fs: 0.74, nw: 8, kolom: 62, sela: 6, pad: 8, maks: [11], rapat: [[190, 16], [160, 13], [130, 10], [105, 8]] },
+  desktop: { fs: 1, nw: 10, kolom: 130, sela: 9, pad: 12, maks: [16, 20], rapat: [[360, 24], [310, 20], [260, 16], [215, 12], [175, 8]] },
 };
 function _skSusun(m, jenis, tinggi, lebar) {
   const { maks: semuaMaks, rapat, ...dasar } = _SK_SUSUNAN[jenis];
   let pilih = null;
   for (const maks of semuaMaks) for (const [k, gap] of rapat) {
-    const o = { ...dasar, k, gap, maks, lebar }, l = _skComputeLayout(m, o, null);
+    // Tahap pertama ke atas atau ke bawah, dipilih yang lebih pendek
+    const [r] = [-1, 1].map(mulai => { const o = { ...dasar, k, gap, maks, lebar, mulai }; return { o, l: _skComputeLayout(m, o, null) }; }).sort((a, b) => a.l.H - b.l.H);
     // Di desktop diagram yang lebih lebar dari kartunya diperkecil, jadi tingginya ikut mengecil
-    if (l.H * (lebar ? Math.min(1, lebar / l.W) : 1) <= tinggi) return { o, l };
-    if (!pilih || l.H < pilih.l.H) pilih = { o, l };
+    if (r.l.H * (lebar ? Math.min(1, lebar / r.l.W) : 1) <= tinggi) return r;
+    if (!pilih || r.l.H < pilih.l.H) pilih = r;
   }
   return pilih;
 }
@@ -12426,7 +12463,7 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
   // Di HP arahnya sama dengan desktop, dari kiri ke kanan. Kanvasnya lebih lebar dari layar supaya hurufnya terbaca, jadi digeser ke samping.
   // Ringkas menggabung tahap dan langsung muat selebar layar.
   const padat = isMobile && !!m.padat, nc = Math.max(...m.N.map(x => x.c)) + 1;
-  const lsKey = ['avn_sankey_susunan', code || 'DEFAULT', isMobile ? 'hp' : 'desktop', FCH.snkB, _skViewMode].join('_');
+  const lsKey = ['avn_sankey_susunan2', code || 'DEFAULT', isMobile ? 'hp' : 'desktop', FCH.snkB, _skViewMode].join('_');
   const kunciGeser = lsKey;
   // Tinggi HP sementara; Detail di kartu disetel ulang di bawah begitu tinggi kartunya diketahui
   const susun = tinggi => isMobile ? _skSusun(m, padat ? 'ringkas' : 'hp', tinggi) : _skSusun(m, 'desktop', tinggi, opts.isFullscreen ? window.innerWidth - 20 : container.clientWidth || 1200);
@@ -12713,10 +12750,11 @@ function _skMountInteractiveCanvas(container, m, code, opts) {
     if (isMobile) { container.querySelector('.sk-petunjuk')?.remove(); tahuGeser(3); requestAnimationFrame(gulirTepi); }
   };
   const pindahkan = () => {
-    const pt = svgPoint(dragTitik.clientX, dragTitik.clientY), x = dragNode, ujung = !layout.outs[x.id], atas = ujung ? 2 : (layout.baris(x).length * 13.5 + 14) * layout.fs + layout.sela;
-    const jepit = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v)), lebar = layout.tw(x) + 8;
-    x.x = jepit(pt.x - dragOff.x, 2, layout.W - layout.nw - (ujung ? lebar : 4));
-    x.y = jepit(pt.y - dragOff.y, atas, layout.H - x.h - 2);
+    // Batang dan labelnya tetap di dalam kanvas
+    const pt = svgPoint(dragTitik.clientX, dragTitik.clientY), x = dragNode, r = _skLabel(layout, x), jepit = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
+    const kiri = Math.max(0, x.x - r.x0) + 2, kanan = Math.max(layout.nw, r.x1 - x.x) + 2, atas = Math.max(0, x.y - r.y0) + 2, bawah = Math.max(x.h, r.y1 - x.y) + 2;
+    x.x = jepit(pt.x - dragOff.x, kiri, layout.W - kanan);
+    x.y = jepit(pt.y - dragOff.y, atas, layout.H - bawah);
     perbaruiGeser();
   };
   const gulirTepi = () => {
