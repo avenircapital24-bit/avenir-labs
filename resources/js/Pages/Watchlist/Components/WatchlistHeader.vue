@@ -5,7 +5,7 @@
 <template>
     <div class="phead">
         <div>
-            <div class="ptitle">Watchlist <span class="star">☆</span></div>
+            <div class="ptitle">Technical Labs <span class="star">☆</span></div>
             <div class="psub">Avenir Research · Screener Harian Bursa Efek Indonesia</div>
         </div>
         <div class="pright">

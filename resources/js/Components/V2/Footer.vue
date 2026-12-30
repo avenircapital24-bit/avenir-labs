@@ -73,7 +73,7 @@ const year = new Date().getFullYear();
                 <Link href="/desk-brief" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-brand-link">Desk Brief</Link>
             </li>
             <li>
-                <Link href="/desk-brief/watchlist" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-brand-link">Watchlist</Link>
+                <Link href="/desk-brief/watchlist" rel="nofollow" class="transition-colors duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:text-brand-link">Technical Labs</Link>
             </li>
           </ul>
         </div>

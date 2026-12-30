@@ -228,6 +228,6 @@ class MenuEodTest extends CmsTestCase
     public function test_kegagalan_proses_lanjutan_sampai_ke_layar(): void
     {
         Artisan::shouldReceive('call')->andThrow(new \RuntimeException('Memori habis'));
-        $this->lakukan('eod.watchlist')->assertStatus(409)->assertJson(['pesan' => 'Gagal memproses Watchlist: Memori habis']);
+        $this->lakukan('eod.watchlist')->assertStatus(409)->assertJson(['pesan' => 'Gagal memproses Technical Labs: Memori habis']);
     }
 }

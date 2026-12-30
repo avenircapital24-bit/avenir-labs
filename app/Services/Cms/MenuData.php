@@ -24,7 +24,7 @@ class MenuData
     public const PERAWATAN = [
         'maint_home' => 'Beranda', 'maint_katalog' => 'Katalog riset', 'maint_artikel' => 'Artikel', 'maint_news' => 'Berita', 'maint_emiten' => 'Emiten', 'maint_ki_brief' => 'KI Brief', 'maint_disclosure' => 'Keterbukaan informasi',
         'maint_tentang' => 'Tentang', 'maint_mitra' => 'Mitra', 'maint_langganan' => 'Langganan', 'maint_desk_brief' => 'Desk Brief', 'maint_smart_money' => 'Smart Money', 'maint_event_radar' => 'Event Radar', 'maint_sector_rotation' => 'Rotasi sektor',
-        'maint_ownership_intel' => 'Ownership', 'maint_terminal' => 'Terminal', 'maint_watchlist' => 'Watchlist',
+        'maint_ownership_intel' => 'Ownership', 'maint_terminal' => 'Terminal', 'maint_watchlist' => 'Technical Labs',
     ];
 
     /** Setelan yang boleh dikirim ke browser. Kunci API sengaja tidak ada di sini. */

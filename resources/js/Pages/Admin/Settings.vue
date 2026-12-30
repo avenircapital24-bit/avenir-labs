@@ -682,7 +682,7 @@ const submit = () => {
               <!-- Watchlist -->
               <div class="p-4 rounded-xl bg-[#090b0a] border border-emerald-950/40 flex items-center justify-between">
                 <div>
-                  <h4 class="text-sm font-bold text-slate-200">Watchlist</h4>
+                  <h4 class="text-sm font-bold text-slate-200">Technical Labs</h4>
                   <p class="text-xxs text-slate-500">Market screener & personal watchlist (/watchlist)</p>
                 </div>
                 <label class="relative inline-flex items-center cursor-pointer">

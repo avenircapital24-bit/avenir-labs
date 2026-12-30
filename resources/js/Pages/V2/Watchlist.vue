@@ -12,7 +12,7 @@ const props = defineProps({
 </script>
 
 <template>
-  <Head title="Watchlist">
+  <Head title="Technical Labs">
     <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
   </Head>
   <PublicLayout active="watchlist">

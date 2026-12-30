@@ -8,6 +8,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use App\Models\Ticker;
 use App\Models\Watchlist as UserWatchlistModel;
+use App\Services\WatchlistV3\WatchlistStore;
 
 class WatchlistController extends Controller
 {
@@ -17,6 +18,11 @@ class WatchlistController extends Controller
      */
     public function index(Request $request): Response
     {
+        // ?lama=1 membuka halaman sebelumnya, untuk membandingkan atau bila versi baru bermasalah.
+        if (!$request->boolean('lama') && WatchlistStore::dipakai()) {
+            return Inertia::render('V2/WatchlistV3', WatchlistV3Controller::props(app(WatchlistStore::class)->meta()));
+        }
+
         $jsonPath = storage_path('app/watchlist_latest.json');
         $requestedDate = $request->validate(['date' => 'sometimes|required|date_format:Y-m-d'])['date'] ?? null;
         $mtime = File::exists($jsonPath) ? File::lastModified($jsonPath) : 0;

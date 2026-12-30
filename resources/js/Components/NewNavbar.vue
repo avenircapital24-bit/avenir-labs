@@ -89,7 +89,7 @@ const requestAuth = (tab = 'login') => {
         <div class="new-tool-links">
           <span>MARKET INTELLIGENCE</span>
           <a href="/dashboard-makro/domestik" rel="nofollow" :aria-current="active === 'desk-brief' ? 'page' : undefined">Dashboard Makro</a>
-          <Link href="/desk-brief/watchlist" rel="nofollow" :aria-current="active === 'watchlist' ? 'page' : undefined">Watchlist BEI</Link>
+          <Link href="/desk-brief/watchlist" rel="nofollow" :aria-current="active === 'watchlist' ? 'page' : undefined">Technical Labs</Link>
           <Link href="/desk-brief/ownership-intelligence" rel="nofollow" :aria-current="active === 'ownership' ? 'page' : undefined">Ownership</Link>
           <Link href="/avenir-terminal" rel="nofollow" :aria-current="active === 'terminal' ? 'page' : undefined">Terminal</Link>
         </div>
@@ -103,7 +103,7 @@ const requestAuth = (tab = 'login') => {
       <div class="new-mobile-label">MARKET INTELLIGENCE</div>
       <a href="/dashboard-makro/domestik" rel="nofollow" :aria-current="active === 'desk-brief' ? 'page' : undefined" @click="menuOpen = false">Dashboard Makro — Domestik</a>
       <a href="/dashboard-makro/global" rel="nofollow" @click="menuOpen = false">Dashboard Makro — Global</a>
-      <Link href="/desk-brief/watchlist" rel="nofollow" :aria-current="active === 'watchlist' ? 'page' : undefined" @click="menuOpen = false">Watchlist BEI</Link>
+      <Link href="/desk-brief/watchlist" rel="nofollow" :aria-current="active === 'watchlist' ? 'page' : undefined" @click="menuOpen = false">Technical Labs</Link>
       <Link href="/desk-brief/ownership-intelligence" rel="nofollow" :aria-current="active === 'ownership' ? 'page' : undefined" @click="menuOpen = false">Ownership Intelligence</Link>
       <Link href="/avenir-terminal" rel="nofollow" :aria-current="active === 'terminal' ? 'page' : undefined" @click="menuOpen = false">Terminal</Link>
       <div class="new-mobile-label">PERUSAHAAN</div>

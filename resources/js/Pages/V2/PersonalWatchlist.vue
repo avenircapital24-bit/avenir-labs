@@ -8,7 +8,7 @@ defineProps({
 </script>
 
 <template>
-  <PublicLayout active="watchlist">
+  <PublicLayout active="watchlist-saya">
     <section
       aria-label="Personal Watchlist"
       class="mx-auto min-w-0 w-full max-w-[1440px] overflow-x-clip border-x border-brand-border bg-brand-paper text-brand-ink"

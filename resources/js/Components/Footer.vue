@@ -72,7 +72,7 @@ import { Link } from '@inertiajs/vue3';
               <li><Link href="/desk-brief" rel="nofollow" class="hover:text-emerald-400 transition-colors">Desk Brief</Link></li>
               <li><Link href="/desk-brief/ownership-intelligence" rel="nofollow" class="hover:text-emerald-400 transition-colors">Ownership Intel</Link></li>
               <li><Link href="/desk-brief/terminal" rel="nofollow" class="hover:text-emerald-400 transition-colors">Avenir Terminal</Link></li>
-              <li><Link href="/desk-brief/watchlist" rel="nofollow" class="hover:text-emerald-400 transition-colors">Watchlist</Link></li>
+              <li><Link href="/desk-brief/watchlist" rel="nofollow" class="hover:text-emerald-400 transition-colors">Technical Labs</Link></li>
             </ul>
           </div>
 

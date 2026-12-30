@@ -178,3 +178,11 @@ Schedule::command('terminal:periksa-data')
     ->when(fn () => \App\Console\Commands\PeriksaDataTerminalCommand::perlu())
     ->withoutOverlapping(15)
     ->runInBackground();
+
+// 13. Halaman Technical Labs dihitung ulang sesudah watchlist:calculate (19.15, impor EOD, tombol admin) atau sesudah cara menghitungnya berubah.
+// Menunggu kalau situs sedang dibangun, memori kurang, atau perintah data lain sedang jalan.
+Schedule::command('watchlist:build-v3 --otomatis')
+    ->everyMinute()
+    ->when(fn () => app(\App\Services\WatchlistV3\WatchlistStore::class)->perlu())
+    ->withoutOverlapping(30)
+    ->runInBackground();

@@ -24,9 +24,19 @@ class CalculateWatchlistCommand extends Command
     protected $description = 'Menjalankan Python Engine untuk mengkalkulasi 29 Screener Watchlist Harian & mengisi DB outcome';
 
     /**
-     * Jalankan console command.
+     * Jalankan console command. Hasil di sini masih dipakai Order Desk, rekap konsensus, dan halaman lama.
+     * Halaman Technical Labs diantrekan sesudahnya, berhasil atau tidak, dan dikerjakan penjadwal begitu server lengang.
      */
     public function handle()
+    {
+        try {
+            return $this->hitung();
+        } finally {
+            app(\App\Services\WatchlistV3\WatchlistStore::class)->antre();
+        }
+    }
+
+    private function hitung(): int
     {
         $this->info('Membangun dataset _UNI dari database stock_prices...');
         $this->buildDynamicUniJson();

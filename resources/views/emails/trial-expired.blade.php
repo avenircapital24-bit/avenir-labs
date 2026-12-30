@@ -139,7 +139,7 @@
                                             </tr>
                                             <tr>
                                                 <td style="padding: 6px 0; font-size: 13px; color: #cbd5e1; border-bottom: 1px solid #27382e;">
-                                                    <strong style="color: #38bdf8;">• Paket Pro:</strong> Desk Brief Harian, Ownership Intelligence, Avenir Terminal, & Watchlist
+                                                    <strong style="color: #38bdf8;">• Paket Pro:</strong> Desk Brief Harian, Ownership Intelligence, Avenir Terminal, & Technical Labs
                                                 </td>
                                             </tr>
                                             <tr>

@@ -252,13 +252,13 @@ class Eod extends Modul
 
     public function terminal(Request $r): void
     {
-        $this->balasan['pesan'] = 'Data Terminal dan Watchlist selesai dibangun ulang';
+        $this->balasan['pesan'] = 'Data Terminal selesai dibangun ulang, Technical Labs masuk antrean';
         $this->lama(EodUploadController::class, 'rebuildTerminalDataset');
     }
 
     public function watchlist(): void
     {
-        $this->balasan['pesan'] = 'Screener Watchlist selesai dihitung ulang';
+        $this->balasan['pesan'] = 'Technical Labs masuk antrean hitung ulang';
         $this->lama(EodUploadController::class, 'recalculateWatchlist');
     }
 

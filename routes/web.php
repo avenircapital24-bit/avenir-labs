@@ -203,13 +203,19 @@ Route::get('/desk-brief/ownership-intelligence-mockup', [\App\Http\Controllers\D
     ->middleware(['auth', 'verified', 'premium:ownership'])
     ->name('desk-brief.ownership-mockup');
 
-// Menu ke-4 Market Intelligence: Watchlist Screener Harian BEI (29 Strategi)
+// Menu Technical Labs (dulu Watchlist). Alamat dan nama akses premium tetap memakai watchlist
 Route::get('/desk-brief/watchlist', [\App\Http\Controllers\WatchlistController::class, 'index'])
     ->middleware(['auth', 'verified', 'premium:watchlist'])
     ->name('desk-brief.watchlist');
 Route::get('/api/watchlist/stock/{symbol}', [\App\Http\Controllers\WatchlistController::class, 'showStock'])
     ->middleware(['auth', 'verified', 'premium:watchlist'])
     ->name('watchlist.api.stock');
+Route::middleware(['auth', 'verified', 'premium:watchlist'])->prefix('/api/watchlist')->name('watchlist.v3.')->group(function () {
+    Route::post('/ai-assist', [\App\Http\Controllers\WatchlistV3Controller::class, 'analis'])->name('analis');
+    Route::get('/v3/data/{bagian}', [\App\Http\Controllers\WatchlistV3Controller::class, 'data'])->whereIn('bagian', ['ai', 'investing', 'picks'])->name('data');
+    Route::get('/v3/{jenis}/{tanggal}', [\App\Http\Controllers\WatchlistV3Controller::class, 'harian'])->whereIn('jenis', ['hari', 'tesis'])->where('tanggal', '\d{4}-\d{2}-\d{2}')->name('harian');
+    Route::get('/v3/saham/{symbol}', [\App\Http\Controllers\WatchlistV3Controller::class, 'saham'])->where('symbol', '[A-Za-z]{4}')->name('saham');
+});
 
 Route::middleware(['auth', 'verified', 'premium:ownership'])->group(function () {
     Route::get('/desk-brief/ownership-intelligence/data', [\App\Http\Controllers\Admin\OwnershipController::class, 'getOwnershipData'])->name('desk-brief.ownership.public-data');

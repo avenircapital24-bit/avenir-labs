@@ -517,7 +517,7 @@ watch(
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                 </tr>
                 <tr>
-                  <td class="p-4 text-slate-200 font-medium">Watchlist Saham</td>
+                  <td class="p-4 text-slate-200 font-medium">Technical Labs</td>
                   <td class="p-4 text-center text-slate-500 font-bold">—</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>
                   <td class="p-4 text-center text-emerald-400 text-lg font-bold">✓</td>

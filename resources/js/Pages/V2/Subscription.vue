@@ -173,7 +173,7 @@ const comparisonRows = [
   { label: 'Berita & Artikel Premium', gratis: false, pro: true, platinum: true, highlight: false },
   { label: 'Riset (Katalog Riset)', gratis: false, pro: true, platinum: true, highlight: false },
   { label: 'Desk Brief', gratis: false, pro: true, platinum: true, highlight: false },
-  { label: 'Watchlist', gratis: false, pro: true, platinum: true, highlight: false },
+  { label: 'Technical Labs', gratis: false, pro: true, platinum: true, highlight: false },
   { label: 'Terminal', gratis: false, pro: false, platinum: true, highlight: true },
   { label: 'Ownership', gratis: false, pro: false, platinum: true, highlight: true },
 ];
@@ -192,10 +192,10 @@ const featureCards = [
     cta: 'Lihat Desk Brief',
   },
   {
-    title: 'Watchlist',
+    title: 'Technical Labs',
     desc: 'Konsensus Screener dan daftar saham tersaring untuk mempersempit pilihan. Bukan sinyal transaksi otomatis.',
     href: '/desk-brief/watchlist',
-    cta: 'Lihat Watchlist',
+    cta: 'Lihat Technical Labs',
   },
   {
     title: 'Terminal · Finansial',
@@ -473,7 +473,7 @@ onBeforeUnmount(() => {
             <li>Berita Premium dan Artikel Premium</li>
             <li>Riset: katalog laporan dan tesis emiten</li>
             <li>Desk Brief: kondisi pasar dan rotasi sektor</li>
-            <li>Watchlist: Konsensus Screener</li>
+            <li>Technical Labs: Konsensus Screener</li>
           </ul>
           <button
             type="button"

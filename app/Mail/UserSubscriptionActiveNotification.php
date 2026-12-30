@@ -60,7 +60,7 @@ class UserSubscriptionActiveNotification extends Mailable
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/watchlist');
             $this->features = [
-                'Akses Basic & Pro' => 'Katalog Riset Ekuitas, Artikel Premium, Market News, Desk Brief, Ownership Intelligence, Terminal & Watchlist',
+                'Akses Basic & Pro' => 'Katalog Riset Ekuitas, Artikel Premium, Market News, Desk Brief, Ownership Intelligence, Terminal & Technical Labs',
                 'WhatsApp Group Premium' => 'Grup diskusi privat eksklusif bersama analis & member VIP',
                 'Monthly Exclusive Webinar' => 'Sesi webinar interaktif bulanan khusus member Platinum',
             ];
@@ -69,14 +69,14 @@ class UserSubscriptionActiveNotification extends Mailable
             $this->tierBadge = 'PRO';
             $isYearly = str_contains($idLower, 'tahun') || $durationDays >= 300 || str_ends_with($this->packageId, '_tahun');
             $this->packageName = $isYearly ? 'Avenir Pro (Tahunan)' : 'Avenir Pro (Bulanan)';
-            $this->highlightText = 'Selamat! Paket Pro Anda telah aktif. Anda dapat langsung memantau Desk Brief, Ownership Intelligence, Avenir Terminal, dan Watchlist.';
+            $this->highlightText = 'Selamat! Paket Pro Anda telah aktif. Anda dapat langsung memantau Desk Brief, Ownership Intelligence, Avenir Terminal, dan Technical Labs.';
             $this->ctaLabel = 'Mulai Akses Riset Sekarang';
             $this->dashboardUrl = $dashboardUrl ?: url('/desk-brief');
             $this->features = [
                 'Desk Brief' => 'Ringkasan harian pasar modal & analisis arus dana asing (foreign flow)',
                 'Ownership Intelligence' => 'Data struktur pemegang saham & pergerakan institusi',
                 'Avenir Terminal' => 'Visualisasi data & terminal interaktif pasar modal',
-                'Watchlist' => 'Pemantauan emiten pilihan & sinyal teknikal/fundamental',
+                'Technical Labs' => 'Screener harian & sinyal teknikal/fundamental',
             ];
         } else {
             $this->tier = 'basic';

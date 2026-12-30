@@ -3,14 +3,14 @@
   Halaman Utama Fitur Watchlist Screener 1:1 Avenir-Watchlist-8.html
 -->
 <template>
-    <Head v-if="!bare" title="Watchlist Screener BEI" />
+    <Head v-if="!bare" title="Technical Labs" />
     <Head v-if="!bare">
         <meta name="description" content="Screener harian saham Bursa Efek Indonesia (BEI) berbasis 29 strategi teknikal dan fundamental laporan keuangan kuartalan oleh Avenir Research." />
     </Head>
 
     <component
         :is="bare ? 'div' : AppLayout"
-        :title="bare ? undefined : 'Watchlist Screener Harian BEI · Avenir Research'"
+        :title="bare ? undefined : 'Technical Labs · Avenir Research'"
     >
         <div class="page-container watchlist-page">
             <!-- Header Section -->
@@ -32,10 +32,10 @@
                     <button :class="{ on: currentMode === 'investing' }" @click="switchMode('investing')">Investing</button>
                 </div>
 
-                <div v-if="dateLoading" class="arsip" role="status">Memuat Watchlist {{ pendingDate }}…</div>
+                <div v-if="dateLoading" class="arsip" role="status">Memuat data {{ pendingDate }}…</div>
                 <div v-else-if="dateError" class="arsip" role="alert">{{ dateError }}</div>
                 <div v-if="!dateLoading && watchlist?.status === 'unavailable'" class="arsip" role="status">
-                    Data Watchlist{{ selectedDate ? ` tanggal ${selectedDate}` : '' }} belum tersedia.
+                    Data{{ selectedDate ? ` tanggal ${selectedDate}` : '' }} belum tersedia.
                 </div>
                 <div v-else-if="!dateLoading && currentMode === 'investing' && !currentSectionsData.length" class="arsip" role="status">
                     Data Investing tanggal {{ selectedDate }} belum tersedia.
@@ -172,7 +172,7 @@ const handleChangeDate = (newDate) => {
             activeSection.value = 'all';
         },
         onFinish: () => {
-            if (!loaded) dateError.value = `Gagal memuat Watchlist ${newDate}. Silakan coba lagi.`;
+            if (!loaded) dateError.value = `Gagal memuat data ${newDate}. Silakan coba lagi.`;
             pendingDate.value = '';
         },
     });
@@ -244,7 +244,7 @@ const handleShare = () => {
         Swal.fire({
             icon: 'success',
             title: 'Tautan Disalin!',
-            text: 'Link Avenir Watchlist telah disalin ke clipboard.',
+            text: 'Tautan Technical Labs telah disalin ke clipboard.',
             timer: 2000,
             showConfirmButton: false,
         });

@@ -477,9 +477,9 @@ class EodUploadController extends Controller
     {
         try {
             \Illuminate\Support\Facades\Artisan::call('watchlist:calculate');
-            return back()->with('success', 'Kalkulasi 29 Screener Watchlist berhasil diperbarui!');
+            return back()->with('success', 'Technical Labs masuk antrean hitung ulang.');
         } catch (\Throwable $e) {
-            return back()->with('error', 'Gagal memproses Watchlist: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses Technical Labs: ' . $e->getMessage());
         }
     }
 
@@ -568,8 +568,8 @@ class EodUploadController extends Controller
                 'status' => 'Active',
             ],
             [
-                'name' => 'Watchlist Intelligence',
-                'route_path' => '/watchlist',
+                'name' => 'Technical Labs',
+                'route_path' => '/desk-brief/watchlist',
                 'badge' => '29 Screener Otomatis',
                 'description' => 'Disupply langsung untuk kalkulasi 29 screener otomatis (Spike Volume, Net Foreign Accumulation, PER/PBV Valuation, 52-W Range).',
                 'status' => 'Active',
@@ -889,7 +889,7 @@ class EodUploadController extends Controller
                 Log::warning("Rebuild Watchlist in rebuildTerminalDataset warning: " . $wErr->getMessage());
             }
 
-            return back()->with('success', 'Dataset Avenir Terminal & Watchlist Screener berhasil dibangun ulang 100% dari Database Excel!');
+            return back()->with('success', 'Dataset Avenir Terminal & Technical Labs berhasil dibangun ulang 100% dari Database Excel!');
         } catch (\Throwable $e) {
             Log::error("rebuildTerminalDataset error: " . $e->getMessage());
             return back()->with('error', 'Gagal membangun ulang dataset Terminal: ' . $e->getMessage());

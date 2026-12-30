@@ -509,12 +509,12 @@ const handleActivateTrial = () => {
             </article>
 
             <article>
-              <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80" alt="Watchlist BEI" width="900" height="500" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80" alt="Technical Labs" width="900" height="500" loading="lazy" />
               <div>
                 <p class="tag">SCREENER HARIAN</p>
-                <h3>Watchlist BEI</h3>
+                <h3>Technical Labs</h3>
                 <p>Screener harian untuk menghubungkan momentum harga dengan margin of safety fundamental.</p>
-                <Link href="/desk-brief/watchlist" rel="nofollow">Buka watchlist</Link>
+                <Link href="/desk-brief/watchlist" rel="nofollow">Buka Technical Labs</Link>
               </div>
             </article>
 

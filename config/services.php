@@ -140,4 +140,21 @@ return [
         'folder_drive' => env('LAPKEU_FOLDER_DRIVE', '1TkEk-L7fojL1fObJ6SyT9JptbfLLJqvF'),
     ],
 
+    // Halaman Technical Labs (alamatnya tetap /desk-brief/watchlist)
+    'watchlist' => [
+        // 3 = halaman yang membaca database. 2 = kembali ke halaman lama, tanpa memasang ulang kode.
+        'versi' => (int) env('WATCHLIST_VERSI', 3),
+        // true: tab Tesis & Forecast hanya menampilkan "segera".
+        'tesis_coming_soon' => filter_var(env('WATCHLIST_TESIS_COMING_SOON', false), FILTER_VALIDATE_BOOLEAN),
+        // Analis AI di tab AI Screener. Tiap pertanyaan memakai kunci DATADUNIA_API_KEY atau GEMINI_API_KEY yang berbayar.
+        'analis_ai' => filter_var(env('WATCHLIST_ANALIS_AI', false), FILTER_VALIDATE_BOOLEAN),
+        // Aturan simulasi Avenir Picks. Mengubah salah satunya membuat buku trade baru dengan nomor versi berikutnya.
+        'picks' => [
+            // Harga pertama yang dibaca. Simulasi selalu mulai 3 Jan 2025.
+            'riwayat_sejak' => env('WATCHLIST_PICKS_RIWAYAT_SEJAK', '2025-01-02'),
+            // false: hari suspensi (volume nol) dilewati. true: ikut dihitung di ATR dan SL.
+            'hitung_suspensi' => filter_var(env('WATCHLIST_PICKS_HITUNG_SUSPENSI', false), FILTER_VALIDATE_BOOLEAN),
+        ],
+    ],
+
 ];

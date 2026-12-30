@@ -92,7 +92,7 @@ const primaryLinks = [
       { label: 'Global Macro Monitor', href: '/dashboard-makro/global', icon: Globe },
     ],
   },
-  { label: 'Watchlist', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow' },
+  { label: 'Technical Labs', href: '/desk-brief/watchlist', key: 'watchlist', rel: 'nofollow' },
   { label: 'Ownership', href: '/desk-brief/ownership-intelligence', key: 'ownership', rel: 'nofollow' },
   { label: 'Terminal', href: '/avenir-terminal', key: 'terminal', rel: 'nofollow' },
 ];

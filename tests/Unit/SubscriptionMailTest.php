@@ -87,7 +87,7 @@ class SubscriptionMailTest extends TestCase
         $this->assertStringContainsString('Desk Brief', $rendered);
         $this->assertStringContainsString('Ownership Intelligence', $rendered);
         $this->assertStringContainsString('Avenir Terminal', $rendered);
-        $this->assertStringContainsString('Watchlist', $rendered);
+        $this->assertStringContainsString('Technical Labs', $rendered);
         $this->assertStringContainsString('Mulai Akses Riset Sekarang', $rendered);
         $this->assertStringContainsString('alt="Research Avenir"', $rendered);
         $this->assertStringContainsString('Email ini dikirim otomatis ke hasan@example.com.', $rendered);

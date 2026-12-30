@@ -1,7 +1,7 @@
 /* ================= Order Desk =================
-   Catatan portofolio Avenir Picks dan Avenir Investing yang tampil di halaman Watchlist. Nggak ada order yang dikirim ke broker.
+   Catatan portofolio Avenir Picks dan Avenir Investing yang tampil di versi lama halaman Technical Labs (?lama=1). Halaman yang sekarang memakai simulasi otomatis. Nggak ada order yang dikirim ke broker.
    Rumusnya di orderdesk-hitung.js. Usulan Avenir Picks dihitung mesin yang sama dengan halaman Watchlist, di browser ini. */
-const OD_NAMA = { picks: 'Avenir Picks', invest: 'Avenir Investing' }, OD_SITUS = { picks: '/desk-brief/watchlist#avenir-picks', invest: '/desk-brief/watchlist#avenir-investing' };
+const OD_NAMA = { picks: 'Avenir Picks', invest: 'Avenir Investing' }, OD_SITUS = { picks: '/desk-brief/watchlist?lama=1#avenir-picks', invest: '/desk-brief/watchlist?lama=1#avenir-investing' };
 S.pf = load('pf') === 'invest' ? 'invest' : 'picks';
 const OD = { st: '', asof: null, pasar: null, galat: '', kirim: new Set() };
 let odMemo = {};
@@ -43,16 +43,16 @@ function odSimpanRencana() {
 const odTunggu = () => OD.st === 'gagal' ? empty('Usulannya belum bisa dihitung', esc(OD.galat), B(ic('sync') + 'Coba lagi', 'odmesin')) : `<div class="rangka" role="status" aria-label="Menghitung konsensus"><div class="isi">${'<i class="g"></i>'.repeat(4)}</div></div>`;
 const odBelum = m => m.usulan.filter(u => !u.pend);
 KEL.orderdesk = {
-  label: 'Order Desk', ket: 'Catatan portofolio Avenir Picks dan Avenir Investing yang dilihat member di Watchlist. Nggak ada order yang dikirim ke broker.',
+  label: 'Order Desk', ket: 'Catatan portofolio Avenir Picks dan Avenir Investing yang tampil di versi lama Technical Labs. Halaman yang dilihat member sekarang memakai simulasi otomatis. Nggak ada order yang dikirim ke broker.',
   judul() { const m = od(), n = m.p.antre.length, u = odBelum(m).length; return !m.p.seeded ? `${OD_NAMA[m.pf]} belum dimulai` : n ? `${n} order masih antre` : !m.d.asof ? 'Data harganya belum ada' : !m.siap ? OD_NAMA[m.pf] : u ? `${u} usulan belum dieksekusi` : 'Nggak ada usulan yang perlu dieksekusi'; },
   samping: () => pilihan('odpf', S.pf, Object.entries(OD_NAMA).map(([k, n]) => [k, n.replace('Avenir ', '')]), v => 'odpf:' + v, { l: 'Portofolio', daftar: !wide() }),
-  alat: () => keluar(OD_SITUS[S.pf], 'Lihat di Watchlist') + B(ic('plus') + 'Buat order', 'open:order:baru', 'main'),
+  alat: () => keluar(OD_SITUS[S.pf], 'Lihat di versi lama') + B(ic('plus') + 'Buat order', 'open:order:baru', 'main'),
   angka() {
     const { p, picks, g, d, cfg } = od(), r = p.nav - p.modal;
     return [['Nilai portofolio', rp(p.nav), `${odNaik(p.modal > 0 ? r / p.modal * 100 : 0, v => odPersen(v, 2))}, ${sg(r, rp)} dari modal ${rp(p.modal)}`], ['Kas bebas', rp(p.freeCash), p.dipesan ? `kas ${rp(p.cash)}, ${rp(p.dipesan)} dipesan order antre` : p.cash < 0 ? `<span class="down">kasnya ${rp(p.cash)}</span>` : 'nggak ada yang dipesan'],
       ['Porsi saham', odPersen(p.equityPct), `${p.holdings.length} emiten, ${picks ? g ? `target ${nf(g.exposure)}%` : `batas ${nf(cfg.cap)}% per saham` : `batas ${nf(cfg.cap)}% per saham`}`], ['Laba berjalan', odNaik(p.floating, rp), `sudah direalisasi ${odNaik(p.realized, rp)}`]];
   },
-  atas() { const m = od(); return m.p.seeded ? '' : grid(sec(`Mulai ${OD_NAMA[m.pf]}`, 'Portofolionya baru tampil di Watchlist setelah dimulai.', odPilihMulai(m))); },
+  atas() { const m = od(); return m.p.seeded ? '' : grid(sec(`Mulai ${OD_NAMA[m.pf]}`, 'Portofolionya baru tampil di versi lama Technical Labs setelah dimulai.', odPilihMulai(m))); },
   bagian() {
     const m = od(), p = m.p;
     return {
@@ -130,7 +130,7 @@ const odDetail = x => { const k = x.src === OD_KONEKTOR, antre = x.status === 'a
 
 /* ---------- Akibatnya di situs ----------
    Halaman Watchlist menghitung sampai penutupan terakhir. Yang tanggalnya sesudah itu baru ikut setelah data penutupannya masuk. */
-const odKapan = tgl_ => { const { d, p, pf } = od(); return !p.seeded ? `${OD_NAMA[pf]} belum dimulai, jadi belum tampil di Watchlist.` : tgl_ <= d.asof ? 'Kas, posisi, dan nilai portofolio di halaman Watchlist langsung berubah.' : `Ordernya langsung tercatat, dan posisi di halaman Watchlist berubah setelah data penutupan ${odTgl(tgl_)} masuk.`; };
+const odKapan = tgl_ => { const { d, p, pf } = od(); return !p.seeded ? `${OD_NAMA[pf]} belum dimulai, jadi belum tampil di versi lama Technical Labs.` : tgl_ <= d.asof ? 'Kas, posisi, dan nilai portofolio di versi lama Technical Labs langsung berubah.' : `Ordernya langsung tercatat, dan posisi di versi lama Technical Labs berubah setelah data penutupan ${odTgl(tgl_)} masuk.`; };
 const OD_URUNG = 'Bisa diurungkan selama belum ada tindakan lain di portofolio ini.', odOrder = r => od().d.order.find(o => o.id === r);
 const odGanti = o => { const l = od().d.order, i = l.findIndex(x => x.id === o.id); if (i >= 0) l[i] = o; else l.unshift(o); };
 const odIsi = u => ({ pf: S.pf, side: u.side, s: u.s, type: u.type, px: u.px, lot: u.lot, sl: u.sl || null, tp: u.tp || null, date: u.date, signal: od().d.asof, src: u.src, note: u.note || null });
@@ -152,7 +152,7 @@ YAKIN['od.usul'] = r => {
     tombol: satu ? 'Eksekusi' : `Eksekusi ${l.length} order`, c: 'main',
     lakukan: () => satu ? change('order.create', odDariUsul(satu), `${odSisi(satu.side)} ${nf(satu.lot)} lot ${satu.s} tercatat`, 'Order Desk', ref => odGanti(ref.order)) : change('order.batch', { order: l.map(odDariUsul) }, `${l.length} order tercatat`, 'Order Desk', ref => { for (const o of ref.order) odGanti(o); lst('odusulan').sel.clear(); }).then(odKePosisi) };
 };
-YAKIN['od.batal'] = r => { const x = odOrder(r); return x?.status === 'antre' && { judul: 'Batalkan order ini?', isi: `${odSisi(x.side)} ${nf(x.lot)} lot <b>${esc(x.s)}</b> di ${nf(x.px)}. ${x.side === 'B' ? 'Kas yang dipesan balik jadi kas bebas, juga di halaman Watchlist.' : 'Lotnya balik bisa dijual.'} ${OD_URUNG}`, tombol: 'Batalkan order', lakukan: () => change('order.cancel', { id: r }, `Order ${x.s} dibatalkan`, 'Order Desk', ref => odGanti(ref.order)) }; };
+YAKIN['od.batal'] = r => { const x = odOrder(r); return x?.status === 'antre' && { judul: 'Batalkan order ini?', isi: `${odSisi(x.side)} ${nf(x.lot)} lot <b>${esc(x.s)}</b> di ${nf(x.px)}. ${x.side === 'B' ? 'Kas yang dipesan balik jadi kas bebas, juga di versi lama Technical Labs.' : 'Lotnya balik bisa dijual.'} ${OD_URUNG}`, tombol: 'Batalkan order', lakukan: () => change('order.cancel', { id: r }, `Order ${x.s} dibatalkan`, 'Order Desk', ref => odGanti(ref.order)) }; };
 YAKIN['od.buka'] = r => { const x = odOrder(r), isi_ = x?.status === 'isi'; return x && x.status !== 'antre' && x.src !== OD_KONEKTOR && { judul: 'Kembalikan ke antrean?', isi: `${odSisi(x.side)} ${nf(x.lot)} lot <b>${esc(x.s)}</b>. ${isi_ ? `Catatan terisinya dihapus. ${x.side === 'B' ? 'Sahamnya keluar dari posisi, dan kasnya dipesan buat order ini.' : 'Sahamnya balik ke posisi, dan hasil jualnya hilang.'} ${odKapan(x.fillDate || x.date)}` : 'Kalau order beli, kasnya dipesan lagi.'} ${OD_URUNG}`, tombol: 'Kembalikan', c: isi_ ? 'bad' : 'main', lakukan: () => change('order.reopen', { id: r }, `Order ${x.s} balik ke antrean`, 'Order Desk', ref => odGanti(ref.order)) }; };
 F.odisi = {
   ambil: r => { const x = odOrder(r); return x?.status === 'antre' && x.src !== OD_KONEKTOR ? x : null; }, judul: x => `${odSisi(x.side)} ${esc(x.s)} sudah terisi`, tombol: 'Tandai terisi', pesan: x => `${odKapan(x.date)} Sisa lot yang nggak terisi nggak ikut tercatat.`,
@@ -161,7 +161,7 @@ F.odisi = {
 };
 YAKIN['od.mulai'] = dari => {
   const m = od(); if (m.p.seeded || !m.d.asof) return; const x = dari === 'model' ? odModel(m) : { date: m.d.asof, cash: m.cfg.modal, hold: [], navs: [], start: m.d.asof, nav: m.cfg.modal }; if (!x) return;
-  return { judul: `Mulai ${OD_NAMA[m.pf]} ${dari === 'model' ? 'dari model' : 'kosong'}?`, isi: `Portofolionya langsung tampil di halaman Watchlist, dan dari situ posisinya cuma berubah lewat order di sini. ${OD_URUNG} Setelah ada order, titik mulainya nggak bisa diganti lagi.`, fakta: [['Per tanggal', odTgl(x.date)], ['Saham', x.hold.length ? `${x.hold.length} emiten` : 'Belum ada'], ['Kas', rpx(x.cash)], ['Nilai portofolio', rpx(x.nav)]], tombol: 'Mulai', c: 'main',
+  return { judul: `Mulai ${OD_NAMA[m.pf]} ${dari === 'model' ? 'dari model' : 'kosong'}?`, isi: `Portofolionya langsung tampil di versi lama Technical Labs, dan dari situ posisinya cuma berubah lewat order di sini. ${OD_URUNG} Setelah ada order, titik mulainya nggak bisa diganti lagi.`, fakta: [['Per tanggal', odTgl(x.date)], ['Saham', x.hold.length ? `${x.hold.length} emiten` : 'Belum ada'], ['Kas', rpx(x.cash)], ['Nilai portofolio', rpx(x.nav)]], tombol: 'Mulai', c: 'main',
     lakukan: () => change('portfolio.start', { pf: m.pf, from: dari, date: x.date, cash: x.cash, hold: x.hold, navs: x.navs, start: x.start }, `${OD_NAMA[m.pf]} dimulai${dari === 'model' ? `, ${x.hold.length} saham dari model` : ' kosong'}`, 'Order Desk', ref => { od().d.konfig[m.pf] = ref.konfig; }) };
 };
 F.odaturan = {
@@ -172,7 +172,7 @@ F.odaturan = {
 };
 YAKIN['od.aturan'] = () => {
   const a = S.odAturan; if (!a || a.pf !== S.pf) return; const m = od(), c = m.cfg, p = odPorto({ ...c, ...a.v }, m.order, m.tutup), hit = ['modal', 'buyFee', 'sellFee'].some(k => a.v[k] !== c[k]), f = (l, k, g) => a.v[k] === c[k] ? [] : [[l, `${g(c[k])} jadi ${g(a.v[k])}`]];
-  return { judul: 'Pakai aturan ini?', isi: `${!hit ? 'Batas bobot cuma dipakai di tombol porsi waktu membuat order. Angka di situs nggak berubah.' : 'Semua order yang sudah lewat ikut dihitung ulang dengan angka ini, jadi kas, laba, dan garis nilai portofolio di halaman Watchlist berubah sejak awal.'} ${OD_URUNG}`, fakta: [...f('Modal awal', 'modal', rpx), ...f('Batas bobot', 'cap', v => odPersen(v, v % 1 ? 1 : 0)), ...f('Biaya beli', 'buyFee', v => odPersen(v, 2)), ...f('Biaya jual', 'sellFee', v => odPersen(v, 2)), ...(hit ? [['Nilai portofolio', `${rpx(m.p.nav)} jadi ${rpx(p.nav)}`]] : [])], tombol: 'Pakai aturan ini', c: hit ? 'bad' : 'main',
+  return { judul: 'Pakai aturan ini?', isi: `${!hit ? 'Batas bobot cuma dipakai di tombol porsi waktu membuat order. Angka di situs nggak berubah.' : 'Semua order yang sudah lewat ikut dihitung ulang dengan angka ini, jadi kas, laba, dan garis nilai portofolio di versi lama Technical Labs berubah sejak awal.'} ${OD_URUNG}`, fakta: [...f('Modal awal', 'modal', rpx), ...f('Batas bobot', 'cap', v => odPersen(v, v % 1 ? 1 : 0)), ...f('Biaya beli', 'buyFee', v => odPersen(v, 2)), ...f('Biaya jual', 'sellFee', v => odPersen(v, 2)), ...(hit ? [['Nilai portofolio', `${rpx(m.p.nav)} jadi ${rpx(p.nav)}`]] : [])], tombol: 'Pakai aturan ini', c: hit ? 'bad' : 'main',
     lakukan: () => change('portfolio.rule', { pf: a.pf, ...a.v }, `Aturan ${OD_NAMA[a.pf]} disimpan`, 'Order Desk', ref => { od().d.konfig[a.pf] = ref.konfig; }).then(ok => { if (ok) { delete DRAF['form:odaturan']; S.odAturan = null; } }) };
 };
 

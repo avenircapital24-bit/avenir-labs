@@ -15,11 +15,11 @@ function rekapAngka() {
   return figs([['Win rate', w + k ? `${nf(w / (w + k) * 100, 1)}%` : '-', `${nf(w)} menang, ${nf(k)} kalah`], ['Rata-rata return', l.length ? rekapPersen(Math.round(r * 100) / 100) : '-', `per sinyal, dari ${nf(l.length)} sinyal`], ['Kena target', nf(n('TP 1') + n('TP 2')), `TP 1 ${nf(n('TP 1'))}, TP 2 ${nf(n('TP 2'))}`], ['Stop loss', nf(n('Stop Loss')), `${nf(n('Time-Out'))} time-out, ${nf(jalan_)} belum selesai`]]);
 }
 KEL.rekap = {
-  label: 'Rekap Sinyal Konsensus', ket: 'Riwayat sinyal konsensus Watchlist: masuk di harga berapa, kena target atau stop loss, dan hasilnya.',
+  label: 'Rekap Sinyal Konsensus', ket: 'Riwayat sinyal konsensus screener: masuk di harga berapa, kena target atau stop loss, dan hasilnya.',
   judul(d) { const i = d.rows.reduce((a, x) => Math.max(a, x.day ?? -1e9), -1e9); return !d.ada ? 'Rekapnya belum dihitung' : i < -1e8 ? 'Belum ada sinyal' : T - i > 4 ? `Rekapnya baru sampai ${tgl(i)}, ${T - i} hari lalu` : `Sinyal terakhir ${tgl(i)}`; },
   alat: d => d.rows.length ? B(ic('save') + 'Ekspor CSV', 'rekap.csv') : '',
   isi(d) {
-    if (!d.ada) return grid(polos(empty('Rekapnya belum ada', 'Dihitung dari riwayat Watchlist di server. Bisa sampai satu atau dua menit.', B(ic('sync') + 'Hitung rekap', 'kel:rekap.buat:x', 'main'))));
+    if (!d.ada) return grid(polos(empty('Rekapnya belum ada', 'Dihitung dari riwayat screener di server. Bisa sampai satu atau dua menit.', B(ic('sync') + 'Hitung rekap', 'kel:rekap.buat:x', 'main'))));
     const r = rekapHari(), t = isiDaftar('rekap');
     return grid(`<div id="rk-angka" class="rapat-">${rekapAngka()}</div>`, polos(daftar('rekap', `<p class="bantu" style="margin:-4px 0 12px">${REKAP_KET[t]}${d.dibuat == null ? '' : ` Dihitung terakhir ${thn(d.dibuat)}.`}</p><div class="rentang"><label>Dari<input class="in" type="date" id="rk-dari" data-rekap="dari" value="${esc(r.dari)}"></label><label>Sampai<input class="in" type="date" id="rk-sampai" data-rekap="sampai" value="${esc(r.sampai)}"></label><button type="button" class="link" data-do="rekap.bersih">Hapus semua saringan</button></div>`)));
   },

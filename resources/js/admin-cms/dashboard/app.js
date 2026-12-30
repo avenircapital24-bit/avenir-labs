@@ -221,7 +221,7 @@ const BAGIAN = {
     'Harian': [
       ['kelola-orderdesk', 'candle', 'Order Desk', 'Portofolio, order, dan usulan', { cari: 'saham beli jual transaksi picks investing konsensus realisasi riwayat' }],
       ['kelola-deskbrief', 'pulse', 'Desk Brief', 'Ringkasan pasar tiap pagi', { cari: 'unggah upload skor harian narasi' }],
-      ['kelola-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari watchlist', { cari: 'watchlist recap' }]],
+      ['kelola-rekap', 'table', 'Rekap Sinyal Konsensus', 'Sinyal harian dari screener', { cari: 'watchlist recap' }]],
     'Data masuk': [
       ['kelola-eod', 'import', 'EOD Uploads', 'Harga harian, broker, API Sectors', { cari: 'stock summary broker summary unggah upload file sinkron token' }],
       ['kelola-rasio', 'table', 'Financial Ratios', 'File laporan dan rasio industri', { cari: 'unggah upload excel laporan keuangan per pbv riwayat' }],

@@ -780,7 +780,7 @@ const formatCurrency = (val) => {
                         class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm rounded-lg transition-colors shadow-sm cursor-pointer"
                     >
                         <RefreshCw class="w-4 h-4" />
-                        Jalankan Watchlist Screener
+                        Hitung ulang Technical Labs
                     </Link>
                 </div>
             </div>
@@ -1154,7 +1154,7 @@ const formatCurrency = (val) => {
                                 Audit Inspeksi Excel Data Lake & Fitur Halaman Depan
                             </h2>
                             <p class="text-xs text-slate-400 mt-1">
-                                Analisa status kelengkapan data EOD, Laporan Keuangan, & KSEI agar semua komponen di 4 halaman depan (<Link href="/desk-brief/terminal" target="_blank" class="text-emerald-400 underline">Terminal</Link>, <Link href="/watchlist" target="_blank" class="text-emerald-400 underline">Watchlist</Link>, <Link href="/desk-brief" target="_blank" class="text-emerald-400 underline">Desk Brief</Link>, <Link href="/desk-brief/ownership-intelligence" target="_blank" class="text-emerald-400 underline">Ownership</Link>) ter-load sempurna.
+                                Analisa status kelengkapan data EOD, Laporan Keuangan, & KSEI agar semua komponen di 4 halaman depan (<Link href="/desk-brief/terminal" target="_blank" class="text-emerald-400 underline">Terminal</Link>, <Link href="/desk-brief/watchlist" target="_blank" class="text-emerald-400 underline">Technical Labs</Link>, <Link href="/desk-brief" target="_blank" class="text-emerald-400 underline">Desk Brief</Link>, <Link href="/desk-brief/ownership-intelligence" target="_blank" class="text-emerald-400 underline">Ownership</Link>) ter-load sempurna.
                             </p>
                         </div>
 
@@ -2987,8 +2987,8 @@ const formatCurrency = (val) => {
                                             <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400" title="Terminal Modul FA, FS, TA, TX, FL">
                                                 Terminal FA & FS
                                             </span>
-                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 border border-blue-500/20 text-blue-400" title="Watchlist Screener & 29 Strategi">
-                                                Watchlist
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 border border-blue-500/20 text-blue-400" title="Technical Labs">
+                                                Technical Labs
                                             </span>
                                             <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 border border-amber-500/20 text-amber-400" title="Desk Brief Panel 4, 5, 6 & 7 RRG">
                                                 Desk Brief
@@ -3245,7 +3245,7 @@ const formatCurrency = (val) => {
                         <div class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Penerapan Frontend</div>
                         <div class="text-sm font-bold text-amber-400 mt-1 flex flex-wrap gap-1">
                             <span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Terminal</span>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20">Watchlist</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20">Technical Labs</span>
                             <span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20">Desk Brief</span>
                             <span class="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20">Ownership</span>
                         </div>
