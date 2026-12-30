@@ -573,6 +573,11 @@ class WatchlistV3Test extends TestCase
         $pola = \App\Console\Commands\SinyalTerminalCommand::pola();
         File::ensureDirectoryExists(dirname($pola));
         File::put($pola, gzencode(json_encode(['terakhir' => end($hari), 'jenis' => ['fwedge' => ['nama' => 'Falling Wedge', 'arah' => 1]], 'emiten' => (object) []])));
+        foreach (['terminal_sinyal_tunda', 'terminal_fundamental_sekali'] as $lain) {
+            \Illuminate\Support\Facades\Cache::put($lain, true, 60);
+            $this->assertFalse($uji->perlu(), 'menunggu hitungan lain selesai');
+            \Illuminate\Support\Facades\Cache::forget($lain);
+        }
         $this->assertTrue($uji->perlu());
         $this->assertStringContainsString('Uji pola', $uji->otomatis(new DatasetExporter));
         $this->assertFalse($uji->perlu(), 'sekali jalan');

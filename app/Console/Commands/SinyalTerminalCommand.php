@@ -36,6 +36,12 @@ class SinyalTerminalCommand extends Command
             && !BangunFundamentalSekaliCommand::perlu() && !BangunFundamentalSekaliCommand::sedangJalan();
     }
 
+    /** Sedang menghitung, atau baru gagal dan menunggu dicoba lagi. */
+    public static function sedangJalan(): bool
+    {
+        return Cache::has(self::TUNDA);
+    }
+
     public function handle(): int
     {
         if (!$this->option('paksa') && !self::perlu()) {

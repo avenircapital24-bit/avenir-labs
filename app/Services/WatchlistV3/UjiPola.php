@@ -2,6 +2,7 @@
 
 namespace App\Services\WatchlistV3;
 
+use App\Console\Commands\BangunFundamentalSekaliCommand;
 use App\Console\Commands\SinyalTerminalCommand;
 
 /**
@@ -17,9 +18,11 @@ class UjiPola extends UjiDip
     protected const PROVIDER = 'uji-pola';
     protected const SKRIP = 'scripts/uji_pola.mjs';
 
+    /** Bergiliran dengan hitungan lain, karena memori server kecil: Fundamental dulu, lalu daftar sinyal, baru uji ini. */
     public function perlu(): bool
     {
-        return is_file(SinyalTerminalCommand::pola()) && ! SinyalTerminalCommand::perlu() && parent::perlu();
+        return is_file(SinyalTerminalCommand::pola()) && ! BangunFundamentalSekaliCommand::perlu() && ! BangunFundamentalSekaliCommand::sedangJalan()
+            && ! SinyalTerminalCommand::perlu() && ! SinyalTerminalCommand::sedangJalan() && parent::perlu();
     }
 
     protected function berkasTambahan(): array

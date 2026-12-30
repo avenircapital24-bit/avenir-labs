@@ -198,7 +198,7 @@ class BangunFundamentalSekaliCommand extends BuildTerminalDataCommand
 
     private function mengalah(): ?string
     {
-        return self::sekitarJadwal() ? 'mendekati jadwal 19.00' : app(PengisiLaporan::class)->serverSibuk('artisan (fs:isi|terminal:build-data|watchlist:calculate|eod:import-stored-files)');
+        return self::sekitarJadwal() ? 'mendekati jadwal 19.00' : app(PengisiLaporan::class)->serverSibuk('artisan (fs:isi|terminal:build-data|terminal:sinyal|watchlist:calculate|watchlist:uji-pola|eod:import-stored-files)');
     }
 
     /** Data EOD masuk mulai 16.45 dan dibangun 19.00, dan hasil bangunan itu sudah memakai kode yang sama. */
