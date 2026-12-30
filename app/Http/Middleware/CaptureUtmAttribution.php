@@ -5,6 +5,8 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -58,6 +60,41 @@ class CaptureUtmAttribution
 
     /**
      * Ambil atribusi UTM terakhir dari session atau cookie.
+     * Kolom asal iklan untuk profil akun yang baru mendaftar. Kosong selama kolomnya belum ada, supaya pendaftaran tidak pernah gagal karenanya.
+     *
+     * @return array<string, ?string>
+     */
+    public static function untukPendaftaran(Request $request): array
+    {
+        if (! Schema::hasColumn('user_profiles', 'utm_campaign')) {
+            return [];
+        }
+        $attr = self::resolve($request);
+
+        return ['utm_source' => $attr['utm_source'], 'utm_medium' => $attr['utm_medium'], 'utm_campaign' => $attr['utm_campaign']];
+    }
+
+    /**
+     * Asal iklan yang tercatat waktu mendaftar, paling lama 30 hari yang lalu.
+     *
+     * @return array<string, mixed>
+     */
+    private static function dariPendaftaran(Request $request): array
+    {
+        $id = $request->user()?->id;
+        if (! $id || ! Schema::hasColumn('user_profiles', 'utm_campaign')) {
+            return [];
+        }
+        $profil = DB::table('user_profiles')->where('user_id', $id)->where('created_at', '>=', now()->subDays(30))->first(['utm_source', 'utm_medium', 'utm_campaign']);
+        if (! $profil) {
+            return [];
+        }
+
+        return (array) $profil + ['email_blast_id' => preg_match('/^blast_(\d+)$/', (string) $profil->utm_campaign, $m) ? (int) $m[1] : null];
+    }
+
+    /**
+     * Ambil atribusi UTM terakhir dari session atau cookie, lalu dari catatan pendaftaran.
      *
      * @return array{utm_source: ?string, utm_medium: ?string, utm_campaign: ?string, email_blast_id: ?int}
      */
@@ -67,7 +104,7 @@ class CaptureUtmAttribution
         if (!is_array($attr)) {
             $raw = $request->cookie(self::COOKIE_NAME);
             $decoded = is_string($raw) ? json_decode($raw, true) : null;
-            $attr = is_array($decoded) ? $decoded : [];
+            $attr = is_array($decoded) ? $decoded : self::dariPendaftaran($request);
         }
 
         return [

@@ -63,7 +63,7 @@ class AuthController extends Controller
                     'subscription_ends_at' => null,
                     'created_at' => now(),
                     'updated_at' => now(),
-                ]);
+                ] + \App\Http\Middleware\CaptureUtmAttribution::untukPendaftaran($request));
 
                 return $user;
             });

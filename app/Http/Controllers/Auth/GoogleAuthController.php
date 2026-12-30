@@ -75,7 +75,7 @@ class GoogleAuthController extends Controller
                 $fname = $nameParts[0];
                 $lname = isset($nameParts[1]) ? $nameParts[1] : '';
 
-                $user = DB::transaction(function () use ($googleUser, $fname, $lname) {
+                $user = DB::transaction(function () use ($request, $googleUser, $fname, $lname) {
                     $user = User::create([
                         'name' => $googleUser->name,
                         'email' => $googleUser->email,
@@ -94,7 +94,7 @@ class GoogleAuthController extends Controller
                         'subscription_ends_at' => null,
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ] + \App\Http\Middleware\CaptureUtmAttribution::untukPendaftaran($request));
 
                     return $user;
                 });
