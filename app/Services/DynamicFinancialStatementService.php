@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\LaporanKeuangan\LaporanTertukar;
 use App\Services\LaporanKeuangan\RincianPendapatan;
 use App\Services\LaporanKeuangan\SusunanBaris;
 use Illuminate\Support\Facades\DB;
@@ -102,10 +103,11 @@ class DynamicFinancialStatementService
                 'updated_at' => $now,
             ]);
 
-            $sudahAdaLain = $periodeIni()->where('is_current_published', true)
+            $sudahAdaLain = $periodeIni()->where('is_current_published', true)->whereNotIn('id', LaporanTertukar::ditahan($kode))
                 ->when($filingLama, fn ($q) => $q->where('id', '!=', $filingLama->id))->exists();
             $tayang = $filingLama && $filingLama->is_current_published
                 || $autoPublish && !($janganTimpa && $sudahAdaLain);
+            $sebelumnya = $periodeIni()->where('is_current_published', true)->when($filingLama, fn ($q) => $q->where('id', '!=', $filingLama->id))->pluck('id')->all();
             if ($tayang) {
                 $periodeIni()->update(['is_current_published' => false, 'updated_at' => $now]);
             }
@@ -145,10 +147,18 @@ class DynamicFinancialStatementService
 
             $this->simpanCatatan($filingId, $parsed);
 
+            // Nama berkasnya emiten lain dan angkanya tidak cocok dengan laporan lain emiten di sampul. Pembacanya sudah melewatinya; di sini cukup dijaga
+            // supaya tidak menggantikan laporan yang benar. Yang belum ada pembandingnya diperiksa lagi tiap dibaca, jadi bisa lolos sendiri nanti.
+            $ditahan = $tayang && in_array($filingId, LaporanTertukar::ditahan($kode), true);
+            if ($ditahan && $sebelumnya) {
+                DB::table('fs_filings')->where('id', $filingId)->update(['is_current_published' => false, 'status' => $status = 'PENDING_REVIEW']);
+                DB::table('fs_filings')->whereIn('id', $sebelumnya)->update(['is_current_published' => true]);
+            }
+
             DB::table('fs_review_events')->insert([
                 'object_type' => 'fs_filings',
                 'object_id' => $filingId,
-                'action' => $filingLama ? 'REINGEST' : ($tayang ? 'INGEST_AND_PUBLISH' : 'INGEST_PENDING_REVIEW'),
+                'action' => $ditahan ? 'HOLD_WRONG_ISSUER' : ($filingLama ? 'REINGEST' : ($tayang ? 'INGEST_AND_PUBLISH' : 'INGEST_PENDING_REVIEW')),
                 'reviewer_id' => $userId,
                 'after_json' => json_encode(['kode' => $kode, 'period' => $periodKey, 'status' => $status]),
                 'created_at' => $now,
@@ -162,7 +172,7 @@ class DynamicFinancialStatementService
                 'kode' => $kode,
                 'period' => $periodKey,
                 'filing_status' => $status,
-            ];
+            ] + ($ditahan ? ['message' => "Ditahan untuk ditinjau: nama berkasnya " . LaporanTertukar::kodeDiNama($origName) . ", tapi sampulnya {$kode} dan angkanya tidak cocok dengan laporan {$kode} lainnya."] : []);
         });
     }
 

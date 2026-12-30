@@ -55,6 +55,12 @@ class IdxFinancialParserService
             return ['status' => 'error', 'message' => 'Missing valid ticker or year in parsed data.'];
         }
 
+        // Nama berkas dan sampulnya beda emiten: tidak ada yang bisa memastikan angkanya milik siapa, jadi tidak disimpan ke salah satunya.
+        $sampul = strtoupper(trim((string) ($data['ticker_sampul'] ?? '')));
+        if ($sampul !== '' && $sampul !== $ticker) {
+            return ['status' => 'error', 'message' => "Nama berkasnya {$ticker}, tapi sampul di dalamnya {$sampul}. Tidak disimpan, cek lagi berkasnya."];
+        }
+
         // Update sankey_data.json dinamis per PRD setiap upload XBRL FinancialStatement-*.xlsx
         $sankeyScript = base_path('scripts/sankey_data.py');
         if (file_exists($sankeyScript)) {

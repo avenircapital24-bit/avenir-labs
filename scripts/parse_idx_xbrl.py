@@ -455,6 +455,7 @@ def parse_idx_xbrl_file(filepath, original_filename=None):
 
     result = {
         'ticker': str(ticker).upper() if ticker else None,
+        'ticker_sampul': str(info_map.get('Kode entitas') or info_map.get('Kode emiten') or '').strip().upper() or None,
         'year': year,
         'quarter': quarter,
         'currency': currency,

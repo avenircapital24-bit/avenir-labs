@@ -73,7 +73,7 @@ class LaporanRingkasan
             return new self([], $mataUang ?? 'IDR', $keuangan);
         }
         $baris = DB::table('emiten_financials')->whereIn('kode', [$kode, "{$kode}.JK"])->whereIn('period_type', ['Quarterly', 'Annual'])->orderBy('id')->get()->groupBy('period_type');
-        [$kuartal, $tahunan] = [$baris->get('Quarterly', collect()), $baris->get('Annual', collect())];
+        [$kuartal, $tahunan] = [LaporanTertukar::buang($kode, $baris->get('Quarterly', collect())), $baris->get('Annual', collect())];
         $dolar = MataUangLaporan::dalamDolar($kode, $kuartal, $tahunan);
         $mataUang ??= $dolar ? 'USD' : 'IDR';
         if ($mataUang === 'USD') {

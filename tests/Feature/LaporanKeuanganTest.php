@@ -463,6 +463,29 @@ class LaporanKeuanganTest extends TestCase
         return $jalur;
     }
 
+    /** Berkas bernama emiten lain (UNTR 2Q25 dari berkas CDIA) tidak menggantikan laporan yang benar, dan laporan yang benar bisa masuk sesudahnya. */
+    public function test_berkas_emiten_lain_tidak_menggantikan_laporan_yang_benar(): void
+    {
+        $layanan = app(DynamicFinancialStatementService::class);
+        $masuk = fn (string $berkas, array $isi, int $tahun, string $periode, bool $jangan = false) => $layanan->ingestXlsx($this->xlsx($berkas . count($isi) . $tahun . $periode, $this->info($tahun, $periode), $isi), $berkas, null, true, null, $jangan);
+        $tayang = fn () => DB::table('fs_filings as f')->join('fs_source_documents as d', 'd.id', '=', 'f.source_document_id')->where('f.is_current_published', true)->where('f.quarter', 'Q2')->pluck('d.original_filename')->all();
+        $lain = array_map(fn ($baris) => array_map(fn ($r) => [$r[0], $r[1], ...array_map(fn ($v) => $v * 1.7, array_slice($r, 2))], $baris), $this->isiFile(1.3));
+        $this->masukkan(2025, 'I', $this->isiFile(1));
+
+        $salah = $masuk('FinancialStatement-2025-III-CDIA.xlsx', $lain, 2025, 'II');
+        $this->assertStringContainsString('sampulnya UJIX', $salah['message'] ?? '');
+        $this->assertSame([$salah['filing_id']], \App\Services\LaporanKeuangan\LaporanTertukar::ditahan('UJIX'));
+        // Penarik otomatis tidak boleh menimpa yang sudah ada, kecuali yang ada itu ternyata milik emiten lain.
+        $masuk('FinancialStatement-2025-II-UJIX.xlsx', $this->isiFile(1.1), 2025, 'II', true);
+        $this->assertSame(['FinancialStatement-2025-II-UJIX.xlsx'], $tayang());
+        $lain['1210000'][2][2] = 51;
+        $masuk('FinancialStatement-2025-III-MYOH.xlsx', $lain, 2025, 'II');
+        $this->assertSame(['FinancialStatement-2025-II-UJIX.xlsx'], $tayang());
+        // Namanya salah tapi pembandingnya cocok: dipakai.
+        $masuk('FinancialStatement-2025-III-SGER.xlsx', $this->isiFile(1.2), 2025, 'II');
+        $this->assertSame(['FinancialStatement-2025-III-SGER.xlsx'], $tayang());
+    }
+
     public function test_xlsx_dengan_bentuk_lain_tetap_terbaca_dan_yang_dulu_ditolak_diulang_sekali(): void
     {
         config(['services.laporan_keuangan.folder_drive' => '', 'services.laporan_keuangan.sisa_disk_gb' => 0]);

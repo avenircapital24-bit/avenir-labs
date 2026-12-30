@@ -37,22 +37,26 @@ class PembacaLaporan
         // Ringkasan mengisi periode yang xlsx-nya tidak ada, jadi simpanannya diperbarui juga kalau ringkasannya berubah.
         $ringkas = Schema::hasTable('emiten_financials') ? DB::table('emiten_financials')->where('kode', $kode)->selectRaw('count(*) as n, max(updated_at) as t')->first() : null;
 
-        return Cache::remember("laporan_keuangan_15_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
+        return Cache::remember("laporan_keuangan_16_{$kode}_{$periode}_{$mataUang}_" . md5("{$cap->n}|{$cap->t}|{$ringkas?->n}|{$ringkas?->t}"), 21600, fn () => $this->susun($kode, $periode, $mataUang));
     }
 
     private function susun(string $kode, string $periode, ?string $mataUang): array
     {
+        $ditahan = LaporanTertukar::ditahan($kode);
         $filing = DB::table('fs_filings as f')->join('fs_source_documents as d', 'd.id', '=', 'f.source_document_id')
             ->where('f.kode', $kode)->where('f.is_current_published', true)
             ->get(['f.id', 'f.fiscal_year', 'f.quarter', 'f.period_start', 'f.period_end', 'f.currency', 'f.raw_scale', 'f.audit_status', 'f.consolidation', 'd.original_filename'])
-            ->filter(fn ($f) => isset(self::URUT[$f->quarter]))
+            ->filter(fn ($f) => isset(self::URUT[$f->quarter]) && !in_array($f->id, $ditahan))
             ->sortByDesc(fn ($f) => $f->fiscal_year * 4 + self::URUT[$f->quarter])->values();
         if ($filing->isEmpty()) {
             return $this->tanpaXlsx($kode, $periode, $mataUang);
         }
 
-        $mataUangBenar = MataUangLaporan::perFiling($kode);
-        $filing->each(fn ($f) => $f->currency = $mataUangBenar[$f->id] ?? $f->currency);
+        $benar = array_column(MataUangLaporan::laporan($kode), null, 'id');
+        $filing->each(function ($f) use ($benar) {
+            $f->currency = $benar[$f->id]->mata_uang ?? $f->currency;
+            $f->raw_scale = $benar[$f->id]->skala ?? $f->raw_scale;
+        });
 
         $data = $this->muat($filing);
         $this->luruskanLabaPerSaham($data, $kode);

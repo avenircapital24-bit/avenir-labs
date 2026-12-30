@@ -150,18 +150,18 @@ class RincianPendapatan
         if (!Schema::hasTable('fs_notes')) {
             return [];
         }
-        $laporan = DB::table('fs_notes as n')->join('fs_filings as f', 'f.id', '=', 'n.filing_id')->where('f.kode', $kode)->where('f.is_current_published', true)
+        $laporan = DB::table('fs_notes as n')->join('fs_filings as f', 'f.id', '=', 'n.filing_id')->where('f.kode', $kode)->where('f.is_current_published', true)->whereNotIn('f.id', LaporanTertukar::ditahan($kode))
             ->get(['f.id', 'f.fiscal_year', 'f.quarter', 'f.currency', 'f.raw_scale', 'n.isi', 'n.hasil', 'n.rincian', 'n.total', 'n.pendapatan', 'n.lembar_rincian']);
         $lalu = DB::table('fs_filing_sheets as s')->join('fs_source_lines as l', 'l.filing_sheet_id', '=', 's.id')->join('fs_account_identities as i', 'i.id', '=', 'l.account_identity_id')
             ->join('fs_fact_values as v', 'v.source_line_id', '=', 'l.id')->whereIn('s.filing_id', $laporan->pluck('id'))->where('s.statement_type', 'income')->where('s.chosen', true)
             ->whereIn('i.stable_key', [...self::BUNGA, ...self::USAHA])->where('v.is_comparative', true)->whereNotNull('v.raw_numeric')
             ->get(['s.filing_id', 'i.stable_key', 'v.raw_numeric'])->groupBy('filing_id');
 
-        $mataUang = $laporan->isEmpty() ? [] : MataUangLaporan::perFiling($kode); // sama dengan node pendapatannya
+        $benar = $laporan->isEmpty() ? [] : array_column(MataUangLaporan::laporan($kode), null, 'id'); // sama dengan node pendapatannya
         $hasil = [];
         foreach ($laporan as $r) {
             $q = ['Q1' => 1, 'Q2' => 2, 'Q3' => 3][$r->quarter] ?? 4;
-            $dasar = ['mata_uang' => $mataUang[$r->id] ?? $r->currency, 'satuan' => (int) $r->raw_scale ?: 1];
+            $dasar = ['mata_uang' => $benar[$r->id]->mata_uang ?? $r->currency, 'satuan' => $benar[$r->id]->skala ?? ((int) $r->raw_scale ?: 1)];
             if ($r->hasil === self::COCOK) {
                 $hasil[] = ['periode' => "{$r->fiscal_year}-{$q}", 'asal' => 'laporan', 'jenis' => json_decode($r->rincian, true), 'total' => (float) $r->total, 'pendapatan' => (float) $r->pendapatan, 'lembar' => $r->lembar_rincian] + $dasar;
             }

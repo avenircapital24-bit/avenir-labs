@@ -261,7 +261,7 @@ class TtmRingkasan
      */
     private function muatRingkasan(string $kode, array $periode, array $balance, string $mataUang): bool
     {
-        $semua = DB::table('emiten_financials')->where('kode', $kode)->where('period_type', 'Quarterly')->whereNotNull('total_assets')->orderBy('id')->get();
+        $semua = LaporanTertukar::buang($kode, DB::table('emiten_financials')->where('kode', $kode)->where('period_type', 'Quarterly')->whereNotNull('total_assets')->orderBy('id')->get());
         if ($mataUang === 'USD') {
             $semua = (MataUangLaporan::dalamDolar($kode, $semua) ?? [collect()])[0];
         }

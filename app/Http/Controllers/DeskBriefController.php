@@ -374,7 +374,7 @@ class DeskBriefController extends Controller
             $lembarSaham = (float) (DB::table('stock_prices')->where('kode', $symbol)->where('listed_shares', '>', 0)->orderByDesc('date')->value('listed_shares') ?: ($stock->listed_shares ?? 0));
 
             $dolar = \App\Services\LaporanKeuangan\MataUangLaporan::dalamDolar($symbol, $quarterlyRaw, $annualRaw);
-            [$quarterlyRaw, $annualRaw] = $dolar ?? [$quarterlyRaw, $annualRaw];
+            [$quarterlyRaw, $annualRaw] = $dolar ?? [\App\Services\LaporanKeuangan\LaporanTertukar::buang($symbol, $quarterlyRaw), $annualRaw];
             $isOriginallyUsd = $dolar !== null;
             $primaryReportingCurrency = $isOriginallyUsd ? 'USD' : 'IDR';
 

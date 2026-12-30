@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Idx\IdxXlsxFetcher;
+use App\Services\LaporanKeuangan\LaporanTertukar;
 use App\Services\LaporanKeuangan\PengisiLaporan;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -120,11 +121,16 @@ class TarikIdxCommand extends Command
     private function loadExistingFilings(array $tickers, array $years): array
     {
         $map = [];
-        $q = DB::table('fs_filings')->whereIn('fiscal_year', $years);
+        $q = DB::table('fs_filings as f')->leftJoin('fs_source_documents as d', 'd.id', '=', 'f.source_document_id')->whereIn('f.fiscal_year', $years);
         if (! empty($tickers)) {
-            $q->whereIn('kode', array_map('strtoupper', $tickers));
+            $q->whereIn('f.kode', array_map('strtoupper', $tickers));
         }
-        foreach ($q->get(['kode', 'fiscal_year', 'quarter']) as $row) {
+        foreach ($q->get(['f.id', 'f.kode', 'f.fiscal_year', 'f.quarter', 'd.original_filename']) as $row) {
+            // Yang isinya milik emiten lain belum dihitung ada, supaya laporan aslinya tetap ditarik.
+            $nama = LaporanTertukar::kodeDiNama($row->original_filename);
+            if ($nama !== null && $nama !== $row->kode && in_array((int) $row->id, LaporanTertukar::ditahan($row->kode), true)) {
+                continue;
+            }
             $norm = IdxXlsxFetcher::normalizePeriod((string) $row->quarter);
             if ($norm) {
                 $map["{$row->kode}|{$row->fiscal_year}|{$norm[1]}"] = true;

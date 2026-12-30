@@ -29,6 +29,8 @@ class KuartalAsliTest extends CmsTestCase
      */
     private function kuartal(string $kode, float $harga, float $saham, array $baris): array
     {
+        // Tiap contoh berdiri sendiri; angka yang sama persis di dua emiten dianggap berkas tertukar.
+        DB::table('emiten_financials')->where('kode', '!=', $kode)->delete();
         DB::table('master_stocks')->insert(['code' => $kode, 'name' => "PT $kode"]);
         DB::table('stock_prices')->insert(['kode' => $kode, 'date' => '2026-12-29', 'close' => $harga, 'volume' => 1e6, 'listed_shares' => $saham, 'source' => 'ringkasan_saham']);
         foreach ($baris as $b) {

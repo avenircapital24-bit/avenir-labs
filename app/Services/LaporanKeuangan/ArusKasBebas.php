@@ -61,22 +61,23 @@ class ArusKasBebas
             ->join('fs_source_lines as l', 'l.filing_sheet_id', '=', 's.id')
             ->join('fs_fact_values as v', 'v.source_line_id', '=', 'l.id')
             // Yang disimpan pembaca lama belum memeriksa pembulatan dan pembandingnya, dan sedang dibaca ulang.
-            ->where('f.kode', $kode)->where('f.is_current_published', true)->where('s.parse_status', DynamicFinancialStatementService::PARSER)
+            ->where('f.kode', $kode)->where('f.is_current_published', true)->whereNotIn('f.id', LaporanTertukar::ditahan($kode))->where('s.parse_status', DynamicFinancialStatementService::PARSER)
             ->where(fn ($q) => $q->where('l.original_label_id', 'like', 'Pembayaran%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%operasi%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%investasi%')->orWhere('l.original_label_id', 'like', 'Jumlah arus kas%pendanaan%'))
             ->whereNotNull('v.normalized_numeric')->orderByDesc('f.fiscal_year')->orderBy('f.id')
             ->get(['f.id', 'f.currency', 's.sheet_name', 'l.original_label_id as label', 'v.period_key', 'v.is_comparative', 'v.normalized_numeric as nilai']);
 
         $peta = [];
-        $mataUang = $baris->isEmpty() ? [] : MataUangLaporan::perFiling($kode);
+        $benar = $baris->isEmpty() ? [] : array_column(MataUangLaporan::laporan($kode), null, 'id');
         foreach ($baris as $b) {
             // Digit pertama nama lembar IDX adalah jenis laporannya: 4 bank, 5 sekuritas, 6 asuransi, 8 pembiayaan. FCF tidak bermakna di sana.
             if (preg_match('/^[4568]\d{6}/', (string) $b->sheet_name)) {
                 return new self([]);
             }
+            $b->nilai *= $benar[$b->id]->kali ?? 1;
             $label = mb_strtolower(trim((string) $b->label));
             $periode = ((int) substr((string) $b->period_key, 0, 4) + MataUangLaporan::geser($kode)) . substr((string) $b->period_key, 4);
             $isi = &$peta[(int) (bool) $b->is_comparative . "|{$b->id}|{$periode}"];
-            $isi ??= ['operasi' => null, 'investasi' => null, 'pendanaan' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($mataUang[$b->id] ?? $b->currency) === 'USD', 'periode' => $periode];
+            $isi ??= ['operasi' => null, 'investasi' => null, 'pendanaan' => null, 'capex' => null, 'aset_tetap' => null, 'dolar' => ($benar[$b->id]->mata_uang ?? $b->currency) === 'USD', 'periode' => $periode];
             if (in_array($label, self::OPERASI, true)) {
                 $isi['operasi'] ??= (float) $b->nilai;
             } elseif (in_array($label, self::INVESTASI, true)) {

@@ -5,6 +5,7 @@ namespace App\Services\MyAvenir;
 use App\Services\CurrencyExchangeService;
 use App\Services\FinancialScalingService;
 use App\Services\LaporanKeuangan\AngkaLaporan;
+use App\Services\LaporanKeuangan\LaporanTertukar;
 use App\Services\LaporanKeuangan\MataUangLaporan;
 use App\Services\LaporanKeuangan\SatuanLaporan;
 use Illuminate\Support\Collection;
@@ -30,7 +31,7 @@ class KuartalAsli
     /** @return list<object> dari yang terbaru: year, quarter, data_source, satuan_pasti, dan keempat akunnya */
     public function untuk(string $kode): array
     {
-        $kuartalan = $this->baris($kode, 'Quarterly');
+        $kuartalan = LaporanTertukar::buang($kode, $this->baris($kode, 'Quarterly'));
         if ($kuartalan->isEmpty()) {
             return [];
         }

@@ -382,7 +382,7 @@ class PengisiLaporan
 
     private function sudahTayang(string $kode, int $tahun, string $periode): bool
     {
-        return DB::table('fs_filings as f')->where('f.kode', $kode)->where('f.fiscal_year', $tahun)->where('f.is_current_published', true)
+        return DB::table('fs_filings as f')->where('f.kode', $kode)->where('f.fiscal_year', $tahun)->where('f.is_current_published', true)->whereNotIn('f.id', LaporanTertukar::ditahan($kode))
             ->where('f.quarter', ['I' => 'Q1', 'II' => 'Q2', 'III' => 'Q3', 'TAHUNAN' => 'FY'][$periode])
             ->whereExists(fn ($q) => $q->from('fs_filing_sheets as s')->whereColumn('s.filing_id', 'f.id')->where('s.parse_status', DynamicFinancialStatementService::PARSER))->exists();
     }

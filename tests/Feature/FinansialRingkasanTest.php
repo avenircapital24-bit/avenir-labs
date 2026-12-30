@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Services\DynamicFinancialStatementService;
+use App\Services\LaporanKeuangan\AngkaLaporan;
+use App\Services\LaporanKeuangan\ArusKasBebas;
+use App\Services\LaporanKeuangan\LaporanTertukar;
+use App\Services\LaporanKeuangan\MataUangLaporan;
 use App\Services\LaporanKeuangan\PembacaLaporan;
 use App\Services\LaporanKeuangan\SusunanBaris;
 use Illuminate\Support\Facades\Cache;
@@ -37,11 +41,12 @@ class FinansialRingkasanTest extends TestCase
     }
 
     /** @param array<string, list<array{0: string, 1: ?float, 2: ?float}>> $isi jenis => [akun, berjalan, pembanding] dalam miliar (atau juta dolar) */
-    private function xlsx(string $kode, int $tahun, string $q, array $isi, string $lembarLaba = '1311000', string $mataUang = 'IDR'): void
+    private function xlsx(string $kode, int $tahun, string $q, array $isi, string $lembarLaba = '1311000', string $mataUang = 'IDR', array $skala = [1, 1], ?string $berkas = null): void
     {
-        $satuan = $mataUang === 'USD' ? 1e6 : 1e9;
-        $dok = DB::table('fs_source_documents')->insertGetId(['kode' => $kode, 'sha256' => hash('sha256', $kode . $tahun . $q), 'original_filename' => "{$kode}-{$tahun}-{$q}.xlsx", 'storage_uri' => 'x']);
-        $f = DB::table('fs_filings')->insertGetId(['source_document_id' => $dok, 'kode' => $kode, 'fiscal_year' => $tahun, 'quarter' => $q, 'period_start' => "{$tahun}-01-01", 'period_end' => $tahun . ['Q1' => '-03-31', 'Q2' => '-06-30', 'Q3' => '-09-30', 'FY' => '-12-31'][$q], 'currency' => $mataUang, 'raw_scale' => 1, 'is_current_published' => true, 'status' => 'PUBLISHED']);
+        [$ditulis, $isian] = $skala; // pembulatan di sampul, dan yang sebenarnya dipakai isinya
+        $satuan = ($mataUang === 'USD' ? 1e6 : 1e9) / $isian;
+        $dok = DB::table('fs_source_documents')->insertGetId(['kode' => $kode, 'sha256' => hash('sha256', $kode . $tahun . $q), 'original_filename' => $berkas ?? "{$kode}-{$tahun}-{$q}.xlsx", 'storage_uri' => 'x']);
+        $f = DB::table('fs_filings')->insertGetId(['source_document_id' => $dok, 'kode' => $kode, 'fiscal_year' => $tahun, 'quarter' => $q, 'period_start' => "{$tahun}-01-01", 'period_end' => $tahun . ['Q1' => '-03-31', 'Q2' => '-06-30', 'Q3' => '-09-30', 'FY' => '-12-31'][$q], 'currency' => $mataUang, 'raw_scale' => $ditulis, 'is_current_published' => true, 'status' => 'PUBLISHED']);
         foreach ($isi as $jenis => $baris) {
             $s = DB::table('fs_filing_sheets')->insertGetId(['filing_id' => $f, 'statement_type' => $jenis, 'sheet_name' => ['income' => $lembarLaba, 'balance' => '1210000', 'cashflow' => '1510000'][$jenis], 'worksheet_path' => 'x', 'chosen' => true, 'parse_status' => DynamicFinancialStatementService::PARSER]);
             foreach ($baris as $n => [$nama, $b, $c]) {
@@ -50,7 +55,7 @@ class FinansialRingkasanTest extends TestCase
                 $l = DB::table('fs_source_lines')->insertGetId(['filing_sheet_id' => $s, 'source_row' => 6 + $n, 'source_order' => $n, 'original_label_id' => $nama, 'line_role' => str_starts_with($nama, 'Jumlah') ? 'TOTAL' : 'DETAIL', 'account_identity_id' => $akun]);
                 foreach ([[$b, false, 'B'], [$c, true, 'C']] as [$v, $banding, $sel]) {
                     if ($v !== null) {
-                        DB::table('fs_fact_values')->insert(['source_line_id' => $l, 'period_key' => "{$tahun}-{$q}-{$sel}", 'period_end' => "{$tahun}-09-30", 'period_kind' => 'DURATION', 'period_basis' => 'REPORTED_YTD', 'is_comparative' => $banding, 'source_cell' => $sel . (6 + $n), 'raw_numeric' => $v * $satuan, 'normalized_numeric' => $v * $satuan]);
+                        DB::table('fs_fact_values')->insert(['source_line_id' => $l, 'period_key' => ($tahun - (int) $banding) . "-{$q}", 'period_end' => "{$tahun}-09-30", 'period_kind' => 'DURATION', 'period_basis' => 'REPORTED_YTD', 'is_comparative' => $banding, 'source_cell' => $sel . (6 + $n), 'raw_numeric' => $v * $satuan, 'normalized_numeric' => $v * $satuan * $ditulis]);
                     }
                 }
             }
@@ -189,6 +194,107 @@ class FinansialRingkasanTest extends TestCase
         $this->assertSame(['12M 2025°'], $kolom);
         $this->assertEqualsWithDelta(1500 * 16, $b['Penjualan dan pendapatan usaha'][0], 0.01);
         $this->assertEqualsWithDelta(68 * 16, $b['Jumlah laba (rugi)'][0], 0.01);
+    }
+
+    /** Aset dan bentuk salahnya dari Live 30 Des 2026: IMJS FY24 dan TINS 1Q25 tertulis satuan penuh padahal isinya jutaan. */
+    public function test_pembulatan_di_sampul_yang_salah_diluruskan(): void
+    {
+        $isi = fn (float $aset, float $asetLalu, float $jual, float $jualLalu) => [
+            'income' => [['Penjualan dan pendapatan usaha', $jual, $jualLalu], ['Beban pokok penjualan dan pendapatan', $jual * 0.6, $jualLalu * 0.6], ['Jumlah laba bruto', $jual * 0.4, $jualLalu * 0.4], ['Jumlah laba (rugi)', $jual * 0.1, $jualLalu * 0.1]],
+            'balance' => [['Jumlah aset', $aset, $asetLalu], ['Jumlah liabilitas', $aset * 0.8, $asetLalu * 0.8], ['Jumlah ekuitas', $aset * 0.2, $asetLalu * 0.2]],
+            'cashflow' => [['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi', $jual * 0.2, $jualLalu * 0.2], ['Pembayaran untuk perolehan aset tetap', $jual * 0.05, $jualLalu * 0.05]],
+        ];
+        $imjs = [[2023, 'FY', 28711.561013612, 28000, 4600, 4400], [2024, 'Q1', 29408.959028295, 28711.561013612, 1200, 1100], [2024, 'Q3', 30448.239157823, 28711.561013612, 3700, 3400], [2024, 'FY', 29410.622, 28711.561, 5000, 4600],
+            [2025, 'Q1', 29452.026, 29410.622, 1250, 1200], [2025, 'Q3', 31281.463, 29410.622, 3900, 3700], [2025, 'FY', 32901.634, 29410.622, 5300, 5000], [2026, 'Q3', 34196.821, 32901.634, 4200, 3900]];
+        $skala = fn (int $t, string $q) => match (true) { $t === 2024 && $q === 'FY' => [1, 1e6], $t >= 2025 => [1e6, 1e6], default => [1, 1] };
+        foreach ($imjs as [$t, $q, $a, $b, $c, $d]) {
+            $this->xlsx('IMJS', $t, $q, $isi($a, $b, $c, $d), '1311000', 'IDR', $skala($t, $q));
+        }
+        // Kebalikannya: tertulis jutaan padahal isinya satuan penuh.
+        foreach ([[2024, 'FY', [1e6, 1e6]], [2025, 'Q1', [1, 1e6]], [2025, 'Q3', [1e6, 1]], [2026, 'Q3', [1e6, 1e6]], [2026, 'Q2', [1e6, 1e6]], [2026, 'Q1', [1e6, 1e6]], [2025, 'FY', [1e6, 1e6]]] as [$t, $q, $s]) {
+            $this->xlsx('TINS', $t, $q, $isi(12488.575, 12801.123, 2100, 2000), '1311000', 'IDR', $s);
+        }
+
+        [$label, $laba] = $this->finansial('IMJS', 'tahunan');
+        $this->assertSame(['12M 2025', '12M 2024', '12M 2023'], array_slice($label, 0, 3));
+        $this->assertEquals([5300, 5000, 4600], array_slice($laba['Penjualan dan pendapatan usaha'], 0, 3));
+        $this->assertEquals([32901.634, 29410.622], array_slice($this->finansial('IMJS', 'tahunan', 'balance')[1]['Jumlah aset'], 0, 2));
+        [$label, $laba] = $this->finansial('IMJS', 'kuartalan');
+        $kuartal = array_combine($label, $laba['Penjualan dan pendapatan usaha']);
+        $this->assertEquals([1300, 1400], [$kuartal['4Q24'], $kuartal['4Q25']]);
+        foreach ([AngkaLaporan::untuk('IMJS')->rupiah('revenue', 2024, 4), AngkaLaporan::untuk('TINS')->rupiah('revenue', 2025, 1), AngkaLaporan::untuk('TINS')->rupiah('revenue', 2025, 3)] as $n => $v) {
+            $this->assertEqualsWithDelta([5000e9, 2100e9, 2100e9][$n], $v, 1);
+        }
+        $this->assertEqualsWithDelta(array_fill(0, 7, 12488.575e9), array_values(AngkaLaporan::untuk('TINS')->aset()), 1);
+        $kas = $this->finansial('IMJS', 'tahunan', 'cashflow')[1];
+        $this->assertEquals([1000, 250], [$kas['Jumlah arus kas bersih yang diperoleh dari (digunakan untuk) aktivitas operasi'][1], $kas['Pembayaran untuk perolehan aset tetap'][1]]);
+        $this->assertEqualsWithDelta([250e9, 750e9], array_values(array_intersect_key(ArusKasBebas::untuk('IMJS')->tahunan(2024), ['capex' => 1, 'fcf' => 1])), 1);
+        $this->assertSame([1, 1000000], [min($s = array_column(MataUangLaporan::laporan('TINS'), 'skala')), max($s)]);
+    }
+
+    /** Aset yang memang melonjak atau perusahaan kecil tidak boleh ikut diganti. Angkanya dari Live 30 Des 2026. */
+    public function test_aset_yang_memang_melonjak_tidak_dianggap_salah_pembulatan(): void
+    {
+        $neraca = fn (float $aset, ?float $lalu) => ['balance' => [['Jumlah aset', $aset / 1e9, $lalu === null ? null : $lalu / 1e9]]];
+        $emiten = [
+            'FORU' => [38644821595, 39095135754, 31036575194, 29973602538, 33505896407, 3108746241760],
+            'ARGO' => [38828914036, 1084834444770, 1090000000000, 1100000000000, 1150000000000, 1216697812745],
+            'INET' => [311561235919, 320000000000, 330000000000, 900000000000, 6111011414909, 6501668322866],
+            'MKNT' => [2505197586, 2505197586, 2505197586, 2505197586, 826092463881, 1469415910822],
+            // Tepat seribu kali, tapi akhir tahun lalunya di berkas yang sama memang masih kecil.
+            'SERI' => [30e9, 30e9, 31e9, 31e9, 30e9, 30e12],
+        ];
+        foreach ($emiten as $kode => $aset) {
+            foreach ([[2025, 'Q1'], [2025, 'Q2'], [2025, 'Q3'], [2025, 'FY'], [2026, 'Q1'], [2026, 'Q3']] as $n => [$t, $q]) {
+                $this->xlsx($kode, $t, $q, $neraca($aset[$n], $t === 2026 ? $aset[3] : $aset[0]));
+            }
+            $this->assertSame([1], array_values(array_unique(array_column(MataUangLaporan::laporan($kode), 'skala'))), $kode);
+        }
+        // Baru dua laporan: tidak ada yang bisa menengahi, jadi dibiarkan.
+        $this->xlsx('DUAL', 2026, 'Q2', $neraca(12e12, null), '1311000', 'IDR', [1e6, 1e6]);
+        $this->xlsx('DUAL', 2026, 'Q3', $neraca(12e12, null), '1311000', 'IDR', [1, 1e6]);
+        $this->assertSame([1000000, 1], array_column(MataUangLaporan::laporan('DUAL'), 'skala'));
+    }
+
+    /** Lima berkas di Live 30 Des 2026 yang nama dan sampulnya beda emiten. Yang ditahan hanya yang angkanya tidak cocok dengan laporan lain emiten itu. */
+    public function test_berkas_emiten_lain_ditahan_kecuali_angkanya_terbukti(): void
+    {
+        $isi = fn (float $aset, ?float $lalu, float $satuan = 1e9) => ['balance' => [['Jumlah aset', $aset / $satuan, $lalu === null ? null : $lalu / $satuan]], 'income' => [['Penjualan dan pendapatan usaha', 10, 9], ['Jumlah laba (rugi)', 1, 1]]];
+        $jt = [1e6, 1e6];
+        // Formulir contoh dengan sampul ARGO dan XIHD.
+        $this->xlsx('ARGO', 2021, 'FY', $isi(38828914036, 199808763984), berkas: 'FinancialStatement-2023-III-SMCB.xlsx');
+        $this->xlsx('ARGO', 2022, 'Q2', $isi(1125216218411, 1123037702390), berkas: 'FinancialStatement-2022-II-ARGO (1).xlsx');
+        $this->xlsx('ARGO', 2022, 'FY', $isi(1129483925972, 1122379949306), berkas: 'FinancialStatement-2022-Tahunan-ARGO.xlsx');
+        $this->xlsx('XIHD', 2024, 'FY', $isi(38828914036, 199808763984), berkas: 'FinancialStatement-2025-III-GIAA.xlsx');
+        // Namanya salah, isinya benar: MTWI FY23 cocok dengan pembanding 2024, POLY 3Q23 cocok dengan akhir 2022.
+        $this->xlsx('MTWI', 2023, 'FY', $isi(1627392898057, 989741834422), berkas: 'FinancialStatement-2024-II-MYOH.xlsx');
+        $this->xlsx('MTWI', 2024, 'Q1', $isi(1814881853783, 1627392898057), berkas: 'FinancialStatement-2024-I-MTWI.xlsx');
+        $this->xlsx('POLY', 2023, 'Q3', $isi(213339579, 228076478, 1e6), mataUang: 'USD', berkas: 'FinancialStatement-2023-Tahunan-SGER.xlsx');
+        $this->xlsx('POLY', 2023, 'FY', $isi(211215567, 228076478, 1e6), mataUang: 'USD', berkas: 'FinancialStatement-2023-Tahunan-POLY.xlsx');
+        // Pembandingnya 154,0 T, padahal akhir 2024 menurut 1Q25 169,5 T.
+        $this->xlsx('UNTR', 2025, 'Q1', $isi(181221781e6, 169480618e6), skala: $jt, berkas: 'FinancialStatement-2025-I-UNTR.xlsx');
+        $this->xlsx('UNTR', 2025, 'Q2', $isi(168252433e6, 154028248e6), skala: $jt, berkas: 'FinancialStatement-2025-III-CDIA.xlsx');
+
+        $periode = fn (string $kode) => array_map(fn ($l) => "{$l->q}Q{$l->tahun}", array_values(MataUangLaporan::laporan($kode)));
+        $this->assertSame([['2Q2022', '4Q2022'], [], ['4Q2023', '1Q2024'], ['3Q2023', '4Q2023'], ['1Q2025']], array_map($periode, ['ARGO', 'XIHD', 'MTWI', 'POLY', 'UNTR']));
+        [$label, $neraca] = $this->finansial('ARGO', 'tahunan', 'balance');
+        $this->assertSame(1122.379949, array_combine($label, $neraca['Jumlah aset'])['Des 2021'] ?? null, 'FY21 ARGO dari kolom pembanding laporan 2022');
+        $this->assertNull(AngkaLaporan::untuk('UNTR')->rupiah('revenue', 2025, 2));
+    }
+
+    /** SGER 3Q23 di emiten_financials berisi angka POLY, GIAA 4Q24 dan SMCB 4Q21 berisi formulir contoh. */
+    public function test_ringkasan_yang_angkanya_kembar_dengan_emiten_lain_tidak_dipakai(): void
+    {
+        $contoh = ['total_assets' => 38.828914036, 'net_profit' => 28.259602085];
+        $poly = ['total_assets' => 3285.4295166, 'net_profit' => -247.294894];
+        foreach (['GIAA' => ['2024-Q3' => ['total_assets' => 102805.1, 'net_profit' => -2047.8], '2024-Q4' => $contoh], 'SMCB' => ['2021-Q3' => ['total_assets' => 21000, 'net_profit' => 500], '2021-Q4' => $contoh, '2022-Q1' => ['total_assets' => 21400, 'net_profit' => 200]],
+            'SGER' => ['2023-Q2' => ['total_assets' => 2900, 'net_profit' => 300], '2023-Q3' => $poly], 'POLY' => ['2023-Q3' => $poly], 'BBCA' => ['2023-Q3' => ['total_assets' => 1381000, 'net_profit' => 36000]], 'BBCA.JK' => ['2023-Q3' => ['total_assets' => 1381000, 'net_profit' => 36000]]] as $kode => $isi) {
+            $this->ringkasan($kode, $isi, 1e9);
+        }
+        $this->xlsx('POLY', 2023, 'Q3', ['balance' => [['Jumlah aset', 213.339579, 228.076478]]], mataUang: 'USD');
+        $sisa = fn (string $kode) => LaporanTertukar::buang($kode, DB::table('emiten_financials')->where('kode', $kode)->orderBy('period')->get())->pluck('period')->all();
+        $this->assertSame([['2024-Q3'], ['2021-Q3', '2022-Q1'], ['2023-Q2'], ['2023-Q3'], ['2023-Q3']], array_map($sisa, ['GIAA', 'SMCB', 'SGER', 'POLY', 'BBCA']));
+        $this->assertSame(['2021-Q3', '2022-Q1'], MataUangLaporan::luruskan('SMCB', DB::table('emiten_financials')->where('kode', 'SMCB')->orderBy('period')->get())[0]->pluck('period')->all());
     }
 
     public function test_emiten_tanpa_xlsx_sama_sekali_tetap_tampil(): void

@@ -83,13 +83,18 @@ class AngkaLaporan
             return new self([], [], []);
         }
         $mataUang = array_column($laporan, 'mata_uang', 'id');
+        $kali = array_filter(array_column($laporan, 'kali', 'id'), fn ($x) => $x != 1);
+        $luruskan = fn ($b) => isset($kali[$b->id]) ? $b->nilai *= $kali[$b->id] : null;
+        $ditahan = LaporanTertukar::ditahan($kode);
         $geser = MataUangLaporan::geser($kode) * 4;
         $baris = DB::table('fs_filings as f')
             ->join('fs_filing_sheets as s', fn ($j) => $j->on('s.filing_id', '=', 'f.id')->where('s.statement_type', 'income')->where('s.chosen', true))
             ->join('fs_source_lines as l', 'l.filing_sheet_id', '=', 's.id')->join('fs_fact_values as v', 'v.source_line_id', '=', 'l.id')
-            ->where('f.kode', $kode)->where('f.is_current_published', true)->where('s.parse_status', DynamicFinancialStatementService::PARSER)
+            ->where('f.kode', $kode)->where('f.is_current_published', true)->whereNotIn('f.id', $ditahan)->where('s.parse_status', DynamicFinancialStatementService::PARSER)
             ->whereNotNull('v.normalized_numeric')->where('v.normalized_numeric', '!=', 0)->orderBy('f.id')->orderBy('l.source_order')
-            ->get(['f.id', 'f.fiscal_year', 'f.quarter', 's.sheet_name', 'l.source_order', 'l.original_label_id as label', 'v.is_comparative', 'v.normalized_numeric as nilai']);
+            ->get(['f.id', 'f.fiscal_year', 'f.quarter', 's.sheet_name', 'l.source_order', 'l.original_label_id as label', 'v.is_comparative', 'v.normalized_numeric as nilai'])->each(function ($b) use ($luruskan) {
+                $luruskan($b);
+            });
         $kini = $lalu = [];
         $keuangan = false;
         foreach ($baris->groupBy('id') as $id => $isi) {
@@ -108,10 +113,11 @@ class AngkaLaporan
         $ekuitas = $posisi = $posisiLalu = [];
         foreach (DB::table('fs_filings as f')->join('fs_filing_sheets as s', fn ($j) => $j->on('s.filing_id', '=', 'f.id')->whereIn('s.statement_type', ['balance', 'cashflow'])->where('s.chosen', true))
             ->join('fs_source_lines as l', 'l.filing_sheet_id', '=', 's.id')->join('fs_fact_values as v', 'v.source_line_id', '=', 'l.id')
-            ->where('f.kode', $kode)->where('f.is_current_published', true)->where('s.parse_status', DynamicFinancialStatementService::PARSER)
+            ->where('f.kode', $kode)->where('f.is_current_published', true)->whereNotIn('f.id', $ditahan)->where('s.parse_status', DynamicFinancialStatementService::PARSER)
             ->where(fn ($q) => $q->where('l.original_label_id', 'like', 'Jumlah %')->orWhere('l.original_label_id', 'Kas dan setara kas'))->whereNotNull('v.normalized_numeric')
             ->orderBy('f.fiscal_year')->orderBy('f.quarter')->orderBy('l.source_order') // FY lebih dulu dari Q1
-            ->get(['f.fiscal_year', 'f.quarter', 's.statement_type', 'l.original_label_id as label', 'v.is_comparative', 'v.normalized_numeric as nilai']) as $b) {
+            ->get(['f.id', 'f.fiscal_year', 'f.quarter', 's.statement_type', 'l.original_label_id as label', 'v.is_comparative', 'v.normalized_numeric as nilai']) as $b) {
+            $luruskan($b);
             $neraca = $b->statement_type === 'balance';
             $pos = ($neraca ? self::NERACA : self::ARUS_KAS)[mb_strtolower(trim((string) $b->label))] ?? null;
             if (!$pos || !($q = self::KUARTAL[$b->quarter] ?? null)) {
