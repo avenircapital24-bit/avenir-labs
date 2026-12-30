@@ -23,7 +23,8 @@ const GALAT = {
 };
 const GAGAL_DENGAR = 'Suaranya gagal dibaca. Coba lagi, atau ketik saja.';
 
-export function useSuara() {
+/** @param  denyut  dipanggil tiap ada kata yang terdengar atau diucapkan, untuk gerak bola agent */
+export function useSuara(denyut = () => {}) {
   const bisaBicara = ref(false), bisaBaca = ref(false), tanpaSuaraId = ref(false);
   const takBisaBaca = ref(''); // 'peramban': tidak didukung, 'perangkat': tidak ada suara yang terpasang
   const sesi = ref(''); // '' tidak bercakap, 'dengar', 'cari', atau 'jawab'
@@ -97,9 +98,12 @@ export function useSuara() {
       // Sebagian peramban selalu menulis 0, artinya tidak diukur
       yakin = Math.min(1, ...r.map((x) => x[0].confidence).filter((x) => x > 0));
       terdengar.value = teks;
+      denyut(0.9);
       clearTimeout(henti);
       jam.push(henti = setTimeout(cukup, JEDA));
     };
+    // Peramban mengabari waktu mulai ada suara, jadi tidak perlu membuka mikrofon kedua untuk mengukurnya
+    k.onsoundstart = k.onspeechstart = () => { if (ini === langkah) denyut(0.6); };
     k.onerror = (e) => { salah = e.error; };
     k.onend = tamat;
     nanti(cukup, DIAM); // peramban yang tidak pernah menutup sendiri
@@ -177,6 +181,7 @@ export function useSuara() {
       const u = new window.SpeechSynthesisUtterance(x);
       u.voice = suara;
       u.lang = suara.lang;
+      u.onboundary = (e) => { if (ini === giliran && e.name !== 'sentence') denyut(0.55 + 0.45 * Math.min(1, (e.charLength || 6) / 9)); };
       if (i === antre.length - 1) u.onend = () => { if (ini === giliran) { membaca.value = null; usai(); } };
       u.onerror = (e) => { if (ini === giliran && !['canceled', 'interrupted'].includes(e.error)) { galat.value = 'Jawabannya gagal dibacakan di peramban ini.'; diam(); usai(); } };
       window.speechSynthesis.speak(u);

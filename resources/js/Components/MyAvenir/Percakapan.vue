@@ -9,7 +9,7 @@ const props = defineProps({
   pesan: { type: Array, required: true }, misi: { type: Array, required: true }, tesis: { type: Array, required: true }, saran: { type: Array, required: true },
   asli: Boolean, sibuk: { type: String, default: '' }, terkirim: { type: String, default: '' }, galat: { type: String, default: '' }, kirim: { type: Function, required: true },
 });
-const emit = defineEmits(['ubah', 'revisi', 'data']);
+const emit = defineEmits(['ubah', 'revisi', 'data', 'suara', 'denyut']);
 const isi = ref(''), daftar = ref(null), kotak = ref(null);
 
 const statusMisi = (id) => props.misi.find((m) => m.id === id)?.status ?? 'dihentikan';
@@ -19,7 +19,9 @@ const terisi = (p) => p.lampiran.baris.filter((b) => b[1] !== null);
 const catatan = (p) => { const x = p.lampiran.baris.filter((b) => b[1] === null).map((b) => b[0]); return p.lampiran.catatan ?? (x.length ? `Belum terbaca waktu kartu ini dibuat: ${x.join(', ')}. Tanyakan lagi untuk data terbarunya.` : ''); };
 const uang = (x, j) => (j === 'persen' ? `${angka(x)}%` : `Rp${angka(x)} B`);
 
-const { bisaBicara, bisaBaca, takBisaBaca, tanpaSuaraId, sesi, terdengar, membaca, galat: galatSuara, mulai, selesai, ajukan, potongJawaban, bacakan, diam } = useSuara();
+const { bisaBicara, bisaBaca, takBisaBaca, tanpaSuaraId, sesi, terdengar, membaca, galat: galatSuara, mulai, selesai, ajukan, potongJawaban, bacakan, diam } = useSuara((x) => emit('denyut', x));
+// Bola agent di atas ikut keadaan suaranya. Bacaan lewat tombol Bacakan juga dihitung bicara.
+watch(() => (membaca.value !== null || (sesi.value === 'jawab' && bisaBaca.value) ? 'bicara' : { dengar: 'dengar', cari: 'cari' }[sesi.value] ?? ''), (x) => emit('suara', x, !!sesi.value));
 const SESI = { dengar: ['Mendengarkan', 'Bicara saja, langsung dijawab.'], cari: ['Mencari jawaban', ''], jawab: ['Menjawab', 'Jawabannya ada di percakapan.'] };
 const kataSuara = computed(() => {
   if (!bisaBicara.value && takBisaBaca.value === 'peramban') return 'Peramban ini belum mendukung suara. Coba di Chrome.';
@@ -110,7 +112,7 @@ defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); k
       <div v-if="!pesan.length" class="saran"><button v-for="s in saran" :key="s" type="button" :disabled="!!sibuk" @click="kirimkan(s)">{{ s }}</button></div>
       <div v-if="sesi" class="bilah" :data-sesi="sesi">
         <span class="gelombang" aria-hidden="true"><i /><i /><i /><i /></span>
-        <p class="ucapan"><b role="status">{{ SESI[sesi][0] }}</b><span>{{ terdengar || SESI[sesi][1] }}</span></p>
+        <p class="ucapan"><b>{{ SESI[sesi][0] }}</b><span>{{ terdengar || SESI[sesi][1] }}</span></p>
         <button v-if="sesi === 'jawab' && bisaBaca" type="button" @click="potongJawaban">Potong</button>
         <button type="button" class="utama" @click="selesai()">Selesai</button>
       </div>

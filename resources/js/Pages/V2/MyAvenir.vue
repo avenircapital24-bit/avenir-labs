@@ -25,6 +25,14 @@ const ma = useMyAvenir(props.keadaan, props.data);
 const { keadaan, data, memuat, galatData, makro, galatMakro, memuatMakro, sibuk, galat, terkirim, status, berjalan, usulan, alertBaru } = ma;
 const jeda = computed(() => keadaan.value.agen.status === 'jeda');
 const panel = ref('fundamental');
+const inti = ref(null), panggung = ref(null), suara = ref(''), bercakap = ref(false);
+const SUARA = { dengar: 'Mendengarkan', cari: 'Mencari jawaban', bicara: 'Sedang bicara' };
+/** Selama percakapan suara bolanya selalu terlihat: halamannya digulir ke sana sekali, lalu bolanya menempel di atas */
+function aturSuara(x, sesi) {
+  suara.value = x;
+  if (sesi && !bercakap.value && panggung.value?.getBoundingClientRect().top < 100) panggung.value.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  bercakap.value = sesi;
+}
 const obrolan = ref(null), makroPilih = ref('bi'), panelMakro = ref(null);
 onMounted(() => { if (props.asli) ma.ambilMakro(); });
 
@@ -81,11 +89,11 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
         </div>
 
         <div class="tengah" data-bagian="agent"><div class="lekat">
-          <div class="panggung">
-            <IntiAgen :keadaan="status.kunci" :misi="berjalan.length" :alert="misiAlert" />
+          <div ref="panggung" class="panggung" :class="{ bercakap }">
+            <IntiAgen ref="inti" :keadaan="suara || status.kunci" :misi="berjalan.length" :alert="misiAlert" />
           </div>
-          <p class="status-agent" role="status"><b>{{ status.tulisan }}</b><template v-if="alertBaru.length && !sibuk">, {{ alertBaru.length }} alert belum dibaca</template></p>
-          <Percakapan ref="obrolan" :pesan="keadaan.pesan" :misi="keadaan.misi" :tesis="keadaan.tesis" :saran="data.saran" :asli="asli" :sibuk="sibuk" :terkirim="terkirim" :galat="galat" :kirim="ma.kirim" @ubah="ubahMisi" @revisi="revisi" @data="bukaData" />
+          <p class="status-agent" role="status"><b>{{ SUARA[suara] ?? status.tulisan }}</b><template v-if="alertBaru.length && !sibuk && !suara">, {{ alertBaru.length }} alert belum dibaca</template></p>
+          <Percakapan ref="obrolan" :pesan="keadaan.pesan" :misi="keadaan.misi" :tesis="keadaan.tesis" :saran="data.saran" :asli="asli" :sibuk="sibuk" :terkirim="terkirim" :galat="galat" :kirim="ma.kirim" @ubah="ubahMisi" @revisi="revisi" @data="bukaData" @suara="aturSuara" @denyut="(x) => inti?.hentak(x)" />
         </div></div>
 
         <div class="kanan">
@@ -104,7 +112,8 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
 /* Inti, percakapan, dan kotak tulisnya selalu muat satu layar begitu halaman dibuka */
 .ma .lekat { position: sticky; top: calc(var(--nav) + var(--tab)); display: flex; flex-direction: column; height: calc(100dvh - var(--nav) - var(--kepala) - var(--tab)); min-height: 440px; }
 .ma .percakapan { flex: 1; }
-.ma .panggung { flex: none; height: clamp(150px, 27dvh, 250px); }
+.ma .panggung { flex: none; height: clamp(150px, 27dvh, 250px); scroll-margin-top: calc(var(--nav) + var(--tab)); }
+.ma .panggung.bercakap { position: sticky; top: calc(var(--nav) + var(--tab)); z-index: 5; background: var(--brand-surface); }
 .ma .status-agent { padding: 0 16px 10px; text-align: center; color: var(--brand-muted); }
 .ma .status-agent b { font-weight: 700; color: var(--brand-ink); }
 .ma .tab { display: none; }
