@@ -281,7 +281,24 @@ class EmitenProfileService
             return $out;
         };
 
+        $head['facts'] = $this->rupiahkan($head['facts'], $head['sources']);
+
         return $head + ['people' => $kelompok(self::BODIES, $people), 'entities' => $kelompok(self::KINDS, $entities)];
+    }
+
+    /** Modal yang dilaporkan dalam dolar ditampilkan dalam rupiah dengan kurs penutupan periode laporannya, sama dengan neraca di Terminal. Kursnya diatur di CMS. */
+    private function rupiahkan(array $facts, array $sources): array
+    {
+        if (!preg_match('/^US\$([\d.]+)$/', (string) ($facts['modal_disetor']['nilai'] ?? ''), $m)) {
+            return $facts;
+        }
+        $per = array_column($sources, 'per', 'id')[$facts['modal_disetor']['sumber']];
+        [$tahun, $kuartal] = [(int) substr($per, 0, 4), intdiv((int) substr($per, 5, 2) + 2, 3)];
+        $kurs = CurrencyExchangeService::getQuarterRates($tahun, "Q{$kuartal}")['closing'];
+        $juta = round((float) str_replace('.', '', $m[1]) * $kurs / 1e6);
+        $facts['modal_disetor']['nilai'] = 'Rp'.number_format($juta * 1e6, 0, ',', '.')." (dirupiahkan dengan kurs penutupan {$kuartal}Q".substr($per, 2, 2).')';
+
+        return $facts;
     }
 
     private function isDate($v): bool
