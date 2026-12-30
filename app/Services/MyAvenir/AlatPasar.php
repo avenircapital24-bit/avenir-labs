@@ -49,16 +49,20 @@ class AlatPasar
         $gaya = collect(['naik' => 'gainers?|(?:paling|terbesar|yang) naik|naik (?:paling|terbesar|tertinggi)|kenaikan terbesar', 'turun' => 'losers?|(?:paling|yang) (?:turun|jatuh|anjlok)|turun (?:paling|terbesar|terdalam)|penurunan terbesar', 'asing_jual' => 'asing (?:lagi |banyak |paling banyak )?(?:jual|keluar|buang|lepas)|net sell asing|(?:di)?jual asing', 'asing_beli' => 'asing',
             'broker_beli' => 'bandar|big money|smart money|broker', 'breakout' => 'break ?out', 'oversold' => 'oversold|jenuh jual|rsi rendah', 'overbought' => 'overbought|jenuh beli|rsi tinggi', 'volume' => 'volume', 'rasio_rendah' => 'murah|undervalued?|(?:per|pe|pbv) (?:rendah|kecil|murah)|valuasi',
             'tumbuh' => 'growth|laba\p{L}* (?:\p{L}+ )?(?:tumbuh|naik|bertumbuh)|pertumbuhan laba', 'roe_tinggi' => 'roe', 'teraktif' => 'teraktif|(?:paling|ter)ramai|paling (?:ramai|aktif|likuid)', 'tren_naik' => 'uptrend|tren naik', 'terbesar' => 'kapitalisasi|big ?caps?'])->search(fn ($p) => $ada($p)) ?: null;
+        $kriteria = Screening::dariKalimat($t);
+        if ($kriteria !== '' && in_array($gaya, ['roe_tinggi', 'rasio_rendah', 'oversold', 'overbought', 'tumbuh', 'volume'], true)) {
+            $gaya = null; // angkanya dari pengguna, jadi ambang bawaannya tidak ikut
+        }
         $waktu = ($this->bursa->baca($t)['terbaca'] ?? false) ? $t : '';
         $this->kartu = null;
-        if (! $saring && ! $gaya && $ada('market|bursa|pasar') && $ada('gimana|bagaimana|kondisi|keadaan|hari ini|kemarin|rangkum\p{L}*|ringkas\p{L}*|tadi')) {
+        if (! $saring && ! $gaya && $kriteria === '' && $ada('market|bursa|pasar') && $ada('gimana|bagaimana|kondisi|keadaan|hari ini|kemarin|rangkum\p{L}*|ringkas\p{L}*|tadi')) {
             $h = $this->ringkasPasar($waktu);
             $isi = isset($h['tidak_ada']) ? $h['tidak_ada'] : "Pasar {$h['tanggal']}: ".(isset($h['ihsg']) ? "IHSG {$h['ihsg']}, " : '')."{$h['naik']} naik dan {$h['turun']} turun, transaksi sehari {$h['nilai_transaksi_sehari']}".(isset($h['asing_seluruh_pasar']) ? ", asing {$h['asing_seluruh_pasar']}" : '').'.';
-        } elseif (! $saring && $ada('sektor') && ! PasarHarian::sektor($t)) {
+        } elseif (! $saring && $kriteria === '' && $ada('sektor') && ! PasarHarian::sektor($t)) {
             $h = $this->sektor(['periode' => $waktu]);
             $isi = isset($h['tidak_ada']) ? $h['tidak_ada'] : "Sektor {$h['tanggal']}, dari yang paling naik:\n".implode("\n", array_map(fn ($k, $x) => "- $k ".($x['perubahan'] ?? 'tidak ada datanya'), array_keys($h['sektor']), $h['sektor']));
-        } elseif ($saring || $gaya || $ada('(?:saham|emiten)(?: apa)?(?: (?:yang|yg|lagi|paling))* (?:menarik|bagus|potensial|oke|rekomendasi|aja|saja)|rekomendasi saham|saham apa')) {
-            $h = $this->screening(array_filter(['periode' => $waktu, 'gaya' => $gaya, 'sektor' => PasarHarian::sektor($t), 'indeks' => preg_match('/\b(?:lq ?45|idx ?30|syariah)\b/', $t, $m) ? $m[0] : null]));
+        } elseif ($saring || $gaya || $kriteria !== '' || $ada('(?:saham|emiten)(?: apa)?(?: (?:yang|yg|lagi|paling))* (?:menarik|bagus|potensial|oke|rekomendasi|aja|saja)|rekomendasi saham|saham apa')) {
+            $h = $this->screening(array_filter(['periode' => $waktu, 'gaya' => $gaya, 'saringan' => $kriteria, 'urut' => $gaya ? null : trim(explode(';', preg_replace('/[<>=]/', ';', $kriteria))[0]), 'sektor' => PasarHarian::sektor($t), 'indeks' => preg_match('/\b(?:lq ?45|idx ?30|syariah)\b/', $t, $m) ? $m[0] : null]));
             $isi = $h['tidak_ada'] ?? (isset($h['jumlah_lolos']) ? ($ada('rekomendasi\p{L}*|beli') ? 'Aku tidak memberi ajakan beli atau jual. ' : '')."Ini emiten yang lolos kriteria, {$h['tanggal']}, bukan rekomendasi. Kriterianya ada di kartu, dan bisa diganti, misalnya \"top gainer kemarin\" atau \"saham oversold sektor bank\"."
                 : "Tidak ada emiten yang lolos di {$h['tanggal']}. Kriterianya: {$h['kriteria']}. Coba hari lain atau kriteria lain.");
         } else {

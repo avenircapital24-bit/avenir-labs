@@ -389,7 +389,7 @@ class AgenAvenir extends AgenContoh
             return [$d['kosong'], $d];
         }
 
-        return ["Pemegang saham $kode yang tercatat {$d['per']}, dari yang terbesar: ".implode(', ', array_map(fn ($x) => $x['nama'].' '.DataContoh::angka($x['persen'], 2).'%', array_slice($d['pemegang'], 0, 3))).'. Sisanya yang tidak tercatat di daftar itu '.DataContoh::angka($d['sisa'], 2).'%.'.($d['catatan'] ? " {$d['catatan']}" : ''), $d];
+        return ["Pemegang saham $kode yang tercatat {$d['per']}, dari yang terbesar: ".implode(', ', array_map(fn ($x) => $x['nama'].' '.DataContoh::angka($x['persen'], 2).'%', array_slice($d['pemegang'], 0, 3))).'. Sisanya yang tidak tercatat di daftar itu '.DataContoh::angka($d['sisa'], 2).'%, dan itu bukan angka free float.'.($d['catatan'] ? " {$d['catatan']}" : ''), $d];
     }
 
     private function kirim(RuangKerja $r, string $awal, array $x, string $panel): void

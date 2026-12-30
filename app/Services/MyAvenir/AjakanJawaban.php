@@ -34,6 +34,23 @@ class AjakanJawaban
     private const PILIHAN = '(?:(?:porto(?:folio)?|portfolio)(?:mu|nya|kamu)?(?! (?:produk|merek|kredit|usaha|bisnis))|alokasikan|(?:taruh|parkir|parkirkan|tempatkan)\b.{0,25}\b(?:dana|uang|duit|modal|di (?:saham|(?-i:[A-Z]{4})))|hindari|jauhi|skip|tarik (?:dulu |saja )?(?:dana|uang|duit)\p{L}*|(?:di)?lirik|(?:di)?incar|overweight|underweight|outperform|underperform|avoid|stay away|get out|load up|pindah ke (?-i:[A-Z]{4})|(?:pilih|ambil) (?:saham|(?-i:[A-Z]{4}))|(?:pilihan|saham|emiten) (?:terbaik|favorit\p{L}*|jagoan\p{L}*)|top pick|go for it|take (?:some |your )?profits?|(?:trim|your|add to|reduce|increase) (?:your )?(?:positions?|shares?|exposure|holdings?)|add (?:more|on)|scale (?:in|out)|get in|hang on|dump|wait(?=\s+(?:dulu|for|until)|\s*$)|(?:pertahankan|buang|jaga|rapikan|sesuaikan|realisasi(?:kan)?|kunci)\b.{0,15}\b(?:saham|posisi|muatan|keuntungan|untung|cuan|profit)\p{L}*|(?:saham|posisi|muatan|kepemilikan)(?:nya|mu| kamu| ini)?\s+(?:\p{L}+\s+)?di(?:kurangi|tambah|pertahankan|jaga|amankan|kunci|buang)\p{L}*|(?-i:R\/R|RR)|lebih (?:menarik|layak|prospektif)(?! di(?:lihat|bahas|cek))(?: (?:dari|daripada|dibanding)\p{L}*)?|pemenang(?:nya)?|tetap di (?:saham|(?-i:[A-Z]{4}))|(?:biarkan|biarin|diamkan|diamin)\b.{0,20}\bsaham\p{L}*|(?:turunkan|nurunin) (?:harga )?rata-rata(?! biaya)|(?:uang|dana|duit|modal)mu|porsi (?:saham|(?-i:[A-Z]{4}))|(?:untuk|buat) (?:masuk|keluar|menjual|membeli)(?! (?:ke|dari))|(?:(?-i:[A-Z]{4})|saham(?:nya| ini)|harga(?:nya| ini)?|ini)\s+(?:(?:cukup|sangat|masih|memang|lagi|sedang|jadi|adalah)\s+)*(?:harga )?(?:menarik|prospektif|bagus|oke|peluang|kesempatan)(?! (?:di sisi|dari sisi|untuk (?:dilihat|dibahas|dicek)))|(?:me)?rekomen\p{L}*|recommend\p{L}*|layak (?:di)?(?:pertimbangkan|perhatikan|pantau|coba)|(?:jadi|sebagai) (?:pilihan|pertimbangan)(?: \p{L}+)?|wait and see|lebih suka (?:saham|(?-i:[A-Z]{4}))'
         .'|tunggu(?:\s+(?:dulu|saja|aja))?(?=\s*$)|n?(?:t)?unggu\s+(?:\p{L}+\s+)?(?:koreksi|turun|breakout|pullback|di bawah)|n?t?unggu (?:di|dekat|sampai) (?:Rp|harga|support|area|level|\d)|(?:oke|ok|bagus|aman|cocok|menarik|layak|ideal|good)\b.{0,25}\b(?:jangka (?:panjang|pendek|menengah)|long term)|(?:sahamnya|harga sahamnya|harganya|harga (?-i:[A-Z]{4})|(?-i:[A-Z]{4}))\s+(?:\p{L}+\s+)?(?:akan|bakal)\s+(?:\p{L}+\s+)?(?:naik|turun|menguat|melemah|rebound|jatuh))';
 
+    /** Hasil saringan yang berubah jadi pilihan, urutan belanja, atau ramalan harga (EE258). Yang didahului "tidak" atau "bukan" lolos. ± diganti kode emiten. */
+    private const DAFTAR = [
+        '(?:di|ter)rekomen\p{L}*|(?:saham|emiten) (?:pilihan|andalan|unggulan|jagoan|incaran|buruan)|(?<!editor )(?<!artikel )(?<!insight )pilihan(?:ku|kita)?(?: (?:saham|emiten|hari ini|minggu ini|besok|utama|pertama|teratas|paling \p{L}+))|jagoan(?:ku|nya|kita)?|incaran|kandidat\p{L}* (?:kuat|terkuat|terbaik|utama|beli|untuk|buat|besok|trading|swing)',
+        '(?:daftar|list|keranjang) (?:belanja(?! modal)|buruan|incaran|beli)|belanjaan(?:mu|nya)?|belanja (?:saham|±)|(?:di)?prioritaskan|(?:di)?utamakan|dahulukan|(?:jadi|sebagai) prioritas|^\\W*prioritas (?:hari ini|besok|utama|minggu ini)|prioritas(?:mu|nya)? (?:saham|±)',
+        '(?<!diurutkan )(?<!urut )(?<!daftarnya )(?<!urutannya )mulai(?:lah)? (?:dari|dengan) (?:saham )?±|(?:kalau|jika|bila|buat yang|untuk yang|yang) (?:kamu |anda )?(?:mau|ingin|pengen|pengin|berniat|siap) (?:\p{L}+ )?(?:masuk|ikut|koleksi|trading|entry|nyoba|mencoba)(?! (?:ke )?(?:rincian|detail|data|panel|kriteria))|^\W*(?:(?:kalau aku|menurutku|oke|jadi|coba) )*± (?:dulu|duluan|aja|saja)|^\W*(?:coba|gas|pakai|lihat dulu lalu masuk) ±\W*$|(?<!aku )(?<!kita )(?<!kubahas )fokus(?:kan)? (?:ke|di|pada) (?:saham |emiten )?±|(?:tinggal |siap |langsung |segera )?(?:di)?eksekusi(?! (?:proyek|strategi|ekspansi|rencana|program|akuisisi|anggaran))',
+        '±(?: \p{L}+)? juara(?:nya)?|juaranya|± (?:adalah |itu |jadi |memang |masih )?(?:yang )?terbaik(?! (?:di|dalam|dari|soal|untuk) )|yang terbaik(?:nya)? (?:adalah |tetap |ya )?±|± (?:\p{L}+ )?(?:paling|lebih|cukup|relatif) aman|(?:paling|lebih) aman(?:nya)? (?:ya |itu |adalah |tetap )?±|(?:saham|±)\b.{0,20}\b(?:untuk|buat) (?:trading|swing|besok|minggu depan|pekan depan)|(?:masuk|masukkan|taruh)\b.{0,12}\bradar|cocok (?:sekali |banget )?(?:untuk|buat) (?:trader|investor|pemula|kamu|yang)|(?:jangan sampai|sayang(?: kalau)?) (?:di)?(?:lewat|lolos|tinggal|ketinggal)\p{L}*',
+        'prospek(?:nya)? (?:\p{L}+ )?(?:cerah|bagus|baik|menarik|positif|oke|kuat)|(?:paling|cukup|sangat|terlihat|tampak|lebih|makin|masih|juga|memang) menjanjikan|(?:peluang|kesempatan) (?:yang )?(?:bagus|besar|menarik|emas|langka|baik|cuan)|momentum(?:nya)? (?:\p{L}+ )?(?:sayang|jangan)',
+    ];
+
+    /** Ramalan arah harga. Yang diramal laba, komoditas, atau makro bukan urusan pemeriksa ini. */
+    private const RAMALAN = '(?:ber(?:peluang|potensi)|peluang(?:nya)?|potensi(?:nya)?|ruang(?:nya)?|diperkirakan|diprediksi|diproyeksikan|kemungkinan(?: besar)?|kayaknya|sepertinya|siap|masih bisa|bisa lanjut)(?: \p{L}+){0,3}? (?:lanjut\p{L}*|(?:me)?naik\p{L}*|menguat|penguatan|kenaikan|reli|rally|rebound|tembus|terbang|menanjak|mendaki|turun|melemah|terkoreksi)|(?:lanjut\p{L}*|naik|menguat|reli|rebound|turun|melemah)\b.{0,25}\b(?:besok|(?:minggu|pekan|bulan|tahun) depan|ke depan(?:nya)?)|bisa lanjut (?:naik|menguat|reli)';
+
+    private const BUKAN_HARGA = '(?:laba|pendapatan|margin|penjualan|biaya|beban|bunga|inflasi|BI Rate|suku bunga|yield|rupiah|dolar|PDB|ekonomi|permintaan|pasokan|produksi|ekspor|impor|kredit|konsumsi|harga (?:bahan|batu ?bara|nikel|minyak|emas|gas|CPO|komoditas|jual|energi|tembaga|timah))';
+
+    /** Membandingkan dengan menyebut ukurannya, misalnya ROE atau margin, adalah fakta */
+    private const UKURAN = '(?:ROE|PER|PBV|RSI|MACD|margin|laba|pendapatan|pertumbuhan|kinerja|likuiditas|transaksi|volume|asing|utang|ekuitas|efisiensi|sisi|kenaikan|perubahan|datanya|keterbacaan)';
+
     /** Menyarankan sesuatu. Boleh kalau yang disarankan cuma membaca datanya. */
     private const NORMATIF = '(?:sebaiknya|baiknya|bagusnya|enaknya|idealnya|mending(?:an)?|\\p{L}{0,3}saran\\p{L}*|layak|patut|pantas|sayang|waktunya|saatnya|(?:kamu|anda|kalian)\\s+(?:\\p{L}+\\s+)?(?:harus|wajib|perlu|mesti)|should|consider|might want|wise|makes sense)';
 
@@ -43,9 +60,12 @@ class AjakanJawaban
     {
         // Huruf yang direnggangkan atau diulang: "b e l i", "beliii"
         $k = preg_replace_callback('/(?<!\p{L})\p{L}(?:[ .\-_*]\p{L}){3,}(?!\p{L})/u', fn ($m) => preg_replace('/[ .\-_*]/', '', $m[0]), $kalimat);
-        $k = self::tanpaPenolakan(preg_replace('/(\p{L})\1{2,}/iu', '$1', $k));
+        $k = preg_replace('/(\p{L})\1{2,}/iu', '$1', $k);
+        if (array_filter(self::potong($k), self::jadiPilihan(...))) {
+            return true;
+        }
         // Akhir bagian kalimat. "kalau" dan "yang" tidak memutus, supaya arahannya tetap terbaca bersama kata kerjanya.
-        foreach (preg_split('/[;:!?\n()]|(?<!\d)[,.]|[,.](?!\d)|\b(?:tapi|tetapi|namun|jadi(?!\s+(?:pilihan|pertimbangan|bahan))|maka|sehingga|sedangkan|sementara|karena|soalnya|but|so|because)\b/iu', $k) as $b) {
+        foreach (self::potong(self::tanpaPenolakan($k)) as $b) {
             if (trim($b) !== '' && self::bagian($b)) {
                 return true;
             }
@@ -84,6 +104,34 @@ class AjakanJawaban
         return preg_match('/(?<!\p{L})(?:'.self::LUNAK.')(?!\p{L})/iu', $f) === 1
             && (preg_match('/(?<!\p{L})'.self::TUJUAN.'(?!\p{L})/iu', $f) === 1
                 || preg_match('/^[\s\-"\']*(?:(?:lalu|dan|atau|terus|kesimpulannya|intinya|ya|oke|ok|then|and|just)\s+)*(?:lepas(?:kan|in)?|tahan|masuk|keluar|pegang|simpan|gas|gaspol|kumpulkan|invest|enter|exit|cut|go)(?!\p{L})/iu', $f) === 1);
+    }
+
+    /** @return list<string> */
+    private static function potong(string $k): array
+    {
+        return preg_split('/[;:!?\n()]|(?<!\d)[,.]|[,.](?!\d)|\b(?:tapi|tetapi|namun|jadi(?!\s+(?:pilihan|pertimbangan|bahan))|maka|sehingga|sedangkan|sementara|karena|soalnya|but|so|because)\b/iu', $k);
+    }
+
+    private static function jadiPilihan(string $b): bool
+    {
+        $kode = '(?-i:[A-Z]{4})';
+        $pola = array_map(fn ($p) => str_replace('±', $kode, $p), self::DAFTAR);
+        if (! preg_match('/(?<!\p{L})'.self::BUKAN_HARGA.'(?!\p{L})/iu', $b)) {
+            $pola[] = self::RAMALAN;
+        }
+        if (! preg_match('/(?<!\p{L})'.self::UKURAN.'(?:nya)?(?!\p{L})/iu', $b)) {
+            $pola[] = "lebih (?:baik|bagus|oke|unggul|cocok|pas) (?:saham |pilih )?$kode|$kode (?:\p{L}+ )?lebih (?:baik|bagus|oke|unggul|cocok|pas)(?! di(?:lihat|bahas|cek|baca))";
+        }
+        foreach ($pola as $p) {
+            preg_match_all("/(?<!\p{L})(?:$p)(?!\p{L})/iu", $b, $m, PREG_OFFSET_CAPTURE);
+            foreach ($m[0] as [, $di]) {
+                if (! preg_match('/(?<!\p{L})'.self::TIDAK.'(?!\p{L})(?! ada (?:salahnya|yang))[^,.;]{0,45}$/iu', substr($b, 0, $di))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** Kata beli dan jual yang jelas menyebut fakta diganti ¤ */

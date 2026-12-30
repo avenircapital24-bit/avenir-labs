@@ -236,6 +236,19 @@ class Screening
         return [$syarat, $asing];
     }
 
+    /** Kriteria berangka yang ditulis di kalimat biasa: "PER di bawah 10", "roe minimal 15%", "RSI antara 30 dan 50" */
+    public static function dariKalimat(string $t): string
+    {
+        $kolom = implode('|', array_map(fn ($k, $v) => "$k|{$v[2]}", array_keys(self::KOLOM), self::KOLOM));
+        $n = '(-?\d[\d.,]*\s*(?:%|(?:persen|x|kali|k|m|b|t|ribu|juta|miliar|milyar|triliun)\b)?)';
+        $t = preg_replace('/(?<=\d)\s*persen\b/u', '%', mb_strtolower($t));
+        preg_match_all("/(?<![\\p{L}])($kolom)(?:-?nya)?\\s+(?:yang |yg |masih |sudah |tumbuh |naik |turun )*(?:(<=|>=|<|>|di atas|di bawah|lebih dari|kurang dari|minimal|maksimal|paling tinggi|paling rendah|minimum|maksimum|lebih besar dari|lebih kecil dari)\\s*(?:rp\\.?\\s*)?$n|antara\\s+(?:rp\\.?\\s*)?$n\\s+(?:dan|sampai|hingga|-)\\s+(?:rp\\.?\\s*)?$n)/u", $t, $m, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+
+        return implode('; ', array_map(fn ($x) => $x[2] !== null
+            ? $x[1].' '.strtr($x[2], ['paling tinggi' => '<=', 'paling rendah' => '>=', 'minimum' => '>=', 'maksimum' => '<=', 'minimal' => '>=', 'maksimal' => '<=', 'di atas' => '>', 'di bawah' => '<', 'lebih besar dari' => '>', 'lebih kecil dari' => '<', 'lebih dari' => '>', 'kurang dari' => '<']).' '.trim($x[3])
+            : "{$x[1]} >= ".trim($x[4])."; {$x[1]} <= ".trim($x[5]), $m));
+    }
+
     private static function kalimat(array $s): string
     {
         [$k, $op, $v] = $s;

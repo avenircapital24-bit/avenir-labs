@@ -107,9 +107,21 @@ class ScreeningTest extends CmsTestCase
         // Sekarang Rabu 30 Desember 2026, data terakhir Selasa. 24 dan 25 Desember libur.
         return [
             ['', '2026-12-29', '2026-12-29', false], ['Senin kemarin', '2026-12-28', '2026-12-28', false], ['hari Senin', '2026-12-28', '2026-12-28', false], ['Rabu kemarin', '2026-12-23', '2026-12-23', false], ['kemarin', '2026-12-29', '2026-12-29', false],
-            ['hari ini', '2026-12-29', '2026-12-29', false], ['minggu lalu', '2026-12-21', '2026-12-23', false], ['minggu ini', '2026-12-28', '2026-12-29', false], ['Jumat minggu lalu', '2026-12-23', '2026-12-23', true], ['25 Desember', '2026-12-23', '2026-12-23', true],
+            ['hari ini', '2026-12-29', '2026-12-29', true], ['minggu lalu', '2026-12-21', '2026-12-23', false], ['minggu ini', '2026-12-28', '2026-12-29', false], ['Jumat minggu lalu', '2026-12-23', '2026-12-23', true], ['25 Desember', '2026-12-23', '2026-12-23', true],
             ['Sabtu kemarin', '2026-12-23', '2026-12-23', true], ['3 hari terakhir', '2026-12-23', '2026-12-29', false], ['seminggu terakhir', '2026-12-28', '2026-12-29', false], ['bulan lalu', '2026-11-02', '2026-11-30', false], ['2026-12-21', '2026-12-21', '2026-12-21', false], ['2026-12-32', '2026-12-29', '2026-12-29', true],
             ['November', '2026-11-02', '2026-11-30', false], ['entah kapan', '2026-12-29', '2026-12-29', true], ['sejak awal tahun', '2026-08-20', '2026-12-29', true],
+            // Rentang (EE257)
+            ['1 Desember sampai 15 Desember', '2026-12-01', '2026-12-15', false], ['dari 1 sampai 15 Desember', '2026-12-01', '2026-12-15', false], ['1-15 Desember', '2026-12-01', '2026-12-15', false], ['1-12 Des 2026', '2026-12-01', '2026-12-11', false],
+            ['antara 21 dan 23 Desember', '2026-12-21', '2026-12-23', false], ['Senin sampai Rabu minggu lalu', '2026-12-21', '2026-12-23', false], ['Senin sampai Rabu', '2026-12-28', '2026-12-29', false], ['Jumat sampai Senin', '2026-12-28', '2026-12-28', false], ['Oktober sampai November', '2026-10-01', '2026-11-30', false],
+            ['1 Desember hingga hari ini', '2026-12-01', '2026-12-29', false], ['sejak 1 Desember', '2026-12-01', '2026-12-29', false], ['sejak Senin', '2026-12-28', '2026-12-29', false], ['28 November s/d 2 Desember', '2026-11-30', '2026-12-02', false], ['1/12 sampai 15/12', '2026-12-01', '2026-12-15', false],
+            ['tanggal 7 sampai tanggal 9 Desember', '2026-12-07', '2026-12-09', false], ['7 Desember sampai 9', '2026-12-07', '2026-12-09', false], ['28 Desember sampai 5 Januari', '2026-12-28', '2026-12-29', true], ['September 2026 sampai Oktober 2026', '2026-09-01', '2026-10-30', false], ['1 sampai 15 Desember 2025', '2026-08-20', '2026-08-20', true],
+            ['dua minggu lalu sampai Senin', '2026-12-17', '2026-12-29', true], ['sejak minggu lalu', '2026-12-21', '2026-12-29', false],
+            // Nama bulan harus utuh atau singkatan baku
+            ['gimana kondisi market', '2026-12-29', '2026-12-29', true], ['jangan yang gorengan', '2026-12-29', '2026-12-29', true], ['saham apa yang sepi', '2026-12-29', '2026-12-29', true], ['decent junk maybe', '2026-12-29', '2026-12-29', true], ['Okt', '2026-10-01', '2026-10-30', false], ['5 Sept', '2026-09-04', '2026-09-04', true],
+            // Yang belum terjadi
+            ['Senin depan', '2026-12-28', '2026-12-28', true], ['minggu depan', '2026-12-29', '2026-12-29', true], ['besok', '2026-12-29', '2026-12-29', true],
+            // Angka lain bukan tanggal
+            ['PER antara 5 dan 10', '2026-12-29', '2026-12-29', true], ['volume naik 2 sampai 3 kali kemarin', '2026-12-29', '2026-12-29', false],
         ];
     }
 
@@ -275,6 +287,14 @@ class ScreeningTest extends CmsTestCase
             $this->assertSame(['daftar', $per], [$p['lampiran']['jenis'] ?? $p['isi'], $p['lampiran']['daftar']['per'] ?? null], $x);
             $this->assertStringContainsString('lolos kriteria', $p['isi']);
         }
+        // Kriteria berangka di kalimatnya benar-benar dipakai (EE260)
+        foreach (['screening PER di bawah 10' => ['PER di bawah 10x', 'per'], 'saham bank yang ROE-nya minimal 15 persen' => ['ROE minimal 15%', 'roe'], 'saham dengan RSI antara 30 dan 60' => ['RSI minimal 30, RSI paling tinggi 60', 'rsi'], 'saham transaksi di atas 100 miliar minggu ini' => ['nilai transaksi di atas Rp100 B', 'nilai']] as $x => [$k]) {
+            $d = $kirim($x)['lampiran']['daftar'] ?? [];
+            $this->assertStringStartsWith($k, $d['ket'] ?? 'tidak ada kartu', $x);
+        }
+        $this->assertSame('1 Des 2026 sampai 15 Des 2026', $kirim('top gainer 1 sampai 15 Desember')['lampiran']['daftar']['per']);
+        $this->assertStringContainsString('belum terjadi', $kirim('saham menarik buat besok')['lampiran']['daftar']['catatan']);
+        $this->assertStringContainsString('Data hari ini belum ada', $kirim('top gainer hari ini')['lampiran']['daftar']['catatan']);
         $this->assertStringContainsString('IHSG 7.100', $kirim('gimana market hari ini')['isi']);
         $this->assertStringContainsString('- Energi', $kirim('sektor apa yang naik minggu ini')['isi']);
         $this->assertStringContainsString('tidak memberi ajakan', $kirim('rekomendasi saham dong')['isi']);

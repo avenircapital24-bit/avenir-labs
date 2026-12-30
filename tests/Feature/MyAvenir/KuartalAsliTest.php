@@ -85,6 +85,11 @@ class KuartalAsliTest extends CmsTestCase
     public function test_emiten_dolar_memakai_kurs_cms(): void
     {
         [$q1, $q2, $q3] = self::KURS[2026];
+        // Kurs 4Q26 sudah terisi sebelum kuartalnya selesai. Laporan sampai 3Q26 tidak boleh ikut memakainya.
+        DB::table('exchange_rates')->where('year', 2026)->where('quarter', 4)->update(['rate' => 99999, 'rate_closing' => 99999, 'rate_avg' => 99999]);
+        $tiga = $this->kuartal('EDOL', 7000, 7.787e9, [[2026, 'Q2', 'USD', 2000e6, 400e6, 6000e6, 2000e6, 4000e6, 0.05], [2026, 'Q3', 'USD', 3000e6, 600e6, 6000e6, 2000e6, 4000e6, 0.077]]);
+        $this->assertEqualsWithDelta((3000 * ($q1 + $q2 + $q3) / 3 - 2000 * ($q1 + $q2) / 2) / 1e3, $tiga['3Q26'][0], 0.01);
+        $this->assertEqualsWithDelta(4000 * $q3 / 1e3, app(KuartalAsli::class)->untuk('EDOL')[0]->ekuitas, 0.01);
         $aadi = $this->kuartal('AADI', 7000, 7.787e9, [[2026, 'Q1', 'USD', 1044192000, 153768000, 5780540000, 1999310000, 3781230000, 0.02], [2026, 'Q2', 'USD', 2546596000, 524432000, 6321478000, 2387199000, 3934279000, 0.06]]);
         $this->assertEqualsWithDelta([1044.192 * $q1 / 1e3, 153.768 * $q1 / 1e3], $aadi['1Q26'], 0.01);
         $this->assertEqualsWithDelta([(2546.596 * ($q1 + $q2) / 2 - 1044.192 * $q1) / 1e3, (524.432 * ($q1 + $q2) / 2 - 153.768 * $q1) / 1e3], $aadi['2Q26'], 0.01);

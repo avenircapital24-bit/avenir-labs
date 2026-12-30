@@ -420,7 +420,7 @@ class DataAvenirTest extends CmsTestCase
         return [
             'laporan' => ['Bagaimana laporan keuangan SIDO?', 'SIDO 3Q26: pendapatan Rp1,03 T, laba bersih Rp260 B. Margin kotornya 52,2%, turun dari 55,6% di 3Q25.', 'fundamental'],
             'teknikal' => ['teknikal SIDO', 'Harga penutupan SIDO 500', 'teknikal'],
-            'pemegang' => ['Siapa pemegang saham SIDO?', 'PT Induk Uji 60,5%, Dana Asing Uji 9,25%. Sisanya yang tidak tercatat di daftar itu 30,25%.', 'kepemilikan'],
+            'pemegang' => ['Siapa pemegang saham SIDO?', 'PT Induk Uji 60,5%, Dana Asing Uji 9,25%. Sisanya yang tidak tercatat di daftar itu 30,25%, dan itu bukan angka free float.', 'kepemilikan'],
             'ringkas' => ['Ringkas SIDO', 'Ini SIDO menurut data terakhir yang ada.', 'kartu'],
             'kode saja' => ['SIDO', 'Ini SIDO', 'kartu'],
             'huruf kecil' => ['cek saham sido', 'Ini SIDO', 'kartu'],

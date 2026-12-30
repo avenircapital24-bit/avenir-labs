@@ -182,7 +182,7 @@ class AlatBaca
     private function pemegang(array $d): array
     {
         return self::kosong($d) ?? array_filter(['kode' => $d['kode'], 'pemegang' => array_map(fn ($p) => ['nama' => $p['nama'], 'porsi' => self::persen($p['persen'], 2), 'asal' => $p['asing'] ? 'asing' : 'lokal'], $d['pemegang']),
-            'tidak_tercatat_di_daftar' => self::persen($d['sisa'], 2), 'sumber' => $d['sumber'], 'data' => $d['per'], 'catatan' => $d['catatan']]);
+            'tidak_tercatat_di_daftar' => self::persen($d['sisa'], 2), 'sumber' => $d['sumber'], 'data' => $d['per'], 'catatan' => $d['catatan'], 'batas' => 'Daftarnya tidak mencakup semua saham, jadi sisanya bukan ukuran berapa yang beredar bebas.']);
     }
 
     private function flow(array $d): array
