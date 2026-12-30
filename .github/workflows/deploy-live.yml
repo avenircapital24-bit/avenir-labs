@@ -25,7 +25,7 @@ jobs:
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: 50008
-          command_timeout: 10m
+          command_timeout: 20m
           script_stop: false
           script: |
             # 1. Pindah ke direktori web untuk branch live
@@ -37,6 +37,15 @@ jobs:
             # 2. Hapus index.lock jika ada & tarik kode terbaru dari branch live
             rm -f .git/index.lock
             git fetch origin live --prune || true
+
+            # Cadangan database Live, diperiksa isinya. Kalau gagal, pemasangan berhenti di sini dan situs tetap memakai versi lama.
+            # Skripnya sama dengan Demo, diambil dari kode yang baru ditarik karena folder situs masih versi lama.
+            DB_LIVE=$(grep -m1 -E '^DB_DATABASE=' .env | cut -d= -f2- | tr -d "\"' \r")
+            SKRIP_CADANGAN=$(mktemp)
+            git show origin/live:scripts/deploy/cadangan-demo.sh > "$SKRIP_CADANGAN" || exit 1
+            CADANGAN=$(bash "$SKRIP_CADANGAN" buat /home/avenir/backups/live "$DB_LIVE") || exit 1
+            rm -f "$SKRIP_CADANGAN"
+            test -s "$CADANGAN" || exit 1
             rm -f .git/index.lock
             git clean -fd || true
             git checkout -f live || true
@@ -54,6 +63,7 @@ jobs:
             npm run build
 
             # 5. Jalankan migrasi database & cache config/routes
+            bash scripts/deploy/cadangan-demo.sh sebelum-migrasi "$CADANGAN" php artisan || exit 1
             php artisan migrate --force || true
             php artisan db:seed --class=RoleAndPermissionSeeder --force || true
             php artisan config:cache || true
