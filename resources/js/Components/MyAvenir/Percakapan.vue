@@ -3,13 +3,13 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowUp, Mic, Square, Volume2 } from 'lucide-vue-next';
 import Keterangan from '@/Pages/AvenirTerminal/Partials/Keterangan.vue';
 import { angka, waktu } from '@/Composables/useMyAvenir';
-import { bacaanPesan, lisanPesan, useSuara } from '@/Composables/useSuara';
+import { bacaanPesan, lisanPesan, ucapan, useSuara } from '@/Composables/useSuara';
 
 const props = defineProps({
   pesan: { type: Array, required: true }, misi: { type: Array, required: true }, tesis: { type: Array, required: true }, saran: { type: Array, required: true },
-  asli: Boolean, sibuk: { type: String, default: '' }, terkirim: { type: String, default: '' }, galat: { type: String, default: '' }, kirim: { type: Function, required: true },
+  asli: Boolean, sibuk: { type: String, default: '' }, terkirim: { type: String, default: '' }, jawaban: { type: String, default: '' }, tahap: { type: String, default: '' }, ai: { type: Object, default: null }, galat: { type: String, default: '' }, kirim: { type: Function, required: true },
 });
-const emit = defineEmits(['ubah', 'revisi', 'data', 'suara', 'denyut']);
+const emit = defineEmits(['ubah', 'revisi', 'data', 'suara', 'denyut', 'saklar']);
 const isi = ref(''), daftar = ref(null), kotak = ref(null);
 
 const statusMisi = (id) => props.misi.find((m) => m.id === id)?.status ?? 'dihentikan';
@@ -21,7 +21,7 @@ const uang = (x, j) => (j === 'persen' ? `${angka(x)}%` : `Rp${angka(x)} B`);
 
 const { bisaBicara, bisaBaca, takBisaBaca, tanpaSuaraId, sesi, terdengar, membaca, galat: galatSuara, mulai, selesai, ajukan, potongJawaban, bacakan, diam } = useSuara((x) => emit('denyut', x));
 // Bola agent di atas ikut keadaan suaranya. Bacaan lewat tombol Bacakan juga dihitung bicara.
-watch(() => (membaca.value !== null || (sesi.value === 'jawab' && bisaBaca.value) ? 'bicara' : { dengar: 'dengar', cari: 'cari' }[sesi.value] ?? ''), (x) => emit('suara', x, !!sesi.value));
+watch([() => (membaca.value !== null || (sesi.value === 'jawab' && bisaBaca.value) ? 'bicara' : { dengar: 'dengar', cari: 'cari' }[sesi.value] ?? ''), () => !!sesi.value], ([x, ada]) => emit('suara', x, ada));
 const SESI = { dengar: ['Mendengarkan', 'Bicara saja, langsung dijawab.'], cari: ['Mencari jawaban', ''], jawab: ['Menjawab', 'Jawabannya ada di percakapan.'] };
 const kataSuara = computed(() => {
   if (!bisaBicara.value && takBisaBaca.value === 'peramban') return 'Peramban ini belum mendukung suara. Coba di Chrome.';
@@ -34,14 +34,25 @@ const kataSuara = computed(() => {
   ].filter(Boolean).join(' ');
 });
 
+let sebabTerucap = '';
+watch(sesi, (x) => { if (!x) sebabTerucap = ''; });
 /** Satu pertanyaan lewat suara. null: percakapannya sudah tidak terlihat, jadi tidak dibacakan. */
 async function tanyaSuara(teks) {
-  const ok = await props.kirim(teks);
-  await nextTick();
-  if (!terlihat()) return null;
-  const p = props.pesan.at(-1);
-  if (!ok || p?.peran !== 'agen') return { ok: false, lisan: props.galat || 'Agent belum bisa menjawab. Coba tanya lagi.' };
-  return { ok: true, id: p.id, lisan: lisanPesan(p), pilihan: p.lampiran?.jenis === 'saran' && p.lampiran.isi.length <= 4 ? p.lampiran.isi : [] };
+  // Rincian jawaban sebelumnya bisa masih ditulis waktu intinya sudah selesai dibacakan
+  while (props.sibuk && terlihat()) await new Promise((r) => setTimeout(r, 200));
+  return new Promise((jawab) => {
+    const inti = (x) => jawab(terlihat() ? { ok: true, id: -1, lisan: ucapan(x) } : null);
+    props.kirim(teks, { suara: true, inti }).then(async (ok) => {
+      await nextTick();
+      if (!terlihat()) return jawab(null);
+      const p = props.pesan.at(-1);
+      if (!ok || p?.peran !== 'agen') return jawab({ ok: false, lisan: props.galat || 'Agent belum bisa menjawab. Coba tanya lagi.' });
+      // Sebab AI-nya tidak dipakai cukup diucapkan sekali per percakapan. Di layar tetap tertulis di tiap jawaban.
+      const sebab = p.lampiran?.sebab, l = sebab && sebab === sebabTerucap ? { ...p.lampiran, sebab: null } : p.lampiran;
+      sebabTerucap = sebab ?? '';
+      jawab({ ok: true, id: p.id, lisan: lisanPesan({ ...p, lampiran: l }), pilihan: p.lampiran?.jenis === 'saran' && p.lampiran.isi.length <= 4 ? p.lampiran.isi : [] });
+    });
+  });
 }
 async function kirimkan(teks = isi.value) {
   const x = teks.trim();
@@ -58,7 +69,8 @@ function tinggiKotak() { nextTick(() => { const k = kotak.value; if (k) { k.styl
 function enter(e) { if (!e.shiftKey && !e.isComposing) { e.preventDefault(); kirimkan(); } }
 const keBawah = () => nextTick(() => { if (daftar.value) daftar.value.scrollTop = daftar.value.scrollHeight; });
 onMounted(keBawah);
-watch(() => [props.pesan.at(-1)?.id, props.terkirim], keBawah);
+watch(() => [props.pesan.at(-1)?.id, props.terkirim, props.jawaban, props.tahap], keBawah);
+const dolar = (x) => `US$${angka(x, 2)}`;
 defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); kotak.value?.focus(); } });
 </script>
 
@@ -66,7 +78,7 @@ defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); k
   <section aria-label="Percakapan dengan agent" class="percakapan">
     <div ref="daftar" class="daftar" role="log" aria-live="polite" tabindex="0" aria-label="Isi percakapan">
       <div v-if="!pesan.length && !terkirim" class="awal">
-        <p>Titipkan satu pekerjaan, atau tanya soal datanya. {{ asli ? 'Jawabanku masih dari aturan tetap, belum AI. Angkanya dari data Avenir, dengan tanggal dan sumbernya.' : 'Aku masih versi contoh, jadi jawabanku dari aturan tetap dan datanya karangan.' }}</p>
+        <p>Titipkan satu pekerjaan, atau tanya soal datanya. {{ asli ? 'Angkanya dari data Avenir, dengan tanggal dan sumbernya.' : 'Aku masih versi contoh, jadi jawabanku dari aturan tetap dan datanya karangan.' }}</p>
       </div>
       <article v-for="p in pesan" :key="p.id" :class="p.peran">
         <p class="isi">{{ p.isi }}</p>
@@ -100,11 +112,15 @@ defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); k
             <button v-else type="button" class="utama" :disabled="!!sibuk" @click="emit('revisi', p.lampiran.kejadian_id)">Tambahkan ke risiko tesis</button>
           </div>
           <div v-else-if="p.lampiran.jenis === 'saran'" class="saran"><button v-for="s in p.lampiran.isi" :key="s" type="button" :disabled="!!sibuk" @click="kirimkan(s)">{{ s }}</button></div>
+          <ul v-if="p.lampiran.rujukan?.length" class="rujukan" aria-label="Sumber data"><li v-for="x in p.lampiran.rujukan" :key="x.nama"><button type="button" class="tautan" @click="emit('data', x.panel, x.kode)">{{ x.nama }}</button><span v-if="x.per">{{ x.per }}</span></li></ul>
+          <p v-if="p.lampiran.jenis === 'ai' && p.lampiran.catatan" class="ket">{{ p.lampiran.catatan }}</p>
+          <p v-if="p.lampiran.sebab" class="ket">{{ p.lampiran.sebab }}, jadi ini jawaban dari aturan tetap.</p>
           <p v-if="p.lampiran.sumber" class="sumber"><button v-if="p.lampiran.jenis === 'sumber'" type="button" class="tautan" @click="emit('data', p.lampiran.panel, p.lampiran.kode)">{{ p.lampiran.sumber }}</button><template v-else>{{ p.lampiran.sumber }}</template>, {{ p.lampiran.per }}</p>
         </template>
         <p class="kaki"><time :datetime="p.waktu">{{ waktu(p.waktu) }}</time><button v-if="asli && bisaBaca && p.peran === 'agen'" type="button" class="tautan dengar" @click="bacakan(p.id, bacaanPesan(p))"><component :is="membaca === p.id ? Square : Volume2" :size="13" aria-hidden="true" />{{ membaca === p.id ? 'Hentikan' : 'Bacakan' }}</button></p>
       </article>
       <article v-if="terkirim" class="pengguna"><p class="isi">{{ terkirim }}</p></article>
+      <article v-if="jawaban || tahap" class="agen"><p v-if="jawaban" class="isi">{{ jawaban.trim() }}</p><p v-if="tahap" class="ket">{{ tahap }}</p></article>
     </div>
 
     <div class="bawah">
@@ -124,9 +140,19 @@ defineExpose({ pindahTab, fokus: (x) => { if (x) isi.value = x; tinggiKotak(); k
       <template v-if="asli">
         <p v-if="galatSuara" class="suara" role="alert">{{ galatSuara }}</p>
         <p v-else-if="kataSuara" class="suara">{{ kataSuara }}</p>
-        <p v-if="bisaBicara || bisaBaca" class="suara">
-          Suara
-          <Keterangan nama="Suara">
+        <p v-if="ai && ai.halangan" class="suara">{{ ai.halangan }}. Sementara ini dijawab aturan tetap.</p>
+        <p v-if="ai || bisaBicara || bisaBaca" class="suara">
+          <template v-if="ai">
+            AI
+            <Keterangan nama="Jawaban AI">
+              <p>Jawabannya ditulis AI lewat OpenRouter, angkanya dari data Avenir. Kalimat yang angkanya tidak ada di data itu tidak ditampilkan. AI tetap bisa salah memahami, jadi cek sumbernya.</p>
+              <p>Yang dikirim: pertanyaanmu, beberapa pesan terakhir, dan data yang dibaca. Nama dan emailmu tidak ikut.</p>
+              <p>Bulan ini {{ dolar(ai.terpakai) }} dari {{ dolar(ai.batas_bulan) }} untuk semua admin. Hari ini {{ ai.hari }} dari {{ ai.batas_hari }} pertanyaanmu.</p>
+              <p><button type="button" class="tautan" :disabled="!!sibuk" @click="emit('saklar', !ai.nyala)">{{ ai.nyala ? 'Matikan AI untuk semua admin' : 'Nyalakan AI' }}</button></p>
+            </Keterangan>
+          </template>
+          <template v-if="bisaBicara || bisaBaca">Suara</template>
+          <Keterangan v-if="bisaBicara || bisaBaca" nama="Suara">
             <p v-if="bisaBicara">Tekan mikrofon sekali, lalu bicara. Pertanyaanmu langsung ke agent begitu kamu berhenti bicara, jawabannya dibacakan, lalu mikrofonnya mendengar lagi. Bilang "selesai" atau tekan Selesai untuk berhenti.</p>
             <p v-if="bisaBicara">Suaramu diubah jadi teks oleh peramban. Di Chrome dan sebagian peramban lain, suaranya dikirim ke layanan peramban itu. Avenir cuma menerima teksnya, suaranya tidak kami terima atau simpan.</p>
             <p v-if="bisaBaca">Bacaannya cuma memakai suara yang terpasang di HP atau komputermu.</p>
@@ -162,6 +188,9 @@ td:last-child { font-weight: 700; }
 .satu-data span { flex: none; color: var(--brand-muted); }
 .satu-data b { min-width: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .ma .kartu .asal { display: block; margin-top: 3px; padding: 0; font-size: 11.5px; font-weight: 400; line-height: 1.4; text-align: left; color: var(--brand-muted); }
+.rujukan { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--brand-muted); }
+.rujukan li { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.ma .rujukan button { padding: 0; font-size: 12px; font-weight: 500; }
 .ket { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--brand-muted); }
 .aksi .ket { margin: 0; align-self: center; }
 .saran { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }

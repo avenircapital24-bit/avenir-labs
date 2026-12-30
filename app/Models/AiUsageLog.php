@@ -22,6 +22,7 @@ class AiUsageLog extends Model
         'screener_query',
         'status',
         'latency_ms',
+        'cost_usd',
     ];
 
     public function user(): BelongsTo

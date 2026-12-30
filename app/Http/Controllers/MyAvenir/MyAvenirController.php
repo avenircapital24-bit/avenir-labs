@@ -5,11 +5,14 @@ namespace App\Http\Controllers\MyAvenir;
 use App\Http\Controllers\Controller;
 use App\Services\MyAvenir\AgenAvenir;
 use App\Services\MyAvenir\AgenContoh;
+use App\Services\MyAvenir\AiTidakBisa;
 use App\Services\MyAvenir\DataAvenir;
 use App\Services\MyAvenir\DataContoh;
 use App\Services\MyAvenir\DataMakro;
 use App\Services\MyAvenir\DataRiset;
 use App\Services\MyAvenir\Ditolak;
+use App\Services\MyAvenir\JatahAi;
+use App\Services\MyAvenir\OtakAi;
 use App\Services\MyAvenir\RuangKerja;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +20,8 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as JawabanHttp;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /** Pemilik datanya selalu akun yang sedang masuk. Tidak ada user_id yang dibaca dari permintaan. */
 class MyAvenirController extends Controller
@@ -98,6 +103,62 @@ class MyAvenirController extends Controller
         $layar = isset($x['kode']) && DataAvenir::boleh($request->user()) && $this->asli->nama($x['kode']) !== null ? $x['kode'] : null;
 
         return $this->kerjakan($request, fn (RuangKerja $r) => $this->agen($request)->jawab($r, trim($x['isi']), $layar));
+    }
+
+    /**
+     * Pesan admin, dijawab selagi ditulis. Tiap baris satu JSON: teks, tahap, ulang (yang sudah tampil dibuang), lalu selesai dengan keadaan terakhir.
+     * AI yang tidak bisa dipakai diganti aturan tetap, dan sebabnya ikut ditulis di jawabannya.
+     */
+    public function alir(Request $request, OtakAi $otak): StreamedResponse
+    {
+        abort_unless(DataAvenir::boleh($request->user()), 404);
+        $x = $request->validate(['isi' => ['required', 'string', 'max:'.config('my_avenir.maks_pesan')], 'kode' => ['nullable', 'string', 'regex:/^[A-Z]{4}$/'], 'suara' => ['nullable', 'boolean']]);
+        [$isi, $layar] = [trim($x['isi']), isset($x['kode']) && $this->asli->nama($x['kode']) !== null ? $x['kode'] : null];
+        $r = $this->ruang($request);
+
+        return response()->stream(function () use ($r, $isi, $layar, $x, $otak) {
+            ignore_user_abort(true); // jawaban yang sudah dibayar tetap disimpan walau halamannya ditutup
+            @set_time_limit(120);
+            $kirim = function (array $b) {
+                echo json_encode($b, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)."\n";
+                if (ob_get_level() > 0) {
+                    @ob_flush();
+                }
+                flush();
+            };
+            $galat = null;
+            try {
+                if (! AgenAvenir::perluAturan($isi)) {
+                    try {
+                        $otak->jawab($r, $isi, $layar, (bool) ($x['suara'] ?? false), $kirim);
+
+                        return $kirim(['t' => 'selesai', 'keadaan' => $r->keadaan()]);
+                    } catch (AiTidakBisa $e) {
+                        $kirim(['t' => 'ulang']);
+                        $r->sebabAturan = $e->getMessage();
+                    }
+                }
+                $this->avenir->jawab($r, $isi, $layar);
+            } catch (Ditolak $e) {
+                $galat = $e->getMessage();
+            } catch (Throwable $e) {
+                report($e);
+                $galat = 'Ada yang gagal di server. Coba lagi.';
+            }
+            $kirim(['t' => 'selesai', 'keadaan' => $r->keadaan()] + ($galat ? ['galat' => $galat] : []));
+        }, 200, ['Content-Type' => 'application/x-ndjson; charset=utf-8', 'Cache-Control' => 'no-store, private', 'X-Accel-Buffering' => 'no']);
+    }
+
+    /** Menyalakan atau mematikan AI untuk semua admin */
+    public function ai(Request $request, JatahAi $jatah): JsonResponse
+    {
+        abort_unless(DataAvenir::boleh($request->user()), 404);
+        $x = $request->validate(['nyala' => ['required', 'boolean']]);
+
+        return $this->kerjakan($request, function (RuangKerja $r) use ($x, $jatah) {
+            $jatah->saklar($nyala = (bool) $x['nyala']);
+            $r->catat('agen', $nyala ? 'Jawaban AI dinyalakan' : 'Jawaban AI dimatikan');
+        });
     }
 
     public function status(Request $request): JsonResponse

@@ -55,11 +55,12 @@ function gambar() {
   for (const [a, b, k] of lingkar) { ctx.beginPath(); ctx.ellipse(cx, cy, a, a * b, k, 0, Math.PI * 2); ctx.stroke(); }
 
   const arah = tenang?.matches ? 0 : GELANG[props.keadaan] ?? 0;
+  const dalam = besar * 1.04, tepi = Math.min(lebar, tinggi) / 2 - 1; // lingkar terluar tidak keluar kanvas
   ctx.strokeStyle = warna.titik;
   for (let i = 0; arah && i < 3; i++) {
     const f = (waktu * (arah > 0 ? 0.62 : 0.42) + i / 3) % 1, jauh = arah > 0 ? f : 1 - f;
     ctx.globalAlpha = Math.sin(f * Math.PI) * (arah > 0 ? 0.2 + 0.45 * tenaga : 0.3 + 0.4 * tenaga);
-    ctx.beginPath(); ctx.arc(cx, cy, besar * (1.04 + jauh * 0.32), 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, dalam + jauh * Math.max(0, Math.min(besar * 0.32, tepi - dalam)), 0, Math.PI * 2); ctx.stroke();
   }
 
   // Waktu mencari, satu pita terang menyapu bolanya dari atas ke bawah

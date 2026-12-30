@@ -59,11 +59,57 @@ export function useMyAvenir(awal, dataAwal) {
     }
   }
 
-  async function kirim(isi) {
+  const jawaban = ref(''), tahap = ref(''); // jawaban yang sedang ditulis, dan data yang sedang dibaca
+  /** `suara`: pertanyaannya diucapkan. `inti` dipanggil begitu paragraf pertamanya utuh, supaya bisa dibacakan tanpa menunggu rinciannya. */
+  async function kirim(isi, { suara = false, inti } = {}) {
+    if (sibuk.value) return false;
     terkirim.value = isi;
-    const ok = await minta('pesan', '/pesan', { isi, kode: data.value.kode });
-    terkirim.value = '';
+    const ok = keadaan.value.ai ? await alirkan({ isi, kode: data.value.kode, suara }, inti) : await minta('pesan', '/pesan', { isi, kode: data.value.kode });
+    terkirim.value = jawaban.value = tahap.value = '';
     return ok;
+  }
+
+  async function alirkan(isi, inti) {
+    sibuk.value = 'pesan';
+    galat.value = '';
+    const henti = new AbortController(), jam = setTimeout(() => henti.abort(), 75000);
+    let selesai = null, sisa = '';
+    const terima = (b) => {
+      const x = JSON.parse(b);
+      if (x.t === 'teks') {
+        jawaban.value += x.x;
+        tahap.value = '';
+        const t = jawaban.value.trimStart(), i = t.indexOf('\n\n');
+        if (inti && i > 0) { inti(t.slice(0, i)); inti = null; }
+      } else if (x.t === 'tahap') tahap.value = x.x;
+      else if (x.t === 'ulang') jawaban.value = '';
+      else if (x.t === 'selesai') selesai = x;
+    };
+    try {
+      const r = await fetch('/api/my-avenir/pesan/alir', { method: 'POST', credentials: 'same-origin', signal: henti.signal, body: JSON.stringify(isi),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '') } });
+      if (!r.ok) { galat.value = alasan({ status: r.status, data: await r.json().catch(() => ({})) }); return false; }
+      const baca = r.body.getReader(), huruf = new TextDecoder();
+      for (;;) {
+        const { done, value } = await baca.read();
+        sisa += done ? huruf.decode() : huruf.decode(value, { stream: true });
+        const baris = sisa.split('\n');
+        sisa = done ? '' : baris.pop();
+        baris.filter(Boolean).forEach(terima);
+        if (done) break;
+      }
+      if (!selesai) throw new Error('putus');
+      keadaan.value = selesai.keadaan;
+      if (selesai.galat) galat.value = selesai.galat;
+      return !selesai.galat;
+    } catch {
+      // Jawabannya mungkin sudah tersimpan di server walau sambungannya putus
+      galat.value = 'Sambungannya terputus di tengah jawaban. Muat ulang halaman ini untuk melihat jawabannya, atau tanya lagi.';
+      return false;
+    } finally {
+      clearTimeout(jam);
+      sibuk.value = '';
+    }
   }
 
   const berjalan = computed(() => keadaan.value.misi.filter((m) => m.status === 'berjalan'));
@@ -79,7 +125,7 @@ export function useMyAvenir(awal, dataAwal) {
     return { kunci: 'siap', tulisan: 'Siap, belum ada misi' };
   });
 
-  return { keadaan, data, memuat, galatData, buka, makro, galatMakro, memuatMakro, ambilMakro, sibuk, galat, terkirim, minta, kirim, berjalan, usulan, alertBaru, status };
+  return { keadaan, data, memuat, galatData, buka, makro, galatMakro, memuatMakro, ambilMakro, sibuk, galat, terkirim, jawaban, tahap, minta, kirim, berjalan, usulan, alertBaru, status };
 }
 
 const alasan = (r) => (!r ? 'Sambungannya terputus. Coba lagi.'

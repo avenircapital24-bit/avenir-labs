@@ -6,7 +6,8 @@ use App\Models\MyAvenir\Tesis;
 use Illuminate\Support\Arr;
 
 /**
- * Agent untuk akun yang boleh membaca data Avenir. Jawabannya tetap aturan di file ini, bukan AI, dan angkanya cuma dari DataAvenir.
+ * Agent untuk akun yang boleh membaca data Avenir. Jawabannya aturan tetap di file ini, dan angkanya cuma dari DataAvenir. Dipakai untuk membuat misi,
+ * dan untuk menjawab waktu AI (OtakAi) tidak bisa dipakai.
  * Emiten contoh DEMO dan cara kerja misinya diteruskan ke AgenContoh.
  */
 class AgenAvenir extends AgenContoh
@@ -16,6 +17,12 @@ class AgenAvenir extends AgenContoh
     public function __construct(DataContoh $contoh, private DataAvenir $asli, private KodeEmiten $pembaca, private DataMakro $makro, private DataRiset $riset)
     {
         parent::__construct($contoh);
+    }
+
+    /** Membuat misi mengubah isi ruang kerja, jadi tidak pernah diserahkan ke AI. Emiten contoh DEMO juga tetap di aturan. */
+    public static function perluAturan(string $isi): bool
+    {
+        return preg_match('/\bDEMO\b/', $isi) === 1 || preg_match('/\b(pantau|awasi|ingatkan|kabari|beri ?tahu)\b.*\b(kalau|jika|bila|saat|ketika|kalo|setiap|tiap)\b/iu', $isi) === 1 || preg_match('/^\W*(tolong |coba |bantu )*(pantau|awasi)\b/iu', $isi) === 1;
     }
 
     /** @param  ?string  $layar  emiten yang sedang dibuka, dipakai kalau pesannya tidak menyebut kode */
@@ -315,7 +322,7 @@ class AgenAvenir extends AgenContoh
         return ['Avenir sudah menerbitkan '.implode(' dan ', array_map(fn ($j) => ($n[$j] >= DataRiset::MAKS ? 'sedikitnya ' : '').$n[$j].' '.mb_strtolower($j), array_keys($n)))." soal $kode. Yang terbaru \"{$x['judul']}\"".($x['tanggal'] ? " ({$x['tanggal']})" : '').', dari '.$x['penulis'].'. Daftarnya ada di bagian Riset.'.$ekor, $d];
     }
 
-    private static function bersih(?float $x): string
+    public static function bersih(?float $x): string
     {
         if ($x === null) {
             return 'tidak ada transaksi';
@@ -344,7 +351,7 @@ class AgenAvenir extends AgenContoh
     }
 
     /** Rp B dan US$ M jadi singkatan yang pas: Rp1,03 T, US$250 M */
-    private static function uang(?float $x, string $satuan): ?string
+    public static function uang(?float $x, string $satuan): ?string
     {
         if ($x === null) {
             return null;

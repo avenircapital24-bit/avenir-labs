@@ -9,6 +9,7 @@ const BAHASA = 'id-ID';
 const JEDA = 1600; // ms diam sesudah kata terakhir, tanda pertanyaannya selesai
 const NAPAS = 350; // ms antara bacaan selesai dan mikrofon menyala, supaya ekor suaranya tidak ikut terdengar
 const DIAM = 30000, MAKS_KOSONG = 5; // lama atau banyaknya putaran tanpa suara sebelum percakapannya ditutup
+const MAKS_TANYA = 10; // pertanyaan per percakapan, supaya suara TV atau obrolan orang tidak terus terkirim
 const RAGU = 0.55; // di bawah keyakinan ini kalimatnya ditanyakan balik
 // Android menulis bahasa Indonesia sebagai id, in, atau ind
 const orangIndonesia = (v) => /^(id|in|ind)([-_]|$)/i.test(v.lang);
@@ -31,7 +32,7 @@ export function useSuara(denyut = () => {}) {
   const terdengar = ref(''), membaca = ref(null), galat = ref('');
   let hidup = true, dukung = false, tunggu = 0, suara = null, antrean = []; // antrean dipegang, karena Chrome bisa membuang ucapan yang belum selesai
   let langkah = 0; // naik tiap ganti keadaan. Balasan peramban atau server untuk langkah lama diabaikan.
-  let giliran = 0, kenal = null, jam = [], tanya = null, ragu = '', pilihan = [], kosong = 0, sejak = 0, gagal = 0;
+  let giliran = 0, kenal = null, jam = [], tanya = null, ragu = '', pilihan = [], kosong = 0, sejak = 0, gagal = 0, jumlah = 0;
   const nanti = (f, ms) => jam.push(setTimeout(f, ms));
   const batalJam = () => { jam.forEach(clearTimeout); jam = []; };
 
@@ -51,7 +52,7 @@ export function useSuara(denyut = () => {}) {
     if (sesi.value || !bisaBicara.value) return;
     diam();
     galat.value = '';
-    [tanya, ragu, pilihan, kosong, gagal, sejak] = [penanya, '', [], 0, 0, Date.now()];
+    [tanya, ragu, pilihan, kosong, gagal, jumlah, sejak] = [penanya, '', [], 0, 0, 0, Date.now()];
     // Safari baru boleh bersuara kalau dimulai dari tekanan tombol, jadi dibuka dulu di sini
     if (bisaBaca.value) window.speechSynthesis.speak(new window.SpeechSynthesisUtterance(''));
     dengar();
@@ -72,6 +73,7 @@ export function useSuara(denyut = () => {}) {
   function dengar() {
     if (!hidup) return;
     if (document.hidden) return selesai('Percakapannya berhenti karena halamannya ditinggal.');
+    if (jumlah >= MAKS_TANYA) return selesai(`Sudah ${MAKS_TANYA} pertanyaan, jadi mikrofonnya kumatikan dulu. Tekan lagi untuk lanjut.`);
     batalJam();
     const ini = ++langkah;
     let teks = '', yakin = 1, salah = '', usai = false, henti = 0;
@@ -85,18 +87,19 @@ export function useSuara(denyut = () => {}) {
       usai = true;
       kenal = null;
       batalJam();
-      if (teks) return dapat(teks, yakin);
-      if (salah && salah !== 'no-speech') return selesai(GALAT[salah] ?? GAGAL_DENGAR);
+      const putus = salah && salah !== 'no-speech';
+      if (teks && !putus) return dapat(teks, yakin);
+      // Kalimatnya mungkin terpotong, jadi tidak langsung dikirim
+      if (teks && ['network', 'aborted', 'audio-capture'].includes(salah)) return tanyaBalik(teks, 'Suaranya sempat putus.');
+      if (putus) return selesai(jumlah && salah === 'not-allowed' ? 'Peramban ini minta mikrofonnya ditekan lagi. Tekan mikrofon untuk lanjut.' : GALAT[salah] ?? GAGAL_DENGAR);
       if (++kosong >= MAKS_KOSONG || Date.now() - sejak >= DIAM) return selesai('Percakapannya berhenti karena lama tidak ada suara. Tekan mikrofon untuk mulai lagi.');
       nanti(dengar, NAPAS);
     };
     const cukup = () => { try { k.stop(); } catch { /* sudah berhenti sendiri */ } nanti(() => { tamat(); try { k.abort(); } catch { /* sama */ } }, 1500); };
     k.onresult = (e) => {
       if (ini !== langkah || usai) return;
-      const r = [...e.results];
-      teks = rapikan(r.map((x) => x[0].transcript).join(' ')).slice(0, 1000);
-      // Sebagian peramban selalu menulis 0, artinya tidak diukur
-      yakin = Math.min(1, ...r.map((x) => x[0].confidence).filter((x) => x > 0));
+      const g = gabung([...e.results].map((x) => [x[0].transcript, x[0].confidence]));
+      [teks, yakin] = [rapikan(g.teks).slice(0, 1000), g.yakin];
       terdengar.value = teks;
       denyut(0.9);
       clearTimeout(henti);
@@ -116,21 +119,38 @@ export function useSuara(denyut = () => {}) {
     const t = teks.toLowerCase().replace(/[.,!?]/g, '').trim();
     if (/^(oke |ok |sudah |udah )?(selesai|stop|berhenti|cukup|udahan|tutup)( dulu| aja| saja| ya| dong| makasih| terima kasih)*$/.test(t)) return selesai();
     if (ragu || pilihan.length) {
-      const ya = /^(ya|iya|yap|yoi|betul|benar|bener|he eh|oke|ok|lanjut)( betul| benar| bener| itu| dong)?$/.test(t), bukan = /^(bukan|tidak|nggak|enggak|gak|ga|salah)( itu| bukan| dong)?$/.test(t);
+      const ya = /^(ya|iya|yap|yoi|betul|benar|bener|he eh|oke|ok|lanjut)( betul| benar| bener| itu| dong)?$/.test(t);
+      const [, bukan, sisa] = t.match(/^(bukan|tidak|nggak|enggak|gak|ga|jangan|salah)\b ?(?:itu|yang itu)?(.*)$/) ?? [];
+      if (bukan) return tolak(sisa.trim(), teks);
       const p = dipilih(t, pilihan);
       if (ya && ragu) return cari(ragu);
       if (p) return cari(p);
       if (ya && pilihan.length === 1) return cari(pilihan[0]);
       if (ya) return ucap('Yang mana? Sebutkan nomornya.');
-      if (bukan) { ragu = ''; pilihan = []; return ucap('Oke. Ulangi pertanyaannya, ya.'); }
       ragu = ''; pilihan = [];
     }
-    if (yakin < RAGU) { ragu = teks; return ucap(`Aku kurang yakin. Tadi kamu bilang, ${teks}? Jawab ya, atau ulangi.`); }
+    if (yakin < RAGU) return tanyaBalik(teks, 'Aku kurang yakin.');
     return cari(teks);
+  }
+
+  function tanyaBalik(teks, awal) {
+    ragu = teks; pilihan = [];
+    ucap(`${awal} Tadi kamu bilang, ${teks}? Jawab ya, atau ulangi.`);
+  }
+
+  /** "bukan", "bukan SIDO", "bukan yang pertama", atau "bukan, harga KLBF" */
+  function tolak(sisa, teks) {
+    const p = dipilih(sisa, pilihan), lain = pilihan.filter((x) => x !== p);
+    ragu = ''; pilihan = [];
+    if (p && lain.length === 1) { ragu = lain[0]; return ucap(`Berarti, ${lain[0]}? Jawab ya kalau benar.`); }
+    if (p && lain.length) { pilihan = lain; return ucap(`Oke. ${bacaPilihan(lain)}`); }
+    if (!p && sisa.split(' ').length > 1) return cari(teks.replace(/^\S+\s*/, ''));
+    ucap('Oke. Ulangi pertanyaannya, ya.');
   }
 
   async function cari(teks) {
     const ini = ++langkah;
+    jumlah++;
     batalJam();
     ragu = ''; pilihan = [];
     terdengar.value = teks;
@@ -222,6 +242,22 @@ export function useSuara(denyut = () => {}) {
   return { bisaBicara, bisaBaca, takBisaBaca, tanpaSuaraId, sesi, terdengar, membaca, galat, mulai, selesai, ajukan, potongJawaban, bacakan, diam };
 }
 
+/** Potongan hasil dengar jadi satu kalimat. Chrome Android bisa mengirim potongan yang mengulang dari awal: "ringkas", lalu "ringkas SIDO". */
+export function gabung(potongan) {
+  const o = [];
+  for (const [t, c] of potongan) {
+    const x = t.trim(), k = x.toLowerCase();
+    if (!x) continue;
+    while (o.length && (k === o.at(-1)[1] || k.startsWith(`${o.at(-1)[1]} `))) o.pop();
+    const semua = o.map((y) => y[1]).join(' ');
+    if (semua && k.startsWith(`${semua} `)) o.length = 0;
+    o.push([x, k, c]);
+  }
+  // Sebagian peramban selalu menulis 0, artinya tidak diukur
+  return { teks: o.map((x) => x[0]).join(' '), yakin: Math.min(1, ...o.map((x) => x[2]).filter((x) => x > 0)) };
+}
+
+const bacaPilihan = (x) => `Pilihannya: ${x.map((p, i) => `${NOMOR[i][0]}, ${ucapan(p)}`).join('. ')}.`;
 const NOMOR = [['satu', 'pertama', '1'], ['dua', 'kedua', '2'], ['tiga', 'ketiga', '3'], ['empat', 'keempat', '4']];
 /** Jawaban lisan untuk daftar pilihan: nomornya, atau kode emiten yang cuma ada di satu pilihan */
 function dipilih(t, pilihan) {
@@ -275,13 +311,15 @@ export function bacaanPesan(p) {
 /** Versi lisan yang pendek. Rinciannya tetap di layar. */
 export function lisanPesan(p) {
   const l = p.lampiran, rinci = ' Rinciannya ada di layar.';
+  if (l?.sebab) return `AI-nya sedang tidak bisa dipakai, jadi ini jawaban aturan tetap. ${lisanPesan({ ...p, lampiran: { ...l, sebab: null } })}`;
+  if (l?.lisan) return ucapan(l.lisan);
   if (l?.jenis === 'kartu') {
     const b = l.baris.filter((x) => x[1] !== null), inti = b.filter((x) => /^(Harga penutupan|Laba bersih)$/.test(x[0]));
     return ucapan([p.isi, ...(inti.length ? inti : b.slice(0, 3)).map(([n, v]) => `${n} ${v}.`)].join(' ')) + rinci;
   }
-  if (l?.jenis === 'misi') return ucapan(ringkas(p.isi)) + ' Setujui dulu di layar, baru misinya jalan.';
+  if (l?.jenis === 'misi') return `Memantau ${l.kode}. Batasnya: ${ucapan(l.pemicu.join(', '))}. Kalau benar, setujui di layar, baru misinya jalan.`;
   if (l?.jenis === 'saran' && l.isi.length === 1) return `Maksudmu, ${ucapan(l.isi[0]).replace(/[.?!]+$/, '')}? Jawab ya kalau benar.`;
-  if (l?.jenis === 'saran' && l.isi.length <= 4) return `${ucapan(ringkas(p.isi, 0))} Pilihannya: ${l.isi.map((x, i) => `${NOMOR[i][0]}, ${ucapan(x)}`).join('. ')}.`;
+  if (l?.jenis === 'saran' && l.isi.length <= 4) return `${ucapan(ringkas(p.isi, 0))} ${bacaPilihan(l.isi)}`;
   const r = ringkas(p.isi);
   return ucapan(r) + (r.length < p.isi.trim().length ? rinci : '');
 }

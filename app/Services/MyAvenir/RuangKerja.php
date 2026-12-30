@@ -19,6 +19,9 @@ class RuangKerja
 {
     private readonly bool $asli;
 
+    /** Kenapa jawaban berikutnya dari aturan tetap, bukan AI. Ikut ditulis di pesannya. */
+    public ?string $sebabAturan = null;
+
     public function __construct(public readonly User $user)
     {
         $this->asli = DataAvenir::boleh($user);
@@ -81,7 +84,17 @@ class RuangKerja
 
     public function pesan(string $peran, string $isi, ?array $lampiran = null, ?Misi $misi = null): Pesan
     {
+        if ($this->sebabAturan && $peran === 'agen') {
+            $lampiran = ($lampiran ?? []) + ['sebab' => $this->sebabAturan];
+        }
+
         return Pesan::buatUntuk($this->user, ['peran' => $peran, 'isi' => $isi, 'lampiran' => $this->asli ? ($lampiran ?? []) + ['asli' => true] : $lampiran, 'misi_id' => $misi?->id]);
+    }
+
+    /** @return list<Pesan> pesan terakhir yang boleh dilihat akun ini, yang terlama di depan */
+    public function riwayat(int $n): array
+    {
+        return $this->pesanTerlihat()->orderByDesc('id')->limit($n)->get()->reverse()->values()->all();
     }
 
     /** Mencatat satu kejadian. Dengan kunci yang sudah pernah dipakai hasilnya null: kejadian yang sama tidak dicatat dua kali. */
@@ -154,6 +167,7 @@ class RuangKerja
 
         return [
             'agen' => ['status' => $agen->status],
+            'ai' => $this->asli ? app(JatahAi::class)->keadaan($this->user) : null,
             'tersembunyi' => ! $this->asli && (Misi::milik($this->user)->count() > $this->misiTerlihat()->count() || Pesan::milik($this->user)->count() > $this->pesanTerlihat()->count()),
             'misi' => $this->misiTerlihat()->orderByDesc('id')->limit(20)->get()->map(fn ($m) => ['id' => $m->id, 'kode' => $m->kode, 'tujuan' => $m->tujuan, 'status' => $m->status, 'pemicu' => array_map(AgenContoh::kalimatPemicu(...), $m->pemicu), 'dibuat' => $waktu($m->created_at)])->all(),
             'tesis' => $this->tesisTerlihat()->with('riwayat')->orderBy('kode')->get()->map(fn ($t) => ['id' => $t->id, 'kode' => $t->kode, 'versi' => $t->versi, 'riwayat' => $t->riwayat->map(fn ($v) => ['versi' => $v->versi, 'isi' => $v->isi, 'alasan' => $v->alasan, 'kejadian_id' => $v->kejadian_id, 'waktu' => $waktu($v->created_at)])->all()])->all(),

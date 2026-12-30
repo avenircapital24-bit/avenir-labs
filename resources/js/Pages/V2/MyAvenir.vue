@@ -22,7 +22,7 @@ const props = defineProps({
 });
 
 const ma = useMyAvenir(props.keadaan, props.data);
-const { keadaan, data, memuat, galatData, makro, galatMakro, memuatMakro, sibuk, galat, terkirim, status, berjalan, usulan, alertBaru } = ma;
+const { keadaan, data, memuat, galatData, makro, galatMakro, memuatMakro, sibuk, galat, terkirim, jawaban, tahap, status, berjalan, usulan, alertBaru } = ma;
 const jeda = computed(() => keadaan.value.agen.status === 'jeda');
 const panel = ref('fundamental');
 const inti = ref(null), panggung = ref(null), suara = ref(''), bercakap = ref(false);
@@ -30,7 +30,7 @@ const SUARA = { dengar: 'Mendengarkan', cari: 'Mencari jawaban', bicara: 'Sedang
 /** Selama percakapan suara bolanya selalu terlihat: halamannya digulir ke sana sekali, lalu bolanya menempel di atas */
 function aturSuara(x, sesi) {
   suara.value = x;
-  if (sesi && !bercakap.value && panggung.value?.getBoundingClientRect().top < 100) panggung.value.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  if (sesi && !bercakap.value && (panggung.value?.getBoundingClientRect().top < 100 || window.innerHeight <= 480)) panggung.value.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   bercakap.value = sesi;
 }
 const obrolan = ref(null), makroPilih = ref('bi'), panelMakro = ref(null);
@@ -73,7 +73,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
       <header class="kepala">
         <h1>My Avenir</h1>
         <p v-if="!asli" class="demo">Demo, data contoh</p>
-        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, flow dan Smart Money, angka Dashboard Makro, serta daftar riset dan artikel Avenir.</p><p>Belum tersambung: berita dan metrik risiko Terminal. Jawaban agent masih aturan tetap, belum AI, dan pengecekan misi belum terjadwal.</p></Keterangan>
+        <Keterangan v-if="asli" nama="Data yang tersambung"><p>Sudah tersambung ke data Avenir: harga penutupan, laporan keuangan, teknikal, kepemilikan, watchlist-mu, flow dan Smart Money, angka Dashboard Makro, serta daftar riset dan artikel Avenir.</p><p>Belum tersambung: berita dan metrik risiko Terminal. Pengecekan misi belum terjadwal.</p></Keterangan>
         <button type="button" :disabled="!!sibuk" @click="ma.minta('status', '/status', { status: jeda ? 'aktif' : 'jeda' })">{{ jeda ? 'Lanjutkan agent' : 'Jeda agent' }}</button>
       </header>
 
@@ -93,7 +93,7 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
             <IntiAgen ref="inti" :keadaan="suara || status.kunci" :misi="berjalan.length" :alert="misiAlert" />
           </div>
           <p class="status-agent" role="status"><b>{{ SUARA[suara] ?? status.tulisan }}</b><template v-if="alertBaru.length && !sibuk && !suara">, {{ alertBaru.length }} alert belum dibaca</template></p>
-          <Percakapan ref="obrolan" :pesan="keadaan.pesan" :misi="keadaan.misi" :tesis="keadaan.tesis" :saran="data.saran" :asli="asli" :sibuk="sibuk" :terkirim="terkirim" :galat="galat" :kirim="ma.kirim" @ubah="ubahMisi" @revisi="revisi" @data="bukaData" @suara="aturSuara" @denyut="(x) => inti?.hentak(x)" />
+          <Percakapan ref="obrolan" :pesan="keadaan.pesan" :misi="keadaan.misi" :tesis="keadaan.tesis" :saran="data.saran" :asli="asli" :sibuk="sibuk" :terkirim="terkirim" :jawaban="jawaban" :tahap="tahap" :ai="keadaan.ai" :galat="galat" :kirim="ma.kirim" @ubah="ubahMisi" @revisi="revisi" @data="bukaData" @saklar="(x) => ma.minta('ai', '/ai', { nyala: x })" @suara="aturSuara" @denyut="(x) => inti?.hentak(x)" />
         </div></div>
 
         <div class="kanan">
@@ -134,6 +134,14 @@ const mulaiMisi = () => { tab.value = 'agent'; nextTick(() => obrolan.value?.fok
   .ma .panggung { height: clamp(110px, 21dvh, 210px); }
   .ma .panel { max-width: 720px; margin-inline: auto; border-bottom: 0; }
   .ma .galat-hp { display: block; padding: 0 12px 14px; text-align: center; color: var(--status-down); }
+}
+/* HP rebah: selama percakapan suara, bola, jawaban, dan tombol Selesai muat satu layar */
+@media (max-height: 480px) {
+  .ma .lekat:has(.bercakap) { height: calc(100dvh - var(--nav) - var(--tab)); min-height: 0; }
+  .ma .panggung.bercakap { height: 60px; }
+  .ma .lekat:has(.bercakap) .status-agent { padding-bottom: 4px; }
+  .ma .lekat:has(.bercakap) .bawah { padding-block: 6px; }
+  .ma .lekat:has(.bercakap) .bawah .suara:not([role=alert]) { display: none; }
 }
 @media (max-width: 639.98px) {
   .ma .daftar { padding-inline: 12px; }
