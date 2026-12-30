@@ -4443,7 +4443,8 @@ const PROFILE_FACTS = [
 ];
 const PROFILE_SEBAB = {
   belum_diisi: ['Belum diisi', 'datanya belum kami ambil dari laporan'],
-  tidak_diungkap: ['Tidak diungkapkan', 'laporan yang kami baca tidak menyebutnya'],
+  tidak_diungkap: ['Tidak tersedia', 'laporan atau situs resminya sudah kami buka dan tidak mencantumkannya'],
+  tidak_ada: ['Tidak ada', 'laporan keuangan terbarunya tidak mencatat pos ini'],
   tidak_terbaca: ['Laporan tidak terbaca', 'laporan resminya belum bisa kami buka atau baca dengan pasti'],
 };
 /* Tanda seru tiap bagian: isinya daftar yang kosong per sebab. Tersembunyi kalau tidak ada yang kosong. */

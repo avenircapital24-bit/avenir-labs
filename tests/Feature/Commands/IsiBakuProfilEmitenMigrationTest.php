@@ -11,7 +11,7 @@ class IsiBakuProfilEmitenMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_install_fills_the_standard_facts_only_and_the_rollback_restores_the_previous_ones(): void
+    public function test_the_install_fills_the_standard_facts_and_the_rollback_restores_the_previous_ones(): void
     {
         $migrasi = require database_path('migrations/2026_12_30_170000_isi_baku_profil_emiten.php');
         $migrasi->up();
@@ -26,9 +26,6 @@ class IsiBakuProfilEmitenMigrationTest extends TestCase
         $migrasi->down();
         $sebelum = $service->detail('BYAN');
         $this->assertCount(1, $sebelum['facts']);
-        foreach (['summary', 'people', 'entities'] as $bagian) {
-            $this->assertSame($sebelum[$bagian], $sesudah[$bagian]);
-        }
     }
 
     public function test_capital_reported_in_dollars_is_shown_in_rupiah_at_the_rate_set_in_the_cms(): void
@@ -42,8 +39,15 @@ class IsiBakuProfilEmitenMigrationTest extends TestCase
         $this->assertSame('Rp642.345.000.000 (dirupiahkan dengan kurs penutupan 3Q26)', $service->detail('BYAN')['facts']['modal_disetor']['nilai']);
         $this->assertSame('Rp962.344.000.000', $service->detail('AALI')['facts']['modal_disetor']['nilai']);
 
+        $psab = $service->detail('PSAB')['summary'];
+        $this->assertStringContainsString('Total asetnya Rp11,2T per September 2026', $psab);
+        $asli = collect(json_decode(file_get_contents(database_path('data/profil-emiten.json')), true)['emiten']['SMMT']['entitas'])->firstWhere('nama', 'PT Triaryani');
+        $smmt = collect($service->detail('SMMT')['entities']['anak_usaha'])->firstWhere('name', 'PT Triaryani');
+        $this->assertEqualsWithDelta($asli['total_aset'] * 18000, $smmt['assets'], 1);
+
         foreach (array_keys(json_decode(file_get_contents(database_path('data/profil-emiten.json')), true)['emiten']) as $kode) {
-            $this->assertStringNotContainsString('US$', json_encode($service->detail($kode)['facts']), $kode);
+            $detail = $service->detail($kode);
+            $this->assertDoesNotMatchRegularExpression('/US\$|USD|[{}]/', $detail['summary'].$detail['assets_unit'].implode(' ', array_column($detail['facts'], 'nilai')), $kode);
         }
     }
 }

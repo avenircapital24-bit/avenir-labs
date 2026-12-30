@@ -20,7 +20,7 @@ class EmitenProfileService
         'modal_disetor', 'biro_administrasi_efek', 'akuntan_publik', 'karyawan_tetap',
     ];
     /** Sebab sebuah bagian kosong: datanya belum diambil, laporan yang dibaca tidak menyebutnya, atau laporannya tidak terbaca. */
-    public const REASONS = ['belum_diisi', 'tidak_diungkap', 'tidak_terbaca'];
+    public const REASONS = ['belum_diisi', 'tidak_diungkap', 'tidak_terbaca', 'tidak_ada'];
 
     /** Panjang kolom di tabel; dicek di sini supaya impor gagal dengan pesan jelas, bukan galat basis data. */
     private const LIMITS = [
@@ -281,24 +281,72 @@ class EmitenProfileService
             return $out;
         };
 
-        $head['facts'] = $this->rupiahkan($head['facts'], $head['sources']);
+        $per = array_column($head['sources'], 'per', 'id');
+        $head['facts'] = $this->rupiahkan($head['facts'], $per);
+        $head['summary'] = $this->teksRupiah($head['summary']);
+        [$head['assets_unit'], $entities] = $this->asetRupiah($head['assets_unit'], $entities, $per);
 
         return $head + ['people' => $kelompok(self::BODIES, $people), 'entities' => $kelompok(self::KINDS, $entities)];
     }
 
-    /** Modal yang dilaporkan dalam dolar ditampilkan dalam rupiah dengan kurs penutupan periode laporannya, sama dengan neraca di Terminal. Kursnya diatur di CMS. */
-    private function rupiahkan(array $facts, array $sources): array
+    /*
+     * Emiten yang melapor dalam dolar ditampilkan dalam rupiah, dengan kurs yang diatur di CMS dan cara yang sama dengan menu Finansial:
+     * neraca memakai kurs penutupan, laba rugi memakai rata-rata sejak awal tahun. Berkas datanya tetap menyimpan angka dolar aslinya.
+     */
+    private function kursPenutupan(string $per): float
     {
-        if (!preg_match('/^US\$([\d.]+)$/', (string) ($facts['modal_disetor']['nilai'] ?? ''), $m)) {
-            return $facts;
+        return CurrencyExchangeService::getQuarterRates((int) substr($per, 0, 4), 'Q'.$this->kuartal($per))['closing'];
+    }
+
+    private function kuartal(string $per): int
+    {
+        return intdiv((int) substr($per, 5, 2) + 2, 3);
+    }
+
+    private function rupiahkan(array $facts, array $per): array
+    {
+        if (preg_match('/^US\$([\d.]+)$/', (string) ($facts['modal_disetor']['nilai'] ?? ''), $m)) {
+            $tanggal = $per[$facts['modal_disetor']['sumber']];
+            $juta = round((float) str_replace('.', '', $m[1]) * $this->kursPenutupan($tanggal) / 1e6);
+            $facts['modal_disetor']['nilai'] = 'Rp'.number_format($juta * 1e6, 0, ',', '.')
+                .' (dirupiahkan dengan kurs penutupan '.$this->kuartal($tanggal).'Q'.substr($tanggal, 2, 2).')';
         }
-        $per = array_column($sources, 'per', 'id')[$facts['modal_disetor']['sumber']];
-        [$tahun, $kuartal] = [(int) substr($per, 0, 4), intdiv((int) substr($per, 5, 2) + 2, 3)];
-        $kurs = CurrencyExchangeService::getQuarterRates($tahun, "Q{$kuartal}")['closing'];
-        $juta = round((float) str_replace('.', '', $m[1]) * $kurs / 1e6);
-        $facts['modal_disetor']['nilai'] = 'Rp'.number_format($juta * 1e6, 0, ',', '.')." (dirupiahkan dengan kurs penutupan {$kuartal}Q".substr($per, 2, 2).')';
 
         return $facts;
+    }
+
+    /** Penanda {US$272M|2026-3|rata} di ringkasan jadi "Rp4,72T". */
+    private function teksRupiah(?string $teks): ?string
+    {
+        return $teks === null ? null : preg_replace_callback('/\{US\$([\d.,]+)([KMBT])\|(\d{4})-([1-4])\|(penutupan|rata)\}/', function (array $m): string {
+            $kurs = $m[5] === 'rata'
+                ? CurrencyExchangeService::rataSejakAwalTahun((int) $m[3], (int) $m[4])
+                : CurrencyExchangeService::getQuarterRates((int) $m[3], "Q{$m[4]}")['closing'];
+            $miliar = (float) str_replace(['.', ','], ['', '.'], $m[1]) * ['K' => 1e3, 'M' => 1e6, 'B' => 1e9, 'T' => 1e12][$m[2]] * $kurs / 1e9;
+            [$x, $satuan] = $miliar >= 999.5 ? [$miliar / 1e3, 'T'] : [$miliar, 'B'];
+
+            return 'Rp'.number_format($x, $x >= 100 ? 0 : ($x >= 10 ? 1 : 2), ',', '.').$satuan;
+        }, $teks);
+    }
+
+    /** @return array{0: ?string, 1: array} satuan total aset dan daftar entitasnya, dalam rupiah */
+    private function asetRupiah(?string $satuan, array $entities, array $per): array
+    {
+        if (!preg_match('/US\$|USD/', (string) $satuan)) {
+            return [$satuan, $entities];
+        }
+        $bulan = ['Mar' => '03', 'Jun' => '06', 'Sep' => '09', 'Des' => '12'];
+        $tanggal = preg_match('/per \d+ (Mar|Jun|Sep|Des) (\d{4})/', $satuan, $m) ? "{$m[2]}-{$bulan[$m[1]]}-30" : null;
+        $kurs = [];
+        foreach ($entities as [, &$e]) {
+            if ($e['assets'] !== null) {
+                $d = $tanggal ?? $per[$e['source']];
+                $e['assets'] = round($e['assets'] * ($kurs[$d] ??= $this->kursPenutupan($d)), 2);
+            }
+        }
+        unset($e);
+
+        return [preg_replace('/US\$|USD/', 'Rp', $satuan), $entities];
     }
 
     private function isDate($v): bool

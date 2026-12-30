@@ -140,8 +140,8 @@ class ImportEmitenProfilesTest extends TestCase
         }
 
         $p = $this->issuers()['AADI'];
-        $p['kosong'] = ['email', 'asosiasi'];
-        $p['sebab'] = ['email' => 'belum_diisi', 'asosiasi' => 'tidak_diungkap'];
+        $p['kosong'] = ['email', 'asosiasi', 'entitas'];
+        $p['sebab'] = ['email' => 'belum_diisi', 'asosiasi' => 'tidak_diungkap', 'entitas' => 'tidak_ada'];
         $service = app(EmitenProfileService::class);
         $service->save('AADI', $p);
         $detail = $service->detail('AADI');
