@@ -121,7 +121,7 @@ class AlatBaca
 
             return array_filter(['periode' => $x['periode'], 'pendapatan' => $uang($x['pendapatan']), 'pendapatan_yoy' => $yoy($x['pendapatan'], $l['pendapatan'] ?? null), 'laba_kotor' => $uang($x['laba_kotor']), 'laba_usaha' => $uang($x['laba_usaha']),
                 'laba_bersih' => $uang($x['laba_bersih']), 'laba_bersih_yoy' => $yoy($x['laba_bersih'], $l['laba_bersih'] ?? null), 'margin_kotor' => self::persen($x['margin_kotor']), 'margin_bersih' => self::persen($x['margin_bersih'])], fn ($v) => $v !== null);
-        })->all()];
+        })->all()] + array_filter(['catatan' => $d['catatan'] ?? null]);
     }
 
     private function teknikal(array $d): array

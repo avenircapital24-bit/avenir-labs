@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\MyAvenir;
 
-use App\Http\Controllers\DeskBriefController;
 use App\Services\MyAvenir\DataAvenir;
+use App\Services\MyAvenir\KuartalAsli;
 use App\Services\MyAvenir\PemegangSaham;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -145,8 +145,28 @@ class DataLiveTest extends CmsTestCase
         $this->assertMatchesRegularExpression('/Makro: \d+ dari 22 indikator/', $keluar);
         $this->assertStringNotContainsString($this->admin->email, $keluar);
 
-        $this->mock(DeskBriefController::class, fn ($m) => $m->shouldReceive('emitenFinancials')->andThrow(new \RuntimeException('uji')));
+        $this->mock(KuartalAsli::class, fn ($m) => $m->shouldReceive('untuk')->andThrow(new \RuntimeException('uji')));
         $this->assertSame(1, Artisan::call('my-avenir:cek-data', ['--alat' => 'fundamental', '--kode' => 'sido']));
         $this->assertStringContainsString('Keuangan gagal: SIDO', Artisan::output());
+    }
+
+    /** Hitungan seluruh pasar terlalu berat untuk diulang di tiap emiten, dan data per emiten tidak boleh menumpuk di ingatan */
+    public function test_perintah_cek_menghitung_pasar_sekali_saja(): void
+    {
+        foreach (['SIDO', 'BBCA', 'SMAR'] as $k) {
+            foreach (['2026-12-29', '2026-12-30'] as $t) {
+                DB::table('stock_prices')->insert(['kode' => $k, 'date' => $t, 'open' => 500, 'high' => 505, 'low' => 495, 'close' => 500, 'volume' => 9e6, 'value' => 4.5e9, 'listed_shares' => 1e9, 'source' => 'ringkasan_saham']);
+            }
+        }
+        $pasar = [];
+        DB::listen(function ($q) use (&$pasar) {
+            if (str_contains($q->sql, 'stock_prices') && str_contains($q->sql, 'group by') && ! str_contains($q->sql, 'kode')) {
+                $pasar[$q->sql] = ($pasar[$q->sql] ?? 0) + 1;
+            }
+        });
+        $this->assertSame(0, Artisan::call('my-avenir:cek-data', ['--alat' => 'harga,teknikal,flow']));
+        $this->assertGreaterThanOrEqual(3, count($pasar));
+        $this->assertSame([1], array_values(array_unique($pasar)));
+        $this->assertSame([], array_filter(array_keys(Cache::store('array')->getStore()->all()), fn ($k) => preg_match('/SIDO|BBCA|SMAR|SCCO/', $k)));
     }
 }

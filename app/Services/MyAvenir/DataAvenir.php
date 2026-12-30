@@ -2,7 +2,6 @@
 
 namespace App\Services\MyAvenir;
 
-use App\Http\Controllers\DeskBriefController;
 use App\Models\User;
 use App\Services\AvenirTerminalFlowService;
 use App\Services\Proyeksi\AksiKorporasi;
@@ -15,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Data Avenir sungguhan untuk My Avenir, cuma dibaca dan cuma dari basis data sendiri. Hitungannya milik Terminal: laporan keuangan dan kepemilikan
- * dari DeskBriefController, indikator dari Proyeksi\Teknikal, dan broker summary beserta kelompok big money dari AvenirTerminalFlowService. Tiap bagian membawa sumber dan tanggalnya. Yang tidak ada ditulis di `kosong`, tidak ditebak.
+ * Data Avenir sungguhan untuk My Avenir, cuma dibaca dan cuma dari basis data sendiri. Laporan keuangan dari KuartalAsli,
+ * pemegang saham dari PemegangSaham, indikator dari Proyeksi\Teknikal, dan broker summary beserta kelompok big money dari AvenirTerminalFlowService. Tiap bagian membawa sumber dan tanggalnya. Yang tidak ada ditulis di `kosong`, tidak ditebak.
  */
 class DataAvenir
 {
@@ -33,7 +32,7 @@ class DataAvenir
 
     private ?string $sesiAkhir = null;
 
-    public function __construct(private Teknikal $teknikal, private DeskBriefController $terminal, private AvenirTerminalFlowService $flow, private PemegangSaham $pemegang) {}
+    public function __construct(private Teknikal $teknikal, private KuartalAsli $laporan, private AvenirTerminalFlowService $flow, private PemegangSaham $pemegang) {}
 
     /** Diperiksa lagi di tiap permintaan, jadi peran yang dicabut langsung berlaku */
     public static function boleh(User $u): bool
@@ -108,21 +107,21 @@ class DataAvenir
     public function fundamental(string $kode): array
     {
         return $this->baca($kode, function () use ($kode) {
-            $d = $this->terminal->emitenFinancials($kode);
-            $q = collect(KuartalAsli::luruskan($kode, $d['quarterly'], $d['reporting_currency'] === 'USD'))->map(function ($r) {
-                $n = self::kuartal(($r->quarter ?? null) ?: ($r->period ?? null));
-                $v = fn (string $k) => isset($r->$k) ? (float) $r->$k : null;
+            $q = collect($this->laporan->untuk($kode))->map(function ($r) {
+                $n = self::kuartal($r->quarter);
+                $v = fn (string $k) => $r->$k;
                 $porsi = fn (?float $x) => $x !== null && $v('revenue') > 0 ? round($x / $v('revenue') * 100, 1) : null;
 
                 return ['tahun' => (int) $r->year, 'q' => $n, 'periode' => $n.'Q'.substr((string) $r->year, -2), 'pendapatan' => $v('revenue'), 'laba_kotor' => $v('gross_profit'), 'laba_usaha' => $v('operating_profit'), 'laba_bersih' => $v('net_profit'),
-                    'margin_kotor' => $porsi($v('gross_profit')), 'margin_bersih' => $porsi($v('net_profit')), 'asal' => $r->data_source ?? null];
+                    'margin_kotor' => $porsi($v('gross_profit')), 'margin_bersih' => $porsi($v('net_profit')), 'asal' => $r->data_source, 'pasti' => $r->satuan_pasti];
             })->filter(fn ($x) => $x['q'] && ($x['pendapatan'] !== null || $x['laba_bersih'] !== null))->unique('periode')->take(8)->reverse()->values();
             if ($q->isEmpty()) {
                 return ['kosong' => 'Laporan keuangan kuartalannya belum ada di data Avenir.'];
             }
             $akhir = $q->last();
 
-            return ['satuan' => $d['currency'] === 'USD' ? 'US$ M' : 'Rp B', 'kuartal' => $q->map(fn ($x) => array_diff_key($x, ['asal' => 1]))->all(),
+            return ['satuan' => 'Rp B', 'kuartal' => $q->map(fn ($x) => array_diff_key($x, ['asal' => 1, 'pasti' => 1]))->all(),
+                'catatan' => $q->contains('pasti', false) ? 'Satuan sebagian laporannya belum bisa dipastikan, jadi cocokkan dulu dengan laporan aslinya.' : null,
                 'sumber' => $q->pluck('asal')->unique()->map(fn ($x) => self::SUMBER_LAPORAN[$x] ?? 'Sumber tidak tercatat')->unique()->implode(', '),
                 'per' => "laporan sampai {$akhir['periode']}, ".self::tanggal(Carbon::create($akhir['tahun'], $akhir['q'] * 3)->endOfMonth()->toDateString())];
         });

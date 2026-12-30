@@ -62,6 +62,7 @@ const level = computed(() => !t.value.level ? [] : ['R2', 'R1', 'S1', 'S2'].map(
         <tbody><tr v-for="[k, n, d] in BARIS" :key="k"><th scope="row">{{ n }}</th><td v-for="q in empat" :key="q.periode" :class="{ hampa: q[k] === null }">{{ q[k] === null ? 'kosong' : angka(q[k], d) }}</td></tr></tbody>
       </table>
       <p v-if="takAda.length" class="sumber">Tidak ada di data laporannya: {{ takAda.join(', ') }}.</p>
+      <p v-if="f.catatan" class="sumber">{{ f.catatan }}</p>
     </template>
 
     <template v-else-if="buka === 'teknikal'">

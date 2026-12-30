@@ -5,8 +5,11 @@ namespace App\Console\Commands;
 use App\Http\Controllers\Api\AvenirTerminalContentController;
 use App\Services\MyAvenir\DataAvenir;
 use App\Services\MyAvenir\DataMakro;
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Throwable;
 
 /**
@@ -21,9 +24,14 @@ class CekMyAvenirCommand extends Command
 
     protected $description = 'Cek baca saja: data My Avenir untuk semua emiten';
 
-    public function handle(): int
+    public function handle(DataAvenir $data): int
     {
         config(['cache.default' => 'array']);
+        // Hitungan seluruh pasar disimpan sampai selesai. Yang kuncinya memuat kode emiten dibuang begitu emitennya selesai, supaya ingatannya tidak menumpuk.
+        $kunci = [];
+        Event::listen(KeyWritten::class, function (KeyWritten $e) use (&$kunci) {
+            $kunci[$e->key] = true;
+        });
         $pilih = $this->daftar('alat') ?: [...array_keys(self::ALAT), 'makro'];
         $kode = DB::table('master_stocks')->whereRaw('LENGTH(code) = 4')->when($this->daftar('kode'), fn ($q, $k) => $q->whereIn('code', array_map('strtoupper', $k)))->orderBy('code')->pluck('code')->all();
         $this->line(count($kode).' emiten, dibaca '.now()->format('Y-m-d H.i'));
@@ -33,8 +41,13 @@ class CekMyAvenirCommand extends Command
         foreach (array_intersect_key(self::ALAT, array_flip($pilih)) as $alat => $nama) {
             [$ada, $tanggal, $kosong, $gagal, $mulai] = [0, [], [], [], microtime(true)];
             foreach ($kode as $k) {
-                $x = $this->baca($alat, $k);
-                app('cache')->store('array')->flush(); // supaya ingatannya tidak menumpuk
+                $x = $this->baca($data, $alat, $k);
+                foreach (array_keys($kunci) as $n) {
+                    if (str_contains($n, $k)) {
+                        Cache::forget($n);
+                    }
+                }
+                $kunci = [];
                 if ($x === false) {
                     $gagal[] = $k;
                 } elseif ($x === null) {
@@ -72,7 +85,7 @@ class CekMyAvenirCommand extends Command
     }
 
     /** @return string|false|null tanggal terbarunya, null kalau kosong, false kalau gagal dibaca */
-    private function baca(string $alat, string $kode): string|false|null
+    private function baca(DataAvenir $data, string $alat, string $kode): string|false|null
     {
         if ($alat === 'riset') {
             try {
@@ -84,7 +97,7 @@ class CekMyAvenirCommand extends Command
 
             return $t ? date('Y-m-d', $t) : null;
         }
-        $x = app(DataAvenir::class)->$alat($kode);
+        $x = $data->$alat($kode);
 
         return match (true) {
             isset($x['gagal']) => false,

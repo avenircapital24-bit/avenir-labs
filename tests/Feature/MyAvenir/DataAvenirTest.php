@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\MyAvenir\Misi;
 use App\Models\User;
 use App\Services\MyAvenir\DataAvenir;
+use App\Services\MyAvenir\KuartalAsli;
 use App\Services\Proyeksi\Teknikal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -234,10 +235,8 @@ class DataAvenirTest extends CmsTestCase
 
     public function test_yang_gagal_dibaca_tidak_disebut_belum_ada(): void
     {
-        $this->mock(DeskBriefController::class, function ($m) {
-            $m->shouldReceive('emitenFinancials')->andThrow(new RuntimeException('uji'));
-            $m->shouldReceive('emitenProfileOwnership')->andReturn(['ownership' => ['holders' => []]]);
-        });
+        $this->mock(KuartalAsli::class, fn ($m) => $m->shouldReceive('untuk')->andThrow(new RuntimeException('uji')));
+        $this->mock(DeskBriefController::class, fn ($m) => $m->shouldReceive('emitenProfileOwnership')->andReturn(['ownership' => ['holders' => []]]));
         $k = $this->tanya('Ringkas SIDO')['lampiran'];
         $this->assertSame('Belum ada di data Avenir: daftar pemegang saham. Gagal dibaca: laporan keuangan. Coba tanya lagi sebentar lagi.', $k['catatan']);
     }
