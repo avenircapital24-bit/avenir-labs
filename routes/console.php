@@ -200,3 +200,10 @@ Schedule::command('terminal:sinyal')
     ->when(fn () => \App\Console\Commands\SinyalTerminalCommand::perlu())
     ->withoutOverlapping(20)
     ->runInBackground();
+
+// 16. Backtest Avenir Picks dengan dan tanpa pola Terminal, sekali jalan sesudah pola selesai dihitung. Hasilnya di api_sync_logs (provider uji-pola), halaman tidak berubah.
+Schedule::command('watchlist:uji-pola --otomatis')
+    ->everyMinute()
+    ->when(fn () => app(\App\Services\WatchlistV3\UjiPola::class)->perlu())
+    ->withoutOverlapping(30)
+    ->runInBackground();

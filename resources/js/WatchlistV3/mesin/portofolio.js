@@ -85,10 +85,12 @@ export function lanjutkan(buku, terakhir, sidik) {
  * @param uni harga sejak sebelum tanggal mulai
  * @param skor (i) => [[kode, skor bersih]] saham konsensus aktif berskor minimal 4 pada sesi i
  * @param rezim keluaran filterIhsg
+ * @param opsi.saring (kode, i) => boleh dibeli dari sinyal penutupan sesi i. Hanya dipakai uji (scripts/uji_pola.mjs), Avenir Picks yang tampil tidak menyaring.
+ * @param opsi.dasar Map sinyal per sesi sebelum disaring, dipakai bersama oleh beberapa simulasi supaya tidak dihitung berulang
  * @param opsi.lama buku yang sudah tercatat { titik, orders, selesai, keadaan }. Bila diisi, hanya sesi sesudahnya yang dihitung.
  */
-export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false } = {}) {
-  const { days } = uni, bar = susunBar(uni, hitungSuspensi), awal = days.findIndex(d => d >= A.mulai), asal = lama?.keadaan;
+export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false, saring = null, dasar = new Map() } = {}) {
+  const { days } = uni, bar = dasar.bar ||= susunBar(uni, hitungSuspensi), awal = days.findIndex(d => d >= A.mulai), asal = lama?.keadaan;
   const pos = new Map((asal?.pos || []).map(([t, p]) => [t, { ...p }])), orders = [...(lama?.orders || [])], selesai = [...(lama?.selesai || [])], titik = [...(lama?.titik || [])], keadaan = [...(lama?.jejak || [])];
   let { kas, serial, siklus, realisasi, biaya, puncak } = asal || { kas: A.modal, serial: 0, siklus: 0, realisasi: 0, biaya: 0, puncak: A.modal };
   const dari = asal ? days.findIndex(d => d > asal.tanggal) : awal, sebelum = asal && titik.at(-1);
@@ -101,13 +103,17 @@ export function simulasi(uni, skor, rezim, { lama = null, hitungSuspensi = false
   const ukuran = (t, i) => { const s = bar.get(t), j = s.pos.get(i); return j === undefined ? { atr: null } : { c: s.c[j], atr: barusanMelonjak(s, j) ? null : s.atr[j] }; };
   function sinyal(i) {
     if (SINYAL.has(i)) return SINYAL.get(i);
+    if (!dasar.has(i)) dasar.set(i, hitungSinyal(i));
+    const out = saring ? dasar.get(i).filter(x => saring(x.t, i)) : dasar.get(i);
+    SINYAL.set(i, out);
+    return out;
+  }
+  function hitungSinyal(i) {
     const m = new Map();
     for (const [t, s] of bar) { const j = s.pos.get(i); if (j === undefined) continue; const b = breakout(s, j); if (b != null) m.set(t, { b }); }
     for (const [t, k] of skor(i)) if (bar.has(t)) m.set(t, { ...m.get(t), k });
-    const out = [...m].map(([t, x]) => ({ t, ...x, pr: (x.b != null && x.k != null ? 3e6 : x.b != null ? 2e6 : 1e6) + (x.b || 0) * 1e3 + (x.k || 0), model: x.b != null && x.k != null ? 'Keduanya' : x.b != null ? 'Breakout 55' : 'Konsensus', ...ukuran(t, i) }))
+    return [...m].map(([t, x]) => ({ t, ...x, pr: (x.b != null && x.k != null ? 3e6 : x.b != null ? 2e6 : 1e6) + (x.b || 0) * 1e3 + (x.k || 0), model: x.b != null && x.k != null ? 'Keduanya' : x.b != null ? 'Breakout 55' : 'Konsensus', ...ukuran(t, i) }))
       .sort((a, b) => b.pr - a.pr || (a.t < b.t ? -1 : 1));
-    SINYAL.set(i, out);
-    return out;
   }
   const boleh = (x, normal) => normal || x.b != null || x.k >= A.skorSaatLemah;
 

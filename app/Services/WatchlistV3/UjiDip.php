@@ -18,21 +18,29 @@ class UjiDip
     /** Ganti isinya untuk menjalankan uji sekali lagi. */
     public const KODE = '2026-12-30-dip';
     /** Riwayat sebelum 2025 supaya MACD dan konsensus sudah matang di sesi pertama 2025. Tidak mengubah pengaturan Avenir Picks. */
-    private const RIWAYAT_SEJAK = '2024-07-01';
+    protected const RIWAYAT_SEJAK = '2024-07-01';
+    protected const PROVIDER = 'uji-dip';
+    protected const SKRIP = 'scripts/uji_dip.mjs';
     private const PERCOBAAN = 3;
 
-    public function __construct(private WatchlistStore $store) {}
+    public function __construct(protected WatchlistStore $store) {}
+
+    /** Berkas tambahan untuk skrip selain ekspor database. */
+    protected function berkasTambahan(): array
+    {
+        return [];
+    }
 
     private function catatan(): array
     {
         $isi = File::exists($this->berkas()) ? json_decode(File::get($this->berkas()), true) : null;
 
-        return ($isi['kode'] ?? null) === self::KODE ? $isi : ['kode' => self::KODE, 'coba' => 0, 'selesai' => false, 'terakhir' => null];
+        return ($isi['kode'] ?? null) === static::KODE ? $isi : ['kode' => static::KODE, 'coba' => 0, 'selesai' => false, 'terakhir' => null];
     }
 
     private function berkas(): string
     {
-        return storage_path('app/watchlist-v3/uji-dip.json');
+        return storage_path('app/watchlist-v3/'.static::PROVIDER.'.json');
     }
 
     /** Menunggu halaman Technical Labs selesai dihitung dulu, karena pembandingnya buku Avenir Picks yang sedang tampil. */
@@ -49,7 +57,7 @@ class UjiDip
         if (! $this->perlu()) {
             return 'Tidak ada yang perlu diuji.';
         }
-        if ($sebab = $this->store->mengalah('uji-dip')) {
+        if ($sebab = $this->store->mengalah(static::PROVIDER)) {
             return "Ditunda: $sebab";
         }
         $c = $this->catatan();
@@ -66,21 +74,21 @@ class UjiDip
             $mulai = now();
             $bahan = storage_path('app/watchlist-v3/bahan-'.now()->format('YmdHis').'-'.Str::lower(Str::random(4)));
             $semula = config('services.watchlist.picks.riwayat_sejak');
-            config(['services.watchlist.picks.riwayat_sejak' => self::RIWAYAT_SEJAK]);
+            config(['services.watchlist.picks.riwayat_sejak' => static::RIWAYAT_SEJAK ?? $semula]);
             try {
                 $exporter->export($bahan);
                 if ($picks = $this->store->baca('picks')) {
                     File::put("$bahan/picks-tampil.json.gz", $picks[0]);
                 }
-                $proses = WatchlistStore::node('scripts/uji_dip.mjs', [$bahan, "$bahan/hasil.json", ...($picks ? ["$bahan/picks-tampil.json.gz"] : [])]);
+                $proses = WatchlistStore::node(static::SKRIP, [$bahan, "$bahan/hasil.json", ...$this->berkasTambahan(), ...($picks ? ["$bahan/picks-tampil.json.gz"] : [])]);
                 if (! $proses->isSuccessful() || ! File::exists("$bahan/hasil.json")) {
-                    throw new RuntimeException('Uji dip gagal: '.Str::limit(trim($proses->getErrorOutput()), 500));
+                    throw new RuntimeException(static::PROVIDER.' gagal: '.Str::limit(trim($proses->getErrorOutput()), 500));
                 }
-                $this->store->catat($mulai, 'success', json_decode(File::get("$bahan/hasil.json"), true), 'uji-dip');
+                $this->store->catat($mulai, 'success', json_decode(File::get("$bahan/hasil.json"), true), static::PROVIDER);
 
                 return trim($proses->getOutput());
             } catch (Throwable $e) {
-                $this->store->catat($mulai, 'error', ['gagal' => $e->getMessage()], 'uji-dip');
+                $this->store->catat($mulai, 'error', ['gagal' => $e->getMessage()], static::PROVIDER);
                 throw $e;
             } finally {
                 config(['services.watchlist.picks.riwayat_sejak' => $semula]);

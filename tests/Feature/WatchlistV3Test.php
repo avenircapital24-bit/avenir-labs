@@ -557,6 +557,35 @@ class WatchlistV3Test extends TestCase
         $this->assertSame(1, DB::table('api_sync_logs')->where(['provider' => 'technical-labs', 'endpoint' => 'ringkasan'])->count());
     }
 
+    public function test_uji_pola_jalan_sekali_tanpa_mengubah_avenir_picks(): void
+    {
+        $this->siapkanTabel();
+        $hari = $this->isiPasar(200, mulai: '2024-07-01');
+        $this->server();
+        $this->travelTo(CarbonImmutable::parse('2026-12-29 20:00', 'Asia/Jakarta'));
+        $store = app(WatchlistStore::class);
+        $store->otomatis(new DatasetExporter);
+        $versi = $store->meta()['versi'];
+        $buku = md5_file(storage_path("app/watchlist-v3/$versi/buku-picks.json.gz"));
+
+        $uji = app(\App\Services\WatchlistV3\UjiPola::class);
+        $this->assertFalse($uji->perlu(), 'menunggu pola Terminal');
+        $pola = \App\Console\Commands\SinyalTerminalCommand::pola();
+        File::ensureDirectoryExists(dirname($pola));
+        File::put($pola, gzencode(json_encode(['terakhir' => end($hari), 'jenis' => ['fwedge' => ['nama' => 'Falling Wedge', 'arah' => 1]], 'emiten' => (object) []])));
+        $this->assertTrue($uji->perlu());
+        $this->assertStringContainsString('Uji pola', $uji->otomatis(new DatasetExporter));
+        $this->assertFalse($uji->perlu(), 'sekali jalan');
+
+        $catatan = DB::table('api_sync_logs')->where(['provider' => 'uji-pola', 'status' => 'success'])->pluck('error_message', 'endpoint')->map(fn ($x) => json_decode($x, true));
+        $this->assertSame($catatan['tampil']['returnPersen'], $catatan['sekarang']['returnPersen'], 'varian tanpa pola sama dengan yang tampil');
+        $this->assertSame([0, 0], [$catatan['utama']['trade'], $catatan['utama']['beli']], 'tanpa pola naik tidak ada yang dibeli');
+        $this->assertSame($catatan['sekarang']['beli'], $catatan['tolakTurun']['beli'], 'tanpa pola turun tidak ada yang dilewati');
+        $this->assertSame($versi, $store->meta()['versi']);
+        $this->assertSame($buku, md5_file(storage_path("app/watchlist-v3/$versi/buku-picks.json.gz")));
+        $this->assertCount(1, File::directories(storage_path('app/watchlist-v3')), 'bahan uji dibuang');
+    }
+
     public function test_gagal_menyusun_tidak_mengganti_versi_yang_dipakai(): void
     {
         $this->susunPalsu();
