@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Services\LaporanKeuangan\PengisiLaporan;
 use App\Services\WatchlistV3\WatchlistStore;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -13,6 +12,7 @@ use Illuminate\Support\Str;
  *
  * Dihitung sekali sesudah data Terminal selesai dibangun, bukan di perangkat pemakai. Bahannya berkas emiten yang sudah jadi, jadi database tidak dibaca.
  * Hitungannya sekitar sepuluh detik dengan memori sekitar 150 MB. Hasilnya diganti utuh, dan yang lama tetap tampil kalau hitungan baru gagal.
+ * Selama menunggu server lengang, sebabnya tercatat di endpoint menunggu.
  * Catatannya: SELECT endpoint, status, error_message FROM api_sync_logs WHERE provider = 'sinyal-terminal'
  */
 class SinyalTerminalCommand extends Command
@@ -21,7 +21,6 @@ class SinyalTerminalCommand extends Command
     /** Ganti isinya kalau cara menghitung sinyal atau pola berubah dan hasilnya perlu tampil hari itu juga. */
     public const VERSI = '2026-12-30-algo-pola';
     private const TUNDA = 'terminal_sinyal_tunda';
-    private const SISA_RAM_MB = 600;
 
     protected $signature = 'terminal:sinyal {--paksa : Hitung walau datanya belum berubah}';
     protected $description = 'Hitung daftar sinyal strategi dan pola harga semua emiten untuk Terminal';
@@ -40,8 +39,8 @@ class SinyalTerminalCommand extends Command
         if (!$this->option('paksa') && !self::perlu()) {
             return 0;
         }
-        config(['services.laporan_keuangan.sisa_ram_mb' => self::SISA_RAM_MB]);
-        if ($sebab = app(PengisiLaporan::class)->serverSibuk('artisan (fs:isi|terminal:build-data|terminal:fundamental-sekali|watchlist:(calculate|build-v3|uji-dip)|eod:import-stored-files)')) {
+        // Pembaca xlsx tidak ditunggu: jalannya di menit yang sama tiap 5 menit, jadi hitungan ini tidak akan pernah kebagian giliran.
+        if ($sebab = app(WatchlistStore::class)->mengalah(self::PROVIDER)) {
             $this->info("Ditunda: {$sebab}");
 
             return 0;

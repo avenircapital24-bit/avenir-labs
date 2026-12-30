@@ -39,6 +39,14 @@ class SinyalTerminalTest extends TestCase
         $harga = array_map(fn ($i) => 1000 + 40 * ($i % 7), range(0, 119));
         File::put($this->folder.'/app/terminal/terminal-data/BBCA.json', json_encode(['RISKDATA' => ['dates' => $hari, 'close' => $harga, 'high' => $harga, 'low' => $harga, 'vol' => array_fill(0, 120, 1e8)]]));
         config(['services.laporan_keuangan.folder_proc' => $this->folder]);
+        $proses = function (string $perintah) {
+            File::ensureDirectoryExists($this->folder.'/4242');
+            File::put($this->folder.'/4242/cmdline', "php\0artisan\0{$perintah}\0--detik=200\0");
+        };
+        $proses('terminal:build-data');
+        $this->artisan('terminal:sinyal')->assertSuccessful();
+        $this->assertFileDoesNotExist(SinyalTerminalCommand::hasil(), 'menunggu data Terminal selesai dibangun');
+        $proses('fs:isi');   // pembaca xlsx hampir selalu jalan, jadi tidak boleh ditunggu
         $this->artisan('terminal:sinyal')->assertSuccessful();
         $this->assertSame(1, json_decode(File::get(SinyalTerminalCommand::hasil()), true)['hitung']['emiten']);
         $this->assertFalse(SinyalTerminalCommand::perlu(), 'data yang sama tidak dihitung dua kali');

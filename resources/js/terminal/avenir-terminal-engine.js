@@ -168,7 +168,9 @@ const pluginTerminalRapi = {
         const lb = (chart.config.data.labels || [])[0];
         if (typeof lb === 'string' && /^\d{4}-\d{2}-\d{2}/.test(lb)) {
           tk.maxRotation = 0; tk.autoSkipPadding = 18;
-          tk.callback = function (v) { return trBln(this.getLabelForValue(v)); };
+          tk.callback = tk.harian   // rentang pendek: tanggal, supaya bulan yang sama tidak tertulis berulang
+            ? function (v) { return trTgl(this.getLabelForValue(v)).replace(/ 20(\d\d)$/, ' $1'); }
+            : function (v) { return trBln(this.getLabelForValue(v)); };
         } else if (typeof lb === 'string' && /Q[1-4]/.test(lb)) {
           tk.callback = function (v) { return trQ(this.getLabelForValue(v)); };
         }
@@ -8075,7 +8077,7 @@ function drawPola(kode, P, tanpaGrafik) {
       options: {
         responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { right: hp ? 76 : 88, top: 6 } },
         plugins: { legend: { display: false }, tooltip: { filter: c => c.raw != null && ['Tutup', 'Rentang'].includes(c.dataset.label), callbacks: { label: c => c.dataset.label === 'Tutup' ? ` Tutup: ${rp(c.raw)}` : ` Rentang: ${rp(c.raw[0])} – ${rp(c.raw[1])}` } } },
-        scales: { x: { ticks: { color: T().muted, maxTicksLimit: hp ? 4 : 8, maxRotation: 0 } }, y: { min: bawahY - ruangY, max: atasY + ruangY, afterBuildTicks: snySumbu, ticks: { autoSkip: false, color: T().muted, callback: v => trNum(v, 0) } } },
+        scales: { x: { ticks: { color: T().muted, maxTicksLimit: hp ? 4 : 8, maxRotation: 0, harian: true } }, y: { min: bawahY - ruangY, max: atasY + ruangY, afterBuildTicks: snySumbu, ticks: { autoSkip: false, color: T().muted, callback: v => trNum(v, 0) } } },
       },
     }));
   } catch (e) { console.warn('paChart:', e); }
