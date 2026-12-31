@@ -251,10 +251,10 @@
                 Platform Riset &amp; Inteligensi Pasar Modal Indonesia
             </p>
             <h1 style="font-size: 38px; font-weight: 900; color: #f8fafc; line-height: 1.2; margin: 0 0 16px 0;">
-                Avenir Research: Riset Ekuitas Standar Institusi untuk Investor Cerdas
+                {{ request()->routeIs('home') ? 'AvenirLabs' : 'Avenir Research' }}: Riset Ekuitas Standar Institusi untuk Investor Cerdas
             </h1>
             <p style="font-size: 17px; color: #94a3b8; line-height: 1.7; max-width: 820px;">
-                Avenir Research (researchavenir.com) adalah platform inteligensi pasar modal Indonesia yang menyediakan riset fundamental independen, pemantauan kepemilikan institusional, dan analisis makroekonomi berbasis data primer untuk mendukung keputusan investasi yang objektif dan terukur.
+                {{ request()->routeIs('home') ? 'AvenirLabs' : 'Avenir Research' }} (researchavenir.com) adalah platform inteligensi pasar modal Indonesia yang menyediakan riset fundamental independen, pemantauan kepemilikan institusional, dan analisis makroekonomi berbasis data primer untuk mendukung keputusan investasi yang objektif dan terukur.
             </p>
         </header>
 
