@@ -5,7 +5,27 @@
 
 <div class="crawler-prerender-wrapper" style="max-width: 1080px; margin: 0 auto; padding: 32px 20px; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #cbd5e1; line-height: 1.7;">
 
-@if(str_contains($component, 'ArtikelDetail') && !empty($props['article']))
+@if($component === 'Produk/Show' && !empty($props['product']))
+    @php $product = $props['product']; @endphp
+    <article>
+        <header>
+            <p>AvenirLabs · {{ $product['name'] }}</p>
+            <h1>{{ $product['heading'] }}</h1>
+            <p>{{ $product['hero'] }}</p>
+        </header>
+        <section aria-labelledby="product-function">
+            <h2 id="product-function">Fungsi dan metode</h2>
+            <p>{{ $product['function'] }}</p>
+            <p>{{ $product['method'] }}</p>
+        </section>
+        <section aria-labelledby="product-limits">
+            <h2 id="product-limits">Cakupan dan batas data</h2>
+            <p>{{ $product['limitations'] }}</p>
+            <p>Informasi fitur per 31 Desember 2026.</p>
+        </section>
+        <a href="/">Kembali ke beranda AvenirLabs</a>
+    </article>
+@elseif(str_contains($component, 'ArtikelDetail') && !empty($props['article']))
     @php $article = $props['article']; @endphp
     <article itemscope itemtype="https://schema.org/Article">
         <header style="margin-bottom: 24px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 20px;">

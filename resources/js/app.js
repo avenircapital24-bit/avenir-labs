@@ -95,7 +95,12 @@ createInertiaApp({
     title: (title) => {
         if (!title) return appName;
         // Beranda saja: judul AvenirLabs dipertahankan apa adanya (tanpa akhiran nama aplikasi lama).
-        if (title === HOME_TITLE) return title;
+        if (title === HOME_TITLE || [
+            'Avenir Terminal | Data Saham, Fundamental dan Valuasi',
+            'Technical Labs AvenirLabs | Analisis Teknikal dan Backtest Saham',
+            'Dashboard Makro AvenirLabs | Indikator Ekonomi Indonesia dan Global',
+            'Ownership Intelligence | Peta Pemegang Saham dan Pengendali Emiten',
+        ].includes(title)) return title;
         if (title.includes(appName)) return title;
         return `${title} | ${appName}`;
     },

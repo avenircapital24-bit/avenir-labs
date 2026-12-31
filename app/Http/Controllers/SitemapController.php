@@ -102,6 +102,10 @@ class SitemapController extends Controller
             ['loc' => $baseUrl . '/kode-etik-analis',   'changefreq' => 'monthly', 'priority' => '0.4'],
         ];
 
+        foreach (ProductPageController::SLUGS as $slug) {
+            $staticPages[] = ['loc' => $baseUrl . '/produk/' . $slug, 'changefreq' => 'monthly', 'priority' => '0.7'];
+        }
+
         $researches = Research::select(['slug', 'updated_at', 'date'])
             ->whereNotNull('slug')
             ->where('slug', '!=', '')

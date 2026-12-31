@@ -14,6 +14,10 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Auth\MigratedPasswordController;
 use App\Http\Controllers\SitemapController;
 
+// Public product overviews (no data or subscription endpoints).
+Route::get('/produk/{slug}', [\App\Http\Controllers\ProductPageController::class, 'show'])
+    ->whereIn('slug', \App\Http\Controllers\ProductPageController::SLUGS)->name('produk.show');
+
 // SEO & Legal Routes
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 Route::get('/sitemap-{type}.xml', [SitemapController::class, 'section'])->where('type', '[a-zA-Z0-9_-]+')->name('sitemap.section');
