@@ -291,7 +291,11 @@
         <noscript>
             <div style="padding: 20px; font-family: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; color: #333; background: #fff;">
                 <h1>{{ $isHomePage ? 'AvenirLabs' : 'Avenir Research' }}</h1>
+                @if($isHomePage)
+                <p>AvenirLabs (researchavenir.com) adalah terminal saham dan platform riset ekuitas Indonesia: Avenir Terminal, Technical Labs, Dashboard Makro, Ownership Intelligence, dan Research Desk.</p>
+                @else
                 <p>{{ $isHomePage ? 'AvenirLabs' : 'Avenir Research' }} (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
+                @endif
                 <p>Kami menyajikan publikasi eksklusif mulai dari Outlook IHSG, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).</p>
                 <h2>Navigasi Utama</h2>
                 <ul>
