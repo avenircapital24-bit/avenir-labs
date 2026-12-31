@@ -250,12 +250,28 @@
             <p style="font-size: 13px; color: #10b981; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 10px;">
                 Platform Riset &amp; Inteligensi Pasar Modal Indonesia
             </p>
+            @if(request()->routeIs('home'))
+            {{-- Beranda saja: positioning AvenirLabs sebagai terminal saham dan riset ekuitas, isi setara dengan beranda untuk pembaca. --}}
+            <h1 style="font-size: 38px; font-weight: 900; color: #f8fafc; line-height: 1.2; margin: 0 0 16px 0;">
+                AvenirLabs: Terminal Saham &amp; Riset Ekuitas Indonesia
+            </h1>
+            <p style="font-size: 17px; color: #94a3b8; line-height: 1.7; max-width: 820px;">
+                AvenirLabs (researchavenir.com) menyatukan ruang kerja analisis saham dan riset ekuitas Indonesia: Avenir Terminal, Technical Labs, Dashboard Makro, Ownership Intelligence, dan Research Desk yang berpedoman pada dokumen primer.
+            </p>
+            <ul style="font-size: 15px; color: #cbd5e1; line-height: 1.8; max-width: 820px; padding-left: 20px;">
+                <li><strong>Avenir Terminal</strong>: finansial historis, valuasi peers, dan model DCF, PBV, serta PE dalam satu ruang kerja.</li>
+                <li><strong>Technical Labs</strong>: screener harian yang menghubungkan momentum harga dengan margin of safety fundamental.</li>
+                <li><strong>Dashboard Makro</strong>: regime makro, rotasi sektor, dan arus modal domestik maupun global.</li>
+                <li><strong>Ownership Intelligence</strong>: peta pengendali, relasi usaha, dan transaksi kepemilikan emiten.</li>
+            </ul>
+            @else
             <h1 style="font-size: 38px; font-weight: 900; color: #f8fafc; line-height: 1.2; margin: 0 0 16px 0;">
                 {{ request()->routeIs('home') ? 'AvenirLabs' : 'Avenir Research' }}: Riset Ekuitas Standar Institusi untuk Investor Cerdas
             </h1>
             <p style="font-size: 17px; color: #94a3b8; line-height: 1.7; max-width: 820px;">
                 {{ request()->routeIs('home') ? 'AvenirLabs' : 'Avenir Research' }} (researchavenir.com) adalah platform inteligensi pasar modal Indonesia yang menyediakan riset fundamental independen, pemantauan kepemilikan institusional, dan analisis makroekonomi berbasis data primer untuk mendukung keputusan investasi yang objektif dan terukur.
             </p>
+            @endif
         </header>
 
         <section style="margin-bottom: 36px;">
