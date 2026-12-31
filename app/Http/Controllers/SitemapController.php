@@ -206,11 +206,9 @@ class SitemapController extends Controller
             ->where('published_at', '>=', $cutoff)
             ->latest('published_at')
             ->limit(500)
-            ->get()
-            ->filter(function ($news) {
-                return !empty($news->slug) && !preg_match('/-\d+$/', $news->slug);
-            })
-            ->values();
+            ->get();
+
+        $newsItems = $this->excludeRedirectingNewsSlugs($newsItems);
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . PHP_EOL;
@@ -260,7 +258,7 @@ class SitemapController extends Controller
     {
         $cutoff = now()->subHours(48);
 
-        $archiveItems = News::select(['slug', 'updated_at', 'published_at'])
+        $archiveItems = News::select(['slug', 'title', 'updated_at', 'published_at'])
             ->where('status', 'published')
             ->whereNotNull('author_id')
             ->whereNotNull('slug')
@@ -274,8 +272,8 @@ class SitemapController extends Controller
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
 
         $seenSlugs = [];
-        foreach ($archiveItems as $news) {
-            if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) continue;
+        foreach ($this->excludeRedirectingNewsSlugs($archiveItems) as $news) {
+            if (empty($news->slug)) continue;
             if (isset($seenSlugs[$news->slug])) continue;
             $seenSlugs[$news->slug] = true;
 
@@ -291,6 +289,38 @@ class SitemapController extends Controller
             'Content-Type' => 'application/xml; charset=utf-8',
             'Cache-Control' => 'public, max-age=3600, s-maxage=3600',
         ]);
+    }
+
+    /**
+     * Exclude only existing numeric-suffix URLs that newsDetail redirects to a
+     * published base slug with the same trimmed title. Look up candidate bases
+     * in bounded batches, including bases outside this sitemap's date window.
+     */
+    private function excludeRedirectingNewsSlugs(\Illuminate\Support\Collection $items): \Illuminate\Support\Collection
+    {
+        $baseSlugs = $items->map(function ($news) {
+            return preg_match('/^(.*)-(\d+)$/', (string) $news->slug, $matches)
+                ? $matches[1]
+                : null;
+        })->filter(fn ($slug) => $slug !== null)->unique()->values();
+
+        $baseNews = collect();
+        foreach ($baseSlugs->chunk(500) as $chunk) {
+            $baseNews = $baseNews->merge(News::query()
+                ->where('status', 'published')
+                ->whereIn('slug', $chunk->all())
+                ->get(['slug', 'title']));
+        }
+        $baseNews = $baseNews->keyBy('slug');
+
+        return $items->filter(function ($news) use ($baseNews) {
+            if (empty($news->slug)) return false;
+            if (!preg_match('/^(.*)-(\d+)$/', $news->slug, $matches)) return true;
+
+            $base = $baseNews->get($matches[1]);
+
+            return !$base || trim((string) $news->title) !== trim((string) $base->title);
+        })->values();
     }
 
     /**
