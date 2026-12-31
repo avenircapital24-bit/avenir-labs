@@ -127,7 +127,7 @@ class HomeController extends Controller
                             '@context' => 'https://schema.org',
                             '@type' => 'WebSite',
                             'name' => 'AvenirLabs',
-                            'alternateName' => 'Avenir Research',
+                            'alternateName' => 'Avenir Labs',
                             'url' => 'https://researchavenir.com/',
                         ],
                     ]
