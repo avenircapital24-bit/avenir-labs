@@ -1,0 +1,149 @@
+name: SEO P2b brand name isolated QA only
+on:
+  push:
+    branches:
+      - qa/seo-p2b-brand-20261231
+    paths:
+      - '.github/workflows/qa-seo-p2b.yml'
+permissions:
+  contents: read
+concurrency:
+  group: seo-p2b-brand-isolated-qa
+  cancel-in-progress: true
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/qa/seo-p2b-brand-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_NAME: Avenir Research
+      VITE_APP_NAME: Avenir Research
+      APP_URL: http://127.0.0.1:8765
+      DB_CONNECTION: sqlite
+      DB_URL: ''
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      FILESYSTEM_DISK: local
+      BROADCAST_CONNECTION: 'null'
+      AWS_ACCESS_KEY_ID: ''
+      AWS_SECRET_ACCESS_KEY: ''
+      BREVO_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, curl, zip, gd, sqlite3, pdo_sqlite, intl
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --stat 2c1f3f5d4ec9ae0c27f78c687d2e42bef0519921 d04e1fdbde7701226f52e58e73f67540867fa7f4
+          test "$(git diff --name-only 2c1f3f5d4ec9ae0c27f78c687d2e42bef0519921 d04e1fdbde7701226f52e58e73f67540867fa7f4 | wc -l)" -eq 5
+          test "$(git diff --name-only d04e1fdbde7701226f52e58e73f67540867fa7f4 HEAD)" = '.github/workflows/qa-seo-p2b.yml'
+          git worktree add --detach "$RUNNER_TEMP/base" 2c1f3f5d4ec9ae0c27f78c687d2e42bef0519921
+          git worktree add --detach "$RUNNER_TEMP/candidate" d04e1fdbde7701226f52e58e73f67540867fa7f4
+      - name: Build and render each revision against disposable SQLite only
+        shell: bash
+        run: |
+          set -euo pipefail
+          for revision in base candidate; do
+            cd "$RUNNER_TEMP/$revision"
+            export DB_DATABASE="$RUNNER_TEMP/$revision.sqlite"
+            touch "$DB_DATABASE"
+            export APP_KEY="base64:$(openssl rand -base64 32)"
+            printf 'APP_ENV=testing\n' > .env
+            php -l app/Http/Controllers/HomeController.php
+            node --check resources/js/app.js
+            composer install --no-interaction --prefer-dist --no-progress
+            composer check-platform-reqs
+            npm ci --no-audit --no-fund
+            npm run build
+            php artisan view:cache
+            php artisan migrate --force
+            # Launch the PHP server directly, not the artisan parent process; prevent stale base responses.
+            test -f vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+            if curl --silent --max-time 2 http://127.0.0.1:8765/ >/dev/null; then echo "Port already occupied"; exit 1; fi
+            (cd public && exec php -S 127.0.0.1:8765 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$RUNNER_TEMP/$revision-server.log" 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in {1..30}; do
+              if curl --silent --output /dev/null http://127.0.0.1:8765/; then break; fi
+              sleep 1
+            done
+            for path in home artikel tentang; do
+              route="/$path"
+              if [ "$path" = home ]; then route=/; fi
+              curl --fail --silent --show-error --max-time 30 -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' "http://127.0.0.1:8765$route" > "$RUNNER_TEMP/$revision-$path-browser.html"
+              curl --fail --silent --show-error --max-time 30 -A 'Googlebot/2.1 (+http://www.google.com/bot.html)' "http://127.0.0.1:8765$route" > "$RUNNER_TEMP/$revision-$path-bot.html"
+            done
+            command -v google-chrome
+            timeout 60 google-chrome --headless --no-sandbox --disable-gpu --disable-background-networking --disable-extensions --no-first-run --no-default-browser-check --host-resolver-rules='MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost' --proxy-server=direct:// --user-agent='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' --window-size=390,844 --virtual-time-budget=12000 --user-data-dir="$RUNNER_TEMP/chrome-$revision" --dump-dom http://127.0.0.1:8765/ > "$RUNNER_TEMP/$revision-home-hydrated.html"
+            kill "$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            if curl --silent --max-time 2 http://127.0.0.1:8765/ >/dev/null; then echo "Server still listening"; exit 1; fi
+            trap - EXIT
+          done
+      - name: Verify SEO and non-home metadata parity
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          class Page(HTMLParser):
+              def __init__(self, path):
+                  super().__init__()
+                  self.title=''; self.meta={}; self.links=[]; self.schemas=[]; self.text=[]; self.capture=None; self.buffer=''; self.research_section=False
+                  self.feed(path.read_text())
+              def handle_starttag(self,t,a):
+                  d=dict(a)
+                  if t=='h2' and d.get('id')=='research-title': self.research_section=True
+                  if t=='meta':
+                      k=d.get('name') or d.get('property')
+                      if k in ('description','robots','og:title','og:description','og:site_name','og:url','og:type'): self.meta[k]=d.get('content')
+                  if t=='link' and d.get('rel') in ('canonical','icon','shortcut icon','apple-touch-icon'): self.links.append((d.get('rel'),d.get('href'),d.get('sizes')))
+                  if t=='title' or (t=='script' and d.get('type')=='application/ld+json'): self.capture=t; self.buffer=''
+              def handle_endtag(self,t):
+                  if t==self.capture:
+                      if t=='title': self.title=self.buffer.strip()
+                      else: self.schemas.append(json.loads(self.buffer))
+                      self.capture=None
+              def handle_data(self,x):
+                  if self.capture: self.buffer+=x
+                  else: self.text.append(x)
+              def signature(self): return self.title,self.meta,self.links,self.schemas
+          assert Page(root/'base-home-browser.html').title=='AvenirLabs | Platform Riset Ekuitas Indonesia', 'Unexpected base response'
+          title='AvenirLabs | Terminal Saham & Riset Ekuitas Indonesia'
+          names=['Avenir Terminal','Technical Labs','Dashboard Makro','Ownership Intelligence','Research Desk']
+          for mode in ('browser','bot','hydrated'):
+              p=Page(root/f'candidate-home-{mode}.html')
+              assert p.title==title,(mode,p.title)
+              assert p.meta.get('og:site_name')=='AvenirLabs',mode
+              assert ('canonical','https://researchavenir.com/',None) in p.links,mode
+              assert len([s for s in p.schemas if s.get('@type')=='WebSite' and s.get('name')=='AvenirLabs' and s.get('alternateName')=='Avenir Labs'])==1,mode
+              assert all(n in p.meta.get('description','') for n in names),mode
+              if mode=='hydrated': assert p.research_section, 'Vue research section not mounted'
+              if mode in ('bot','hydrated'):
+                  assert all(n in ' '.join(p.text) for n in names), (mode,'missing public feature copy')
+              print('PASS home',mode)
+          for route in ('artikel','tentang'):
+              for mode in ('browser','bot'):
+                  a=Page(root/f'base-{route}-{mode}.html')
+                  b=Page(root/f'candidate-{route}-{mode}.html')
+                  assert a.signature()==b.signature(),(route,mode)
+                  print('PASS non-home metadata parity',route,mode)
+          PY
