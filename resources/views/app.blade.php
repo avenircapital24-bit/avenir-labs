@@ -133,8 +133,16 @@
         @endif
 
         <!-- Favicon -->
+        @if($isHomePage)
+        {{-- Beranda saja: ikon resmi AvenirLabs (latar gelap, A hijau) untuk tampilan hasil pencarian Google. Halaman lain tetap memakai aset lama. --}}
+        <link rel="icon" href="/brand/avenirlabs-favicon-48.png" type="image/png" sizes="48x48">
+        <link rel="icon" href="/brand/avenirlabs-favicon-96.png" type="image/png" sizes="96x96">
+        <link rel="icon" href="/brand/avenirlabs-favicon-192.png" type="image/png" sizes="192x192">
+        <link rel="apple-touch-icon" href="/brand/avenirlabs-apple-touch-icon-180.png" sizes="180x180">
+        @else
         <link rel="shortcut icon" href="/favicon.ico?v=2" type="image/x-icon">
         <link rel="icon" href="/favicon.png?v=2" type="image/png" sizes="64x64">
+        @endif
 
         <!-- Scripts -->
         @routes

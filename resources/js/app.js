@@ -8,6 +8,7 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { formatEditorialTitle } from '@/Utils/editorialTitle';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const HOME_TITLE = 'AvenirLabs | Platform Riset Ekuitas Indonesia';
 
 const savedTheme = localStorage.getItem('avenir-theme');
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -93,6 +94,8 @@ router.on('navigate', (event) => {
 createInertiaApp({
     title: (title) => {
         if (!title) return appName;
+        // Beranda saja: judul AvenirLabs dipertahankan apa adanya (tanpa akhiran nama aplikasi lama).
+        if (title === HOME_TITLE) return title;
         if (title.includes(appName)) return title;
         return `${title} | ${appName}`;
     },
