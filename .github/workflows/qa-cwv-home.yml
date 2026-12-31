@@ -1,0 +1,172 @@
+name: CWV home preload isolated QA
+on:
+  push:
+    branches: [qa/cwv-home-preload-20261231]
+    paths: ['.github/workflows/qa-cwv-home.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/qa/cwv-home-preload-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_NAME: Avenir Research
+      VITE_APP_NAME: Avenir Research
+      APP_URL: http://127.0.0.1:8765
+      DB_CONNECTION: sqlite
+      DB_URL: ''
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      FILESYSTEM_DISK: local
+      BROADCAST_CONNECTION: 'null'
+      AWS_ACCESS_KEY_ID: ''
+      AWS_SECRET_ACCESS_KEY: ''
+      BREVO_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, curl, zip, gd, sqlite3, pdo_sqlite, intl
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify candidate scope
+        run: |
+          set -euo pipefail
+          git diff --stat d04e1fdbde7701226f52e58e73f67540867fa7f4 d02d473644150e68404b04c7595bbacb3bb23aa9
+          test "$(git diff --name-only d04e1fdbde7701226f52e58e73f67540867fa7f4 d02d473644150e68404b04c7595bbacb3bb23aa9)" = resources/views/app.blade.php
+          test "$(git diff --name-only d02d473644150e68404b04c7595bbacb3bb23aa9 HEAD)" = .github/workflows/qa-cwv-home.yml
+          git worktree add --detach "$RUNNER_TEMP/base" d04e1fdbde7701226f52e58e73f67540867fa7f4
+          git worktree add --detach "$RUNNER_TEMP/candidate" d02d473644150e68404b04c7595bbacb3bb23aa9
+      - name: Test runtime HTML and synthetic mobile performance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/fixture.py" <<'PY'
+          import sqlite3,os,re
+          db=sqlite3.connect(os.environ['DB_DATABASE'])
+          sql=db.execute("select sql from sqlite_master where name='articles'").fetchone()[0]
+          columns={row[1]:row for row in db.execute("PRAGMA table_info(articles)")}
+          match=re.search(r'check\s*\(\s*["`]?category["`]?\s+in\s*\((.*?)\)',sql,re.I|re.S)
+          choices=re.findall(r"'([^']+)'",match.group(1)) if match else []
+          category=next((c for c in choices if c!='news'),'analysis')
+          values={'title':'QA local synthetic article','slug':'qa-local-test','category':category,'status':'published','content':'QA synthetic fixture','excerpt':'QA fixture','cover_image':'/qa-local-cover.webp','published_at':'2026-12-31 00:00:00','created_at':'2026-12-31 00:00:00','updated_at':'2026-12-31 00:00:00','user_id':1}
+          for k,v in columns.items():
+              if k in values or v[5] or not v[3] or v[4] is not None: continue
+              raise RuntimeError('Required fixture field not explicitly handled: '+k)
+          values={k:v for k,v in values.items() if k in columns}
+          db.execute('insert into articles ('+','.join(values)+') values ('+','.join('?' for x in values)+')',tuple(values.values()))
+          db.commit()
+          print('Synthetic article inserted',category)
+          PY
+          cat > "$RUNNER_TEMP/measure.mjs" <<'JS'
+          import {writeFileSync} from 'node:fs';
+          const port=9223;
+          const url='http://127.0.0.1:8765/';
+          const runs=[];
+          for(let i=0;i<3;i++){
+            const t=await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'}).then(r=>r.json());
+            const ws=new WebSocket(t.webSocketDebuggerUrl);
+            await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
+            let id=0;const pending=new Map();
+            ws.addEventListener('message',event=>{const v=JSON.parse(event.data);if(v.id&&pending.has(v.id)){const [ok,fail]=pending.get(v.id);pending.delete(v.id);v.error?fail(v.error):ok(v.result);}});
+            const send=(method,params={})=>new Promise((resolve,reject)=>{pending.set(++id,[resolve,reject]);ws.send(JSON.stringify({id,method,params}));});
+            await send('Network.enable');
+            await send('Network.setCacheDisabled',{cacheDisabled:true});
+            await send('Network.setUserAgentOverride',{userAgent:'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36'});
+            await send('Network.emulateNetworkConditions',{offline:false,latency:100,downloadThroughput:200000,uploadThroughput:100000});
+            await send('Emulation.setCPUThrottlingRate',{rate:4});
+            await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+            await send('Page.enable');
+            await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.__qaLcp=0;new PerformanceObserver(l=>{for(const e of l.getEntries())window.__qaLcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});"});
+            await send('Page.navigate',{url});
+            let stats=null;
+            for(let j=0;j<90;j++){
+              await new Promise(r=>setTimeout(r,500));
+              const v=await send('Runtime.evaluate',{expression:"JSON.stringify({hero:document.querySelector('.mainstory-cover img')?.getAttribute('src'),loaded:document.querySelector('.mainstory-cover img')?.complete,resource:performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/qa-local-cover.webp')).map(e=>({start:e.startTime,end:e.responseEnd,initiator:e.initiatorType})),lcp:window.__qaLcp})",returnByValue:true});
+              stats=JSON.parse(v.result.value??'null');
+              if(stats?.hero==='/qa-local-cover.webp'&&stats.loaded&&stats.resource.length>0&&stats.lcp>0) break;
+            }
+            if(stats?.hero!=='/qa-local-cover.webp'||!stats.loaded||stats.resource.length!==1||!(stats.lcp>0))throw Error(JSON.stringify(stats));
+            console.log('Synthetic mobile run',i+1,JSON.stringify(stats));
+            runs.push(stats);ws.close();await fetch('http://127.0.0.1:'+port+'/json/close/'+t.id);
+          }
+          writeFileSync(process.argv[2],JSON.stringify(runs));
+          JS
+          for revision in base candidate; do
+            cd "$RUNNER_TEMP/$revision"
+            export DB_DATABASE="$RUNNER_TEMP/$revision.sqlite"
+            touch "$DB_DATABASE"
+            export APP_KEY="base64:$(openssl rand -base64 32)"
+            printf 'APP_ENV=testing\n' > .env
+            composer install --no-interaction --prefer-dist --no-progress
+            composer check-platform-reqs
+            npm ci --no-audit --no-fund
+            npm run build
+            php artisan view:cache
+            php artisan migrate --force
+            # Local fixture asset, no production asset or data pulled.
+            cp public/images/home/jakarta-skyline.webp public/qa-local-cover.webp
+            if curl --silent --max-time 2 http://127.0.0.1:8765/ >/dev/null; then exit 1; fi
+            (cd public && exec php -S 127.0.0.1:8765 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$RUNNER_TEMP/$revision-server.log" 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in {1..30}; do curl -fsS --output /dev/null http://127.0.0.1:8765/ && break; sleep 1; done
+            curl -fsS -A 'Mozilla/5.0' http://127.0.0.1:8765/ > "$RUNNER_TEMP/$revision-empty.html"
+            python3 "$RUNNER_TEMP/fixture.py"
+            curl -fsS -A 'Mozilla/5.0' http://127.0.0.1:8765/ > "$RUNNER_TEMP/$revision-cover.html"
+            curl -fsS -A 'Googlebot/2.1 (+http://www.google.com/bot.html)' http://127.0.0.1:8765/ > "$RUNNER_TEMP/$revision-bot.html"
+            curl -fsS -A 'Mozilla/5.0' http://127.0.0.1:8765/tentang > "$RUNNER_TEMP/$revision-about.html"
+            google-chrome --headless --no-sandbox --disable-gpu --disable-background-networking --no-first-run --no-default-browser-check --host-resolver-rules='MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost' --proxy-server=direct:// --remote-debugging-port=9223 --user-data-dir="$RUNNER_TEMP/chrome-$revision" about:blank > "$RUNNER_TEMP/chrome-$revision.log" 2>&1 &
+            browser=$!
+            trap 'kill "$server" "$browser" 2>/dev/null || true' EXIT
+            for i in {1..30}; do curl -fsS --output /dev/null http://127.0.0.1:9223/json/version && break; sleep 1; done
+            timeout 180 node "$RUNNER_TEMP/measure.mjs" "$RUNNER_TEMP/$revision-timing.json"
+            kill "$browser" 2>/dev/null || true
+            wait "$browser" 2>/dev/null || true
+            python3 -c 'import sqlite3,os; d=sqlite3.connect(os.environ["DB_DATABASE"]);d.execute("update articles set cover_image=? where slug=?",("/qa.svg","qa-local-test"));d.commit()'
+            curl -fsS -A 'Mozilla/5.0' http://127.0.0.1:8765/ > "$RUNNER_TEMP/$revision-svg.html"
+            kill "$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            trap - EXIT
+          done
+      - name: Assert preload scope and summarize timing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from statistics import median
+          import os,json
+          p=Path(os.environ['RUNNER_TEMP'])
+          class Links(HTMLParser):
+              def __init__(self,file):
+                  super().__init__();self.urls=[];self.feed(file.read_text())
+              def handle_starttag(self,t,a):
+                  d=dict(a)
+                  if t=='link' and d.get('rel')=='preload' and d.get('as')=='image' and d.get('fetchpriority')=='high': self.urls.append(d.get('href'))
+          for page,expected in [('empty','/images/home/jakarta-skyline.webp'),('cover','/qa-local-cover.webp'),('svg','/images/home/jakarta-skyline.webp')]:
+              a=Links(p/f'base-{page}.html').urls
+              b=Links(p/f'candidate-{page}.html').urls
+              assert expected not in a and b.count(expected)==1,(page,a,b)
+              print('PASS preload',page,expected)
+          for page in ['bot','about']:
+              a=Links(p/f'base-{page}.html').urls
+              b=Links(p/f'candidate-{page}.html').urls
+              assert a==b,(page,a,b)
+              print('PASS no preload change',page)
+          for revision in ['base','candidate']:
+              x=json.loads((p/f'{revision}-timing.json').read_text())
+              print(revision,'runs',len(x),'median resource start ms',median(i['resource'][0]['start'] for i in x),'median synthetic LCP ms',median(i['lcp'] for i in x))
+          PY
