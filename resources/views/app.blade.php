@@ -35,6 +35,7 @@
             
             $pageProps = $page['props'] ?? [];
             $meta = $meta ?? ($pageProps['meta'] ?? []);
+            $isHomePage = request()->routeIs('home');
 
             $seoTitle = (!empty($meta['title']) && $meta['title'] !== 'My Premium CMS') ? $meta['title'] : $defaultSiteName;
             $seoDesc = !empty($meta['description']) ? $meta['description'] : $defaultDescription;
@@ -77,7 +78,7 @@
         @endif
 
         <!-- Open Graph / Facebook / WhatsApp -->
-        <meta property="og:site_name" content="{{ $defaultSiteName }}">
+        <meta property="og:site_name" content="{{ $isHomePage ? 'AvenirLabs' : $defaultSiteName }}">
         <meta property="og:type" content="{{ $seoType }}">
         <meta property="og:url" content="{{ $canonicalUrl }}">
         <meta property="og:title" content="{{ $ogTitle }}">
@@ -127,7 +128,7 @@
         @if($jsonLd)
         <!-- Google Search Console Structured Data (JSON-LD) -->
         <script type="application/ld+json">
-        {!! json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
+        {!! json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | ($isHomePage ? (JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) : 0)) !!}
         </script>
         @endif
 
@@ -281,8 +282,8 @@
         <!-- SEO / Bot Fallback for AdSense and Search Engines -->
         <noscript>
             <div style="padding: 20px; font-family: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; color: #333; background: #fff;">
-                <h1>Avenir Research</h1>
-                <p>Avenir Research (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
+                <h1>{{ $isHomePage ? 'AvenirLabs' : 'Avenir Research' }}</h1>
+                <p>{{ $isHomePage ? 'AvenirLabs' : 'Avenir Research' }} (researchavenir.com) adalah platform riset ekuitas dan inteligensi pasar modal Indonesia yang didedikasikan untuk memberikan data komprehensif, analisis mendalam, dan proyeksi pasar berstandar institusi kepada para investor dan profesional keuangan.</p>
                 <p>Kami menyajikan publikasi eksklusif mulai dari Outlook IHSG, analisis sektor industri perbankan, energi, dan konsumen, hingga ringkasan aksi korporasi emiten yang tercatat di Bursa Efek Indonesia (BEI).</p>
                 <h2>Navigasi Utama</h2>
                 <ul>
