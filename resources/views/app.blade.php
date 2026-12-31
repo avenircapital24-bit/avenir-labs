@@ -268,7 +268,7 @@
     </head>
     <body class="font-sans antialiased bg-brand-paper text-brand-ink min-h-screen">
         <div id="app" data-page="{{ json_encode($page) }}">
-            @if($isCrawler)
+            @if($isCrawler || request()->routeIs('produk.show'))
                 @include('partials.crawler-prerender', ['page' => $page])
             @else
                 <div id="app-pre-loader" class="app-pre-loader">
@@ -288,6 +288,7 @@
         </div>
 
         <!-- SEO / Bot Fallback for AdSense and Search Engines -->
+        @unless(request()->routeIs('produk.show'))
         <noscript>
             <div style="padding: 20px; font-family: 'Bitsans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; color: #333; background: #fff;">
                 <h1>{{ $isHomePage ? 'AvenirLabs' : 'Avenir Research' }}</h1>
@@ -314,6 +315,7 @@
                 <p>Seluruh konten riset dan opini pasar kami disusun oleh tim analis bersertifikasi dengan metodologi yang ketat, memastikan setiap investor – baik ritel maupun institusional – dapat membuat keputusan investasi yang lebih cerdas dan berbasis data objektif.</p>
             </div>
         </noscript>
+        @endunless
 
         <script>
             // Fallback timeout for mobile webviews & slow network (Safari, In-App Browsers, Email links)
