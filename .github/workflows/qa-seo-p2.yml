@@ -73,7 +73,10 @@ jobs:
             npm run build
             php artisan view:cache
             php artisan migrate --force
-            php artisan serve --host=127.0.0.1 --port=8765 > "$RUNNER_TEMP/$revision-server.log" 2>&1 &
+            # Launch the PHP server directly, not the artisan parent process; prevent stale base responses.
+            test -f vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+            if curl --silent --max-time 2 http://127.0.0.1:8765/ >/dev/null; then echo "Port already occupied"; exit 1; fi
+            (cd public && exec php -S 127.0.0.1:8765 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$RUNNER_TEMP/$revision-server.log" 2>&1 &
             server=$!
             trap 'kill "$server" 2>/dev/null || true' EXIT
             for i in {1..30}; do
@@ -90,6 +93,7 @@ jobs:
             timeout 60 google-chrome --headless --no-sandbox --disable-gpu --disable-background-networking --disable-extensions --no-first-run --no-default-browser-check --host-resolver-rules='MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost' --proxy-server=direct:// --user-agent='Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' --window-size=390,844 --virtual-time-budget=12000 --user-data-dir="$RUNNER_TEMP/chrome-$revision" --dump-dom http://127.0.0.1:8765/ > "$RUNNER_TEMP/$revision-home-hydrated.html"
             kill "$server" 2>/dev/null || true
             wait "$server" 2>/dev/null || true
+            if curl --silent --max-time 2 http://127.0.0.1:8765/ >/dev/null; then echo "Server still listening"; exit 1; fi
             trap - EXIT
           done
       - name: Verify SEO and non-home metadata parity
@@ -103,10 +107,11 @@ jobs:
           class Page(HTMLParser):
               def __init__(self, path):
                   super().__init__()
-                  self.title=''; self.meta={}; self.links=[]; self.schemas=[]; self.text=[]; self.capture=None; self.buffer=''
+                  self.title=''; self.meta={}; self.links=[]; self.schemas=[]; self.text=[]; self.capture=None; self.buffer=''; self.research_section=False
                   self.feed(path.read_text())
               def handle_starttag(self,t,a):
                   d=dict(a)
+                  if t=='h2' and d.get('id')=='research-title': self.research_section=True
                   if t=='meta':
                       k=d.get('name') or d.get('property')
                       if k in ('description','robots','og:title','og:description','og:site_name','og:url','og:type'): self.meta[k]=d.get('content')
@@ -121,6 +126,7 @@ jobs:
                   if self.capture: self.buffer+=x
                   else: self.text.append(x)
               def signature(self): return self.title,self.meta,self.links,self.schemas
+          assert Page(root/'base-home-browser.html').title=='AvenirLabs | Platform Riset Ekuitas Indonesia', 'Unexpected base response'
           title='AvenirLabs | Terminal Saham & Riset Ekuitas Indonesia'
           names=['Avenir Terminal','Technical Labs','Dashboard Makro','Ownership Intelligence','Research Desk']
           for mode in ('browser','bot','hydrated'):
@@ -130,6 +136,7 @@ jobs:
               assert ('canonical','https://researchavenir.com/',None) in p.links,mode
               assert len([s for s in p.schemas if s.get('@type')=='WebSite' and s.get('name')=='AvenirLabs'])==1,mode
               assert all(n in p.meta.get('description','') for n in names),mode
+              if mode=='hydrated': assert p.research_section, 'Vue research section not mounted'
               if mode in ('bot','hydrated'):
                   assert all(n in ' '.join(p.text) for n in names), (mode,'missing public feature copy')
               print('PASS home',mode)
