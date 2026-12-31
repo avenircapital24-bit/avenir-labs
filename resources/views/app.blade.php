@@ -68,6 +68,22 @@
             $isCrawler = !$isPrivatePath && (bool) preg_match('/(googlebot|mediapartners-google|adsbot-google|bingbot|yandex|baiduspider|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|w3c_validator|whatsapp|duckduckbot|ia_archiver|bot|crawl|spider|slurp|headless)/i', $userAgent);
         @endphp
 
+        @if($isHomePage && !$isCrawler)
+            @php
+                // Match the first public lead article image in V2/Home.vue
+                // (including its missing/SVG fallback); no extra query.
+                $homeLeadImage = $pageProps['insightTerbaru'][0]['image'] ?? null;
+                if (!is_string($homeLeadImage) || $homeLeadImage === '' || str_ends_with(strtolower($homeLeadImage), '.svg')) {
+                    $homeLeadImage = '/images/home/jakarta-skyline.webp';
+                }
+                $homeLeadScheme = parse_url($homeLeadImage, PHP_URL_SCHEME);
+                $homeLeadIsPublicUrl = (str_starts_with($homeLeadImage, '/') && !str_starts_with($homeLeadImage, '//')) || in_array(strtolower((string) $homeLeadScheme), ['http', 'https'], true);
+            @endphp
+            @if($homeLeadIsPublicUrl)
+                <link rel="preload" as="image" href="{{ $homeLeadImage }}" fetchpriority="high">
+            @endif
+        @endif
+
         <title inertia>{{ $seoTitle }}</title>
         
         <!-- Primary Meta Tags -->
