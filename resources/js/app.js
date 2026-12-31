@@ -8,7 +8,7 @@ import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { formatEditorialTitle } from '@/Utils/editorialTitle';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
-const HOME_TITLE = 'AvenirLabs | Platform Riset Ekuitas Indonesia';
+const HOME_TITLE = 'AvenirLabs | Terminal Saham & Riset Ekuitas Indonesia';
 
 const savedTheme = localStorage.getItem('avenir-theme');
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
