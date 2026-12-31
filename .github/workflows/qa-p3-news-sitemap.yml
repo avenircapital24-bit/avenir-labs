@@ -1,0 +1,231 @@
+name: SEO P3 and numeric news sitemap isolated QA only
+on:
+  push:
+    branches:
+      - qa/baskara-p3-news-sitemap-20261231
+    paths:
+      - '.github/workflows/qa-p3-news-sitemap.yml'
+permissions:
+  contents: read
+concurrency:
+  group: p3-news-sitemap-isolated-qa
+  cancel-in-progress: true
+jobs:
+  isolated:
+    if: github.ref == 'refs/heads/qa/baskara-p3-news-sitemap-20261231'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_NAME: Avenir Research
+      VITE_APP_NAME: Avenir Research
+      APP_URL: http://127.0.0.1:8765
+      DB_CONNECTION: sqlite
+      DB_URL: ''
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      FILESYSTEM_DISK: local
+      BROADCAST_CONNECTION: 'null'
+      AWS_ACCESS_KEY_ID: ''
+      AWS_SECRET_ACCESS_KEY: ''
+      BREVO_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, curl, zip, gd, sqlite3, pdo_sqlite, intl
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact source scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE=d04e1fdbde7701226f52e58e73f67540867fa7f4
+          CANDIDATE=a2d1e4a4ca3103f1105504ac6bf450e3896350ea
+          test "$(git diff --name-only "$BASE" "$CANDIDATE" | wc -l)" -eq 7
+          test "$(git diff --name-only "$CANDIDATE" HEAD)" = '.github/workflows/qa-p3-news-sitemap.yml'
+          test "$(git diff --name-only 9e5a61934b0ddb6c5bc586b247d1dd2f8ff73963 "$CANDIDATE")" = 'app/Http/Controllers/SitemapController.php'
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          git worktree add --detach "$RUNNER_TEMP/candidate" "$CANDIDATE"
+      - name: Build and render against disposable SQLite only
+        shell: bash
+        run: |
+          set -euo pipefail
+          export QA_FIXTURE_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          for revision in base candidate; do
+            cd "$RUNNER_TEMP/$revision"
+            export DB_DATABASE="$RUNNER_TEMP/$revision.sqlite"
+            touch "$DB_DATABASE"
+            export APP_KEY="base64:$(openssl rand -base64 32)"
+            printf 'APP_ENV=testing\n' > .env
+            php -l routes/web.php
+            php -l app/Http/Controllers/SitemapController.php
+            if [ "$revision" = candidate ]; then php -l app/Http/Controllers/ProductPageController.php; fi
+            node --check resources/js/app.js
+            composer install --no-interaction --prefer-dist --no-progress
+            composer check-platform-reqs
+            npm ci --no-audit --no-fund
+            npm run build
+            php artisan view:cache
+            php artisan migrate --force
+            php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          \Illuminate\Support\Carbon::setTestNow(getenv('QA_FIXTURE_TIME'));
+          $author = \App\Models\User::factory()->create();
+          foreach (['recent' => 1, 'archive' => 72] as $age => $hours) {
+              $date = now()->subHours($hours);
+              $base = [
+                  'author_id' => $author->id, 'content' => '<p>Fixture editorial only.</p>',
+                  'status' => 'published', 'created_at' => $date, 'updated_at' => $date,
+                  'published_at' => $date, 'is_paid' => false,
+              ];
+              $cases = [
+                  ['year-2026', 'Genuine year 2026', 'published'],
+                  ['foo', 'Duplicate title', 'published'],
+                  ['foo-2', '  Duplicate title  ', 'published'],
+                  ['different', 'Base title', 'published'],
+                  ['different-3', 'Different title', 'published'],
+                  ['draftbase', 'Draft title', 'draft'],
+                  ['draftbase-4', 'Draft title', 'published'],
+              ];
+              foreach ($cases as [$slug, $title, $status]) {
+                  \Illuminate\Support\Facades\DB::table('news')->insert(array_merge($base, [
+                      'slug' => "qa-$age-$slug", 'title' => $title, 'status' => $status,
+                  ]));
+              }
+          }
+          // A recent numeric URL whose redirect target is outside the recent window.
+          \Illuminate\Support\Facades\DB::table('news')->insert([
+              'author_id'=>$author->id, 'content'=>'<p>Fixture editorial only.</p>',
+              'status'=>'published','created_at'=>now()->subHour(),'updated_at'=>now()->subHour(),
+              'published_at'=>now()->subHour(),'is_paid'=>false,
+              'slug'=>'qa-archive-foo-9','title'=>'Duplicate title',
+          ]);
+          PHP
+            if curl --silent --max-time 2 http://127.0.0.1:8765/ >/dev/null; then exit 1; fi
+            (cd public && exec php -S 127.0.0.1:8765 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) > "$RUNNER_TEMP/$revision-server.log" 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in {1..30}; do if curl --silent --output /dev/null http://127.0.0.1:8765/; then break; fi; sleep 1; done
+            for path in home artikel tentang; do
+              route="/$path"
+              if [ "$path" = home ]; then route=/; fi
+              curl --fail --silent --show-error --max-time 30 -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' "http://127.0.0.1:8765$route" > "$RUNNER_TEMP/$revision-$path-browser.html"
+              curl --fail --silent --show-error --max-time 30 -A 'Googlebot/2.1 (+http://www.google.com/bot.html)' "http://127.0.0.1:8765$route" > "$RUNNER_TEMP/$revision-$path-bot.html"
+            done
+            for section in news news-archive; do
+              curl --fail --silent --show-error "http://127.0.0.1:8765/sitemap-$section.xml" > "$RUNNER_TEMP/$revision-$section.xml"
+            done
+            curl --fail --silent --show-error "http://127.0.0.1:8765/feed/news" > "$RUNNER_TEMP/$revision-feed.xml"
+            if [ "$revision" = candidate ]; then
+              test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8765/news/qa-recent-foo-2)" = 301
+              test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8765/news/qa-archive-foo-2)" = 301
+              curl --fail --silent --show-error http://127.0.0.1:8765/sitemap-main.xml > "$RUNNER_TEMP/sitemap.xml"
+              test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8765/produk/unknown)" = 404
+              for slug in terminal technical-labs dashboard-makro ownership-intelligence; do
+                curl --fail --silent --show-error --max-time 30 -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36' "http://127.0.0.1:8765/produk/$slug" > "$RUNNER_TEMP/$slug-browser.html"
+                curl --fail --silent --show-error --max-time 30 -A 'Googlebot/2.1 (+http://www.google.com/bot.html)' "http://127.0.0.1:8765/produk/$slug" > "$RUNNER_TEMP/$slug-bot.html"
+                for viewport in 390,844 1366,768; do
+                  timeout 60 google-chrome --headless --no-sandbox --disable-gpu --disable-background-networking --disable-extensions --no-first-run --no-default-browser-check --host-resolver-rules='MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost' --proxy-server=direct:// --user-agent='Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36' --window-size="$viewport" --virtual-time-budget=12000 --user-data-dir="$RUNNER_TEMP/chrome-$slug-$viewport" --dump-dom "http://127.0.0.1:8765/produk/$slug" > "$RUNNER_TEMP/$slug-$viewport.html"
+                done
+              done
+            fi
+            kill "$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            trap - EXIT
+          done
+      - name: Verify product content parity, metadata and regression
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          root=Path(os.environ['RUNNER_TEMP'])
+          class Page(HTMLParser):
+              def __init__(self,path):
+                  super().__init__()
+                  self.title=''; self.meta={}; self.canon=[]; self.schemas=[]; self.text=[]; self.h1=[]; self.product=None; self.capture=None; self.buffer=''
+                  self.feed(path.read_text())
+              def handle_starttag(self,t,a):
+                  d=dict(a)
+                  if t=='div' and d.get('id')=='app' and d.get('data-page'):
+                      self.product=json.loads(d['data-page']).get('props',{}).get('product')
+                  if t=='meta':
+                      k=d.get('name') or d.get('property')
+                      if k in ('description','robots','og:title','og:description','og:site_name','og:url','og:type'): self.meta[k]=d.get('content')
+                  if t=='link' and d.get('rel')=='canonical': self.canon.append(d.get('href'))
+                  if t in ('title','h1') or (t=='script' and d.get('type')=='application/ld+json'): self.capture=t; self.buffer=''
+              def handle_endtag(self,t):
+                  if t==self.capture:
+                      if t=='title': self.title=self.buffer.strip()
+                      elif t=='h1': self.h1.append(self.buffer.strip())
+                      else: self.schemas.append(json.loads(self.buffer))
+                      self.capture=None
+              def handle_data(self,x):
+                  if self.capture: self.buffer+=x
+                  else: self.text.append(x)
+              def signature(self): return self.title,self.meta,self.canon,self.schemas
+          titles=set(); descriptions=set()
+          slugs=('terminal','technical-labs','dashboard-makro','ownership-intelligence')
+          for slug in slugs:
+              browser=Page(root/f'{slug}-browser.html')
+              p=browser.product
+              assert p, slug
+              titles.add(p['title']); descriptions.add(p['description'])
+              for mode in ('browser','bot','390,844','1366,768'):
+                  q=Page(root/f'{slug}-{mode}.html')
+                  assert q.title==p['title'],(slug,mode,q.title)
+                  assert q.meta['description']==p['description'],(slug,mode)
+                  assert q.meta['og:title']==p['title'],(slug,mode)
+                  assert q.meta['og:description']==p['description'],(slug,mode)
+                  assert 'noindex' not in q.meta.get('robots',''),(slug,mode)
+                  assert q.canon==['https://researchavenir.com/produk/'+slug],(slug,mode,q.canon)
+                  if True:
+                      assert q.h1==[p['heading']],(slug,mode,q.h1)
+                      normalized=' '.join(' '.join(q.text).split())
+                      for k in ('hero','function','method','limitations'):
+                          assert p[k] in normalized,(slug,mode,k)
+                  print('PASS product',slug,mode)
+          assert len(titles)==len(descriptions)==4
+          locs=[e.text for e in ET.parse(root/'sitemap.xml').iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+          for slug in slugs: assert locs.count('https://researchavenir.com/produk/'+slug)==1
+          for route in ('home','artikel','tentang'):
+              for mode in ('browser','bot'):
+                  assert Page(root/f'base-{route}-{mode}.html').signature()==Page(root/f'candidate-{route}-{mode}.html').signature(),(route,mode)
+                  print('PASS unchanged',route,mode)
+          print('PASS sitemap 4, unknown slug 404, metadata uniqueness')
+          ns='{http://www.sitemaps.org/schemas/sitemap/0.9}'
+          def sitemap_urls(rev,section):
+              return {e.text for e in ET.parse(root/f'{rev}-{section}.xml').iter(ns+'loc')}
+          for age,section in [('recent','news'),('archive','news-archive')]:
+              new=sitemap_urls('candidate',section)
+              old=sitemap_urls('base',section)
+              prefix='https://researchavenir.com/news/qa-'+age+'-'
+              for suffix in ('year-2026','different-3','draftbase-4'):
+                  assert prefix+suffix in new and prefix+suffix not in old,(age,suffix)
+              for suffix in ('foo-2','draftbase'):
+                  assert prefix+suffix not in new,(age,suffix)
+              for suffix in ('foo','different'):
+                  assert prefix+suffix in new and prefix+suffix in old,(age,suffix)
+              assert all('/qa-'+('archive' if age=='recent' else 'recent')+'-' not in url for url in new)
+              print('PASS numeric legitimate/duplicate/age',age)
+          assert 'https://researchavenir.com/news/qa-archive-foo-9' not in sitemap_urls('candidate','news')
+          def rss_guids(rev): return sorted(e.text for e in ET.parse(root/f'{rev}-feed.xml').iter('guid'))
+          assert rss_guids('base')==rss_guids('candidate'), 'RSS entries changed'
+          print('PASS cross-window duplicate and RSS parity')
+          PY
