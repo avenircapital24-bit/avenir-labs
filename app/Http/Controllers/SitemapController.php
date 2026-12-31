@@ -342,9 +342,13 @@ class SitemapController extends Controller
             })
             ->latest('published_at')
             ->limit(100)
-            ->get()
+            ->get();
+
+        $newsItems = $this->excludeRedirectingNewsSlugs($newsItems)
             ->filter(function ($news) {
-                if (empty($news->slug) || preg_match('/-\d+$/', $news->slug)) {
+                // Preserve the existing paid numeric-slug exclusion: the feed
+                // still emits content, so this discovery fix must not expand it.
+                if ($news->is_paid && preg_match('/-\d+$/', $news->slug)) {
                     return false;
                 }
                 $rawContent = (string) ($news->content ?? '');
