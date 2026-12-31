@@ -212,22 +212,14 @@ const handleActivateTrial = () => {
 
 <template>
   <Head>
-    <title>Avenir Research | Intelijen Pasar Modal Indonesia</title>
-    <meta name="description" content="Artikel, berita pasar, dan riset ekuitas Indonesia untuk membantu investor membaca peluang dengan konteks yang lebih lengkap." />
-    <meta property="og:title" content="Avenir Research | Intelijen Pasar Modal Indonesia" />
-    <meta property="og:description" content="Artikel, berita pasar, dan riset ekuitas Indonesia dalam satu newsroom." />
+    <title>AvenirLabs | Platform Riset Ekuitas Indonesia</title>
+    <meta name="description" content="Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman." />
+    <meta property="og:title" content="AvenirLabs | Platform Riset Ekuitas Indonesia" />
+    <meta property="og:description" content="Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman." />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/images/og-avenirlabs.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="language" content="id-ID" />
-    <component :is="'script'" type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "name": "Avenir Research",
-        "url": "https://researchavenir.com"
-      }
-    </component>
   </Head>
 
   <div class="avenir-v2 editorial-bg-theme min-h-[100dvh] overflow-x-clip bg-brand-paper text-brand-ink antialiased selection:bg-brand-primary selection:text-brand-primary-ink">
@@ -307,7 +299,7 @@ const handleActivateTrial = () => {
               </h1>
               <p class="dek">{{ leadArticleDek }}</p>
               <p class="meta">
-                <strong>Avenir Research</strong>
+                <strong>AvenirLabs</strong>
                 <time>{{ leadArticle.date }}</time>
               </p>
             </div>
@@ -547,7 +539,7 @@ const handleActivateTrial = () => {
           <div>
             <p class="tag">Akses Penuh</p>
             <h2 id="subscription-title">Baca lebih dalam sebelum mengambil posisi.</h2>
-            <p>Satu akses untuk Research Desk, Desk Brief, Avenir Terminal, dan seluruh artikel premium Avenir Research.</p>
+            <p>Satu akses untuk Research Desk, Desk Brief, Avenir Terminal, dan seluruh artikel premium AvenirLabs.</p>
           </div>
           <div class="access-cta">
             <button
