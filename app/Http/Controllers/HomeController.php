@@ -119,8 +119,8 @@ class HomeController extends Controller
             'isEligibleForTrial' => $isEligibleForTrial
         ])->withViewData([
                     'meta' => [
-                        'title' => 'AvenirLabs | Platform Riset Ekuitas Indonesia',
-                        'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
+                        'title' => 'AvenirLabs | Terminal Saham & Riset Ekuitas Indonesia',
+                        'description' => 'AvenirLabs: Avenir Terminal, Technical Labs, Dashboard Makro, Ownership Intelligence, dan Research Desk untuk analisis saham dan riset ekuitas Indonesia.',
                         'image' => '/images/og-avenirlabs.png',
                         'type' => 'website',
                         'json_ld' => [
