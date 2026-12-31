@@ -212,10 +212,10 @@ const handleActivateTrial = () => {
 
 <template>
   <Head>
-    <title>AvenirLabs | Platform Riset Ekuitas Indonesia</title>
-    <meta name="description" content="Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman." />
-    <meta property="og:title" content="AvenirLabs | Platform Riset Ekuitas Indonesia" />
-    <meta property="og:description" content="Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman." />
+    <title>AvenirLabs | Terminal Saham & Riset Ekuitas Indonesia</title>
+    <meta name="description" content="AvenirLabs: Avenir Terminal, Technical Labs, Dashboard Makro, Ownership Intelligence, dan Research Desk untuk analisis saham dan riset ekuitas Indonesia." />
+    <meta property="og:title" content="AvenirLabs | Terminal Saham & Riset Ekuitas Indonesia" />
+    <meta property="og:description" content="AvenirLabs: Avenir Terminal, Technical Labs, Dashboard Makro, Ownership Intelligence, dan Research Desk untuk analisis saham dan riset ekuitas Indonesia." />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="/images/og-avenirlabs.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -491,10 +491,10 @@ const handleActivateTrial = () => {
 
           <div class="product-grid">
             <article>
-              <img src="https://images.unsplash.com/photo-1559526324-593bc073d938?auto=format&fit=crop&w=900&q=80" alt="Desk Brief" width="900" height="500" loading="lazy" />
+              <img src="https://images.unsplash.com/photo-1559526324-593bc073d938?auto=format&fit=crop&w=900&q=80" alt="Desk Brief & Dashboard Makro" width="900" height="500" loading="lazy" />
               <div>
                 <p class="tag">MAKRO HARIAN</p>
-                <h3>Desk Brief</h3>
+                <h3>Desk Brief & Dashboard Makro</h3>
                 <p>Regime makro, rotasi sektor, dan arus modal yang perlu dibaca sebelum pasar dibuka.</p>
                 <Link href="/desk-brief" rel="nofollow">Baca briefing pagi</Link>
               </div>
