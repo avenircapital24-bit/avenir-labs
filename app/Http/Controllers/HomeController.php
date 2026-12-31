@@ -123,6 +123,13 @@ class HomeController extends Controller
                         'description' => 'Akses laporan riset mendalam untuk keputusan investasi yang lebih cerdas. Disusun oleh tim analis berpengalaman.',
                         'image' => '/images/og-avenirlabs.png',
                         'type' => 'website',
+                        'json_ld' => [
+                            '@context' => 'https://schema.org',
+                            '@type' => 'WebSite',
+                            'name' => 'AvenirLabs',
+                            'alternateName' => 'Avenir Research',
+                            'url' => 'https://researchavenir.com/',
+                        ],
                     ]
                 ]);
     }
