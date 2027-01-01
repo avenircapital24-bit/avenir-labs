@@ -1,0 +1,51 @@
+name: CWV public smoke read-only
+on:
+  push:
+    branches: [qa/cwv-public-smoke-20270101]
+    paths: ['.github/workflows/qa-cwv-public-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/qa/cwv-public-smoke-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read-only public guest and crawler preload verification
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, html, json, concurrent.futures, sys
+          from html.parser import HTMLParser
+          base='https://researchavenir.com'
+          ua={'guest':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36','bot':'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'}
+          class Parse(HTMLParser):
+            def __init__(self):
+              super().__init__(); self.preloads=[];self.page=None;self.canon=[]
+            def handle_starttag(self,tag,attrs):
+              d=dict(attrs)
+              if 'data-page' in d:
+                try:self.page=json.loads(d['data-page'])
+                except:pass
+              if tag=='link' and d.get('rel')=='preload' and d.get('as')=='image' and d.get('fetchpriority')=='high':self.preloads.append(d.get('href'))
+              if tag=='link' and d.get('rel')=='canonical': self.canon.append(d.get('href'))
+          def check(arg):
+            p,a=arg
+            try:
+              req=urllib.request.Request(base+p,headers={'User-Agent':ua[a]})
+              with urllib.request.urlopen(req,timeout=12) as r:
+                raw=r.read(4000000).decode('utf-8','replace'); h=Parse();h.feed(raw)
+                expected=None
+                if p=='/' and a=='guest':
+                  data=(h.page or {}).get('props',{}).get('insightTerbaru') or []
+                  expected=(data[0] or {}).get('image') if data else None
+                  if not isinstance(expected,str) or not expected or expected.lower().endswith('.svg'):expected='/images/home/jakarta-skyline.webp'
+                passed=(r.status==200 and (h.preloads==[expected] if p=='/' and a=='guest' else len(h.preloads)==0))
+                return {'path':p,'ua':a,'status':r.status,'expected':expected,'actual':h.preloads,'page_data':bool(h.page),'canonical':h.canon,'pass':passed}
+            except Exception as e:return {'path':p,'ua':a,'error':str(e),'pass':False}
+          paths=[('/', 'guest'),('/','bot')]+[(x,'guest') for x in ['/artikel','/login','/tentang','/produk/terminal','/produk/technical-labs','/produk/dashboard-makro','/produk/ownership-intelligence']]
+          results=[check(x) for x in paths]
+          for result in results: print(json.dumps(result,ensure_ascii=False))
+          print('PASS:',sum(x['pass'] for x in results),'/',len(results))
+          sys.exit(not all(x['pass'] for x in results))
+          PY
