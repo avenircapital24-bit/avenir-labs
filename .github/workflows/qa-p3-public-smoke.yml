@@ -1,0 +1,88 @@
+name: P3 public smoke read-only
+on:
+  push:
+    branches: [qa/p3-news-public-smoke-20270101]
+    paths: ['.github/workflows/qa-p3-public-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/qa/p3-news-public-smoke-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read-only public HTTPS checks (no checkout or secrets)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, xml.etree.ElementTree as ET, html
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit
+          import sys
+          base='https://researchavenir.com'
+          agents={'guest':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36','bot':'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'}
+          products={
+            'terminal':'Avenir Terminal | Data Saham, Fundamental dan Valuasi',
+            'technical-labs':'Technical Labs AvenirLabs | Analisis Teknikal dan Backtest Saham',
+            'dashboard-makro':'Dashboard Makro AvenirLabs | Indikator Ekonomi Indonesia dan Global',
+            'ownership-intelligence':'Ownership Intelligence | Peta Pemegang Saham dan Pengendali Emiten'
+          }
+          failed=[]
+          class Metadata(HTMLParser):
+              def __init__(self):
+                  super().__init__();self.in_title=False;self.title='';self.canonical=[];self.og=[];self.robots=[]
+              def handle_starttag(self,tag,attrs):
+                  d=dict(attrs)
+                  if tag=='title': self.in_title=True
+                  if tag=='link' and d.get('rel','').lower()=='canonical': self.canonical.append(d.get('href'))
+                  if tag=='meta' and d.get('property')=='og:title': self.og.append(d.get('content'))
+                  if tag=='meta' and d.get('name','').lower()=='robots': self.robots.append(d.get('content',''))
+              def handle_endtag(self,tag):
+                  if tag=='title': self.in_title=False
+              def handle_data(self,data):
+                  if self.in_title: self.title+=data
+          def read(path,which='guest'):
+              req=urllib.request.Request(base+path,headers={'User-Agent':agents[which],'Accept':'*/*'})
+              try:
+                  with urllib.request.urlopen(req,timeout=12) as res:
+                      b=res.read(8*1024*1024+1)
+                      if len(b)>8*1024*1024: raise ValueError('body exceeds limit')
+                      if res.status!=200 or urlsplit(res.url).hostname!='researchavenir.com':raise ValueError('unexpected response')
+                      print(path,which,'HTTP',res.status,'bytes',len(b),'type',res.headers.get('Content-Type'))
+                      return b
+              except Exception as e:
+                  print(path,which,'ERROR',type(e).__name__,str(e));failed.append((path,which));return None
+          for slug,title in products.items():
+              path='/produk/'+slug
+              for which in agents:
+                  b=read(path,which)
+                  if b is None:continue
+                  m=Metadata();m.feed(b.decode('utf-8','replace'))
+                  ok=m.title.strip()==title and m.canonical==[base+path] and m.og==[title] and all('noindex' not in x.lower() for x in m.robots)
+                  print('metadata',path,which,'PASS' if ok else 'FAIL',m.title.strip(),m.canonical)
+                  if not ok:failed.append((path,which,'metadata'))
+          for path in ['/','/artikel','/login']:
+              read(path)
+          ns='{http://www.sitemaps.org/schemas/sitemap/0.9}'
+          for path in ['/sitemap.xml','/sitemap-main.xml','/sitemap-news.xml','/sitemap-news-archive.xml','/rss','/feed/news']:
+              b=read(path)
+              if b is None:continue
+              try:
+                  root=ET.fromstring(b)
+                  if path=='/sitemap.xml':
+                      loc=[x.text for x in root.findall(ns+'sitemap/'+ns+'loc')]
+                      ok=root.tag==ns+'sitemapindex' and base+'/sitemap-main.xml' in loc and base+'/sitemap-news.xml' in loc
+                  elif 'sitemap' in path:
+                      loc=[x.text for x in root.findall(ns+'url/'+ns+'loc')]
+                      ok=root.tag==ns+'urlset' and len(loc)>0 and len(loc)==len(set(loc))
+                      if path=='/sitemap-main.xml':ok=ok and all(loc.count(base+'/produk/'+s)==1 for s in products)
+                  else:
+                      loc=[x.text for x in root.findall('./channel/item/link')]
+                      ok=root.tag=='rss' and len(loc)>0 and len(loc)==len(set(loc)) and all(x and x.startswith(base+'/news/') for x in loc)
+                  print('XML',path,'root',root.tag,'count',len(loc),'PASS' if ok else 'FAIL')
+                  if not ok:failed.append((path,'XML'))
+              except Exception as e:
+                  print('XML',path,'ERROR',type(e).__name__,str(e));failed.append((path,'XML'))
+          print('summary failures',failed)
+          sys.exit(bool(failed))
+          PY
